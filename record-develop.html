@@ -175,6 +175,8 @@
     #docLabs button.dl .dot { top:50%; left:9px; transform:translateY(-50%); }
     #docLabs button.dl.none { border-style:dashed !important; } }
   @media print { #docLabs { display:none !important; } }
+  /* 화면에서 칠한 노란 · 빨간 칸은 인쇄에 안 나오게 (2026-11-27 은정님) */
+  @media print { input, textarea, select, .m1man, [style*="fff8d6"], [style*="FFF4C2"], [style*="ffebee"] { background:transparent !important; background-color:transparent !important; box-shadow:none !important; } }
 </style>
 <style>
 /* ===== 변경 계약서 [서식 10호] (2026-10-09) ===== */
@@ -221,6 +223,43 @@
   .rpsheet .rp-tbl input { border:none !important; background:transparent !important; }
   .rpsheet .rp-pr.m { min-height:22mm; } .rpsheet .rp-pr.b { min-height:34mm; }
 }
+
+/* 예외지급 사유서 (2026-11-26 은정님) — A4 한 장 안에 꼭 들어가게 칸마다 높이를 못 박음 */
+.ersheet { font-size:13px; }
+.ersheet .er-title { text-align:center; font-size:20px; font-weight:700; letter-spacing:4px; margin:0 0 18px; }
+.ersheet .er-row { display:flex; align-items:center; gap:6px; margin:0 0 10px; font-weight:600; }
+.ersheet .er-row input { width:220px; display:inline-block; font-weight:400; }
+.ersheet .er-h { font-weight:700; margin:16px 0 6px; }
+.ersheet textarea.er-why { width:100%; height:52mm; resize:none; line-height:1.7; font-size:13px; }
+.ersheet .er-pr { display:none; white-space:pre-wrap; line-height:1.7; height:52mm; overflow:hidden; }
+.ersheet .er-drop { border:2px dashed #C9A27E; border-radius:8px; height:105mm; padding:4px; box-sizing:border-box;
+  display:grid; gap:4px; background:#FFFBF6; position:relative; overflow:hidden; }
+.ersheet .er-drop.n0 { display:flex; align-items:center; justify-content:center; color:#9a8a76; font-size:12.5px; text-align:center; cursor:pointer; }
+.ersheet .er-drop.n1 { grid-template-columns:1fr; grid-template-rows:1fr; }
+.ersheet .er-drop.n2 { grid-template-columns:1fr 1fr; grid-template-rows:1fr; }
+.ersheet .er-drop.n3, .ersheet .er-drop.n4 { grid-template-columns:1fr 1fr; grid-template-rows:1fr 1fr; }
+.ersheet .er-drop.over { background:#F4E9DC; }
+.ersheet .er-cell { position:relative; min-width:0; min-height:0; overflow:hidden; display:flex; align-items:center; justify-content:center; }
+.ersheet .er-cell img { max-width:100%; max-height:100%; object-fit:contain; display:block; }
+.ersheet .er-cell .er-x { position:absolute; top:2px; right:2px; width:auto !important; margin:0 !important; padding:0 7px !important;
+  font-size:12px !important; background:#fff !important; color:#c0392b !important; border:1px solid #c0392b !important; border-radius:4px; cursor:pointer; }
+.ersheet .er-tool { font-size:12px; color:#7a6a55; margin:6px 0 0; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+.ersheet .er-tool button { width:auto !important; margin:0 !important; padding:3px 10px !important; font-size:12px !important;
+  background:#fff !important; color:#7E5530 !important; border:1px solid #D9C3A7 !important; border-radius:6px; cursor:pointer; }
+.ersheet .er-date { text-align:center; margin:16px 0 14px; font-weight:600; }
+.ersheet .er-date input { width:150px; text-align:center; display:inline-block; }
+.ersheet .er-sign { margin-left:52%; line-height:2.1; font-weight:600; }
+.ersheet .er-sign input { width:120px; display:inline-block; font-weight:400; }
+@media print {
+  .ersheet { font-size:12px !important; height:262mm; overflow:hidden; }
+  .ersheet .er-title { font-size:18px; margin:0 0 7mm; }
+  .ersheet textarea.er-why { display:none !important; }
+  .ersheet .er-pr { display:block !important; }
+  .ersheet .er-drop { border:none; background:transparent; padding:0; }
+  .ersheet .er-drop.n0 { color:transparent; }
+  .ersheet .er-tool { display:none !important; }
+  .ersheet input { border:none !important; background:transparent !important; }
+}
 #fcBox { margin:0 0 12px; padding:10px 14px; border-radius:8px; font-size:12.5px; line-height:1.7; }
 #fcBox.need { background:#FDECEA; border-left:3px solid #D8684A; color:#7A2E1E; }
 #fcBox.ok   { background:#EAF4EC; border-left:3px solid #5E9A6E; color:#2E6B3E; }
@@ -235,7 +274,23 @@
 @media print { .chgsheet .fc-guide { display:none !important; }
   .chgsheet textarea.fc-body, .chgsheet textarea.fc-att { display:none !important; }
   .chgsheet .fc-pr { display:block !important; }
-  .chgsheet .fc-pr.b { min-height:95mm; } .chgsheet .fc-pr.a { min-height:25mm; } }
+  .chgsheet .fc-pr.b { min-height:95mm; } .chgsheet .fc-pr.a { min-height:25mm; }
+  .chgsheet.fcimg .fc-pr.b { min-height:70mm; } .chgsheet.fcimg .fc-pr.a { min-height:12mm; }
+  .chgsheet .fc-drop { border:none !important; background:transparent !important; padding:0 !important; }
+  .chgsheet .fc-drop.n0, .chgsheet .fc-tool { display:none !important; } }
+/* 사실 확인서 캡처 그림 2장 (2026-11-27 은정님) — 칸 높이를 못 박아 A4 를 벗어나지 않게 */
+.chgsheet .fc-drop { border:2px dashed #C9A27E; border-radius:8px; height:62mm; margin:6px 0 0; padding:4px; box-sizing:border-box;
+  display:grid; grid-template-columns:1fr 1fr; gap:4px; background:#FFFBF6; overflow:hidden; }
+.chgsheet .fc-drop.n0 { display:flex; align-items:center; justify-content:center; color:#9a8a76; font-size:12.5px; text-align:center; cursor:pointer; height:22mm; }
+.chgsheet .fc-drop.n1 { grid-template-columns:1fr; }
+.chgsheet .fc-drop.over { background:#F4E9DC; }
+.chgsheet .fc-cell { position:relative; min-width:0; min-height:0; overflow:hidden; display:flex; align-items:center; justify-content:center; }
+.chgsheet .fc-cell img { max-width:100%; max-height:100%; object-fit:contain; display:block; }
+.chgsheet .fc-cell .fc-x { position:absolute; top:2px; right:2px; width:auto !important; margin:0 !important; padding:0 7px !important;
+  font-size:12px !important; background:#fff !important; color:#c0392b !important; border:1px solid #c0392b !important; border-radius:4px; cursor:pointer; }
+.chgsheet .fc-tool { font-size:12px; color:#7a6a55; margin:4px 0 0; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+.chgsheet .fc-tool button { width:auto !important; margin:0 !important; padding:3px 10px !important; font-size:12px !important;
+  background:#fff !important; color:#7E5530 !important; border:1px solid #D9C3A7 !important; border-radius:6px; cursor:pointer; }
 #chgBox button { width:auto !important; margin:0 0 0 6px !important; padding:3px 10px !important; font-size:12px !important;
                  border:1px solid #D9C3A7 !important; background:#fff !important; color:#7E5530 !important; border-radius:6px; cursor:pointer; }
 .chgsheet .chg-lead { font-size:12.5px; margin:0 0 10px; }
@@ -255,6 +310,12 @@
 .chgsheet .chg-act .chg-save.done { background:#2e7d32; color:#fff; border-color:#2e7d32; }
 .chgsheet .chg-act label { display:flex; gap:4px; align-items:center; cursor:pointer; }
 .chgsheet .chg-act input[type=checkbox] { width:auto; }
+#chgWrap .chg-head { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:0 0 10px; padding:10px 14px;
+  background:#fff; border:1px solid #ECE8E3; border-radius:8px; font-size:13px; }
+#chgWrap .chg-head button { width:auto !important; margin:0 !important; padding:5px 12px !important; font-size:12.5px !important;
+  background:#fff !important; color:#8a5a2b !important; border:1px solid #d9c7b3 !important; border-radius:6px; cursor:pointer; }
+#chgWrap .chg-need { flex-basis:100%; color:#B5402A; font-size:12.5px; }
+.chgsheet select[data-k] { width:auto; padding:3px 6px; font-size:13px; }
 .chgsheet .chg-ins { position:relative; display:inline-block; }
 .chgsheet .chg-ins img { position:absolute; left:50%; top:50%; transform:translate(-50%, -50%);
                          width:48px; height:auto; opacity:0.92; display:none;
@@ -412,7 +473,7 @@
         <td class="lbl">전화</td><td><input type="tel" id="s1_svcTel" data-tel inputmode="numeric" maxlength="13" autocomplete="off" value="042-488-6011"></td>
       </tr>
       <tr>
-        <td class="lbl">담당</td><td><input type="text" id="s1_svcCharge"></td>
+        <td class="lbl">담당</td><td><input type="text" id="s1_svcCharge" list="thNameList" title="담당 — 바뀌었으면 직접 고쳐 적으세요 (비우면 시간표 담당)" oninput="this.style.background = this.value.trim() && this.value.trim() !== (this.dataset.auto || '') ? '#fff8d6' : ''"></td>
         <td class="lbl">서비스 종류</td><td><input type="text" id="s1_svcType" value="감각발달재활" oninput="syncCalSvc()"></td>
       </tr>
       <tr>
@@ -521,6 +582,8 @@
 <div class="container docwrap" id="chgWrap" style="display:none;"></div>
 <!-- 사실 확인서 [서식 27호] (2026-10-09) -->
 <div class="container docwrap" id="fcWrap" style="display:none;"></div>
+<!-- 예외지급 사유서 (2026-11-26) -->
+<div class="container docwrap" id="erWrap" style="display:none;"></div>
 <!-- 중간 · 종결 보고서 [서식 11-1호] (2026-10-09) -->
 <div class="container docwrap" id="rpWrap" style="display:none;"></div>
 <!-- 제공(이용) 계획서 [서식 8호] (2026-10-09) -->
@@ -792,6 +855,14 @@ async function buildChildList() {
   try {
     const { data, error } = await sb.rpc('nl_live_rows', { p_month: mv, p_grace: 2 });
     if (error) throw error;
+    // 화면을 연 뒤에 새로 등록한 아동은 KIDS 에 없다 — 모자란 아동만 서버에서 더 받는다 (2026-11-27 · 159번)
+    const miss = [...new Set((data || []).filter(r => Number(r.support_type_id) === 2 && !KIDS[r.child_id]).map(r => r.child_id))];
+    if (miss.length) {
+      try {
+        const { data: ks } = await sb.from('nl_children').select('id, name, birth, manager_no, status').in('id', miss);
+        (ks || []).forEach(k => { KIDS[k.id] = k; });
+      } catch (e) {}
+    }
     (data || []).forEach(r => {
       if (Number(r.support_type_id) !== 2) return;
       if (!allView && String(r.therapist_id) !== String(ME.id)) return;
@@ -805,6 +876,7 @@ async function buildChildList() {
     ALIVE_ON = !!window.NLRec;
     // 그 달 발달재활 회기(보강 포함)를 맡은 선생님에게도 보이게 (2026-10-22 · 66번 9/29 — 담당이 바뀌기 전 달 보강)
     if (!allView) await addMySessKids(mv, seen);
+    if (!allView) await dropMovedKids(mv);
     CHILDREN.sort((a,b) => (a.name||'').localeCompare(b.name||''));
     return;
   } catch (e) { /* 서버를 못 부르면 아래 옛 셈으로 */ }
@@ -822,7 +894,18 @@ async function buildChildList() {
     CHILDREN.push(c);
   });
   if (!allView) await addMySessKids(mv, seen);
+  if (!allView) await dropMovedKids(mv);
   CHILDREN.sort((a,b) => (a.name||'').localeCompare(b.name||''));
+}
+// 담당 변경 계약서를 쓴 아동 — 변경일이 든 달부터 옛 선생님 목록에서 뺀다 (2026-11-27 은정님)
+//   셈은 서버 nl_dev_moved_kids 한 곳 (기록지 장 잠금도 같은 셈) · 그 뒤에 내가 그 아동 회기를 맡았으면 보임
+async function dropMovedKids(mv) {
+  try {
+    const { data, error } = await sb.rpc('nl_dev_moved_kids', { p_month: mv });
+    if (error || !data || !data.length) return;
+    const gone = new Set(data.map(r => String(typeof r === 'object' ? (r.nl_dev_moved_kids ?? r.child_id) : r)));
+    CHILDREN = CHILDREN.filter(c => !gone.has(String(c.id)));
+  } catch (e) {}
 }
 // 그 달 몫 발달재활 회기를 내가 맡은 아동 (요일줄 담당이 아니어도 — 보강을 맡은 선생님)
 async function addMySessKids(mv, seen) {
@@ -1208,6 +1291,7 @@ async function loadOne() {
     kbView('sheet');
     loadChg(cid, mk);
     fcLoadDocs(cid, mk);
+    erLoad(cid, mk);
     rpLoad(cid, mk);
     plLoad(cid, mk);
     dlLoad(cid);
@@ -1312,6 +1396,8 @@ function drawAll(saved) {
   $('s1_svcType').value    = area;
   $('s1_costType').value   = area;
   $('s1_svcCharge').value  = tname;
+  $('s1_svcCharge').dataset.auto = tname;
+  $('s1_svcCharge').style.background = '';
   for (let i = 1; i <= SESSIONS; i++) {
     // 회차마다 그 회기를 맡은 선생님 (시간표 회기 · 2026-10-02)
     const _sl = SLOTS[i - 1];
@@ -1346,6 +1432,8 @@ function drawAll(saved) {
     if (saved.sig_admin)    $('s1_adminSig').value    = saved.sig_admin;
     if (saved.sig_guardian) $('s1_guardianSig').value = saved.sig_guardian;
     if (saved.cycle_text)   $('s1_svcCycle').value    = saved.cycle_text;
+    // 서비스제공현황 담당 — 직접 고친 이름 (2026-11-27 은정님)
+    if (saved.charge_text) { $('s1_svcCharge').value = saved.charge_text; $('s1_svcCharge').style.background = '#fff8d6'; }
     if (saved.area_text)  { $('s1_area').value = saved.area_text;
                             $('s1_svcType').value = saved.area_text;
                             $('s1_costType').value = saved.area_text; }
@@ -1545,6 +1633,7 @@ document.addEventListener('click', e => {
   an.value = b.dataset.v;
   an.dispatchEvent(new Event('input', { bubbles: true }));
   _apprWarn();
+  dlDraw();                                       // 예외결제면 「사유서」 라벨이 생김 (2026-11-26)
   if (typeof SAVING !== 'undefined' && SAVING) return;
   saveRecord();                                   // [예외결제] · [포기]도 바로 저장 (2026-10-23)
 });
@@ -1869,10 +1958,11 @@ async function chgStamp() {
   } catch (e) {}
 }
 function chgReset() {
-  CHG = []; CHG_REQ++; BUSY = {}; SUG = {};
+  CHG = []; CHG_NEED = []; CHG_REQ++; BUSY = {}; SUG = {};
   const b = $('chgBox'); if (b) { b.style.display = 'none'; b.innerHTML = ''; }
   const w = $('chgWrap'); if (w) { w.style.display = 'none'; w.innerHTML = ''; }
   fcReset();
+  erReset();
   rpReset();
   plReset();
   dlReset();
@@ -1904,79 +1994,92 @@ function chgKor(iso) {
   const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
   return m ? m[1] + '년 ' + Number(m[2]) + '월 ' + Number(m[3]) + '일' : '';
 }
+// 변경계약서 (2026-11-27 은정님) — 자동으로 채우지 않는다. 오른쪽 「변경계약서」 라벨로 열어 직접 적는다
+//   열쇠 = 구분:적용일 (담당:2026-11-25 · 본인부담금:2026-11-01 · 기타:…) — 기록지 점검 · 담당 변경 셈이 이 열쇠를 씀
+//   라벨 빨강 = 서명 안 받은 계약서가 있거나, 이 달에 담당 · 본인부담금이 바뀌었는데 그 구분 계약서가 없음
+let CHG_NEED = [];         // 이 달에 바뀐 것 (서버 nl_change_need) — 라벨 빨강에만 씀
+const CHG_KIND = { '담당': '담당 치료사', '본인부담금': '본인부담금', '기타': '기타' };
 async function loadChg(cid, mk) {
   const req = CHG_REQ;
+  CHG_NEED = [];
   try {
-    const { data, error } = await sb.rpc('nl_change_need', { p_child: Number(cid), p_month: mk });
+    const { data } = await sb.rpc('nl_change_need', { p_child: Number(cid), p_month: mk });
+    if (req !== CHG_REQ) return;
+    CHG_NEED = (data || []).map(r => r.kind);
+  } catch (e) {}
+  try {
+    const { data: docs, error } = await sb.from('nl_dev_docs')
+      .select('id, doc_key, data, done, done_on, updated_at')
+      .eq('child_id', Number(cid)).eq('doc_type', '변경계약')
+      .order('doc_key', { ascending: false }).range(0, 199);
     if (error) throw error;
     if (req !== CHG_REQ) return;
-    const rows = data || [];
-    if (!rows.length) { chgDraw(); return; }
+    CHG = (docs || []).filter(d => !(d.data && d.data.dismissed)).map(d => ({
+      key: d.doc_key, kind: String(d.doc_key).split(':')[0], doc: d, dirty: false, auto: chgBlank()
+    }));
     chgStamp();
-    const keys = rows.map(r => r.kind + ':' + String(r.apply_on).slice(0, 10));
-    const { data: docs, error: e2 } = await sb.from('nl_dev_docs')
-      .select('id, doc_key, data, done, done_on, updated_at')
-      .eq('child_id', Number(cid)).eq('doc_type', '변경계약').in('doc_key', keys);
-    if (e2) throw e2;
-    if (req !== CHG_REQ) return;
-    const dm = {}; (docs || []).forEach(d => { dm[d.doc_key] = d; });
-    CHG = rows.map((r, i) => {
-      const iso = String(r.apply_on).slice(0, 10);
-      const isG = r.kind === '본인부담금';
-      return {
-        key: keys[i], kind: r.kind,
-        auto: {
-          child: r.child_name || (child && child.name) || '',
-          birth: child && child.birth ? String(child.birth).slice(0, 10).replace(/-/g, '.') : '',
-          guardian: r.guardian_name || '', relation: '',
-          before: isG ? chgGrade(r.before_text) : chgTh(r.before_text),
-          after:  isG ? chgGrade(r.after_text)  : chgTh(r.after_text),
-          reason: isG ? '본인부담금 등급 변경' : '담당 치료사 변경',
-          apply_on: iso, written_on: iso
-        },
-        doc: dm[keys[i]] || null, dirty: false
-      };
-    });
     chgDraw();
   } catch (e) {
     if (req !== CHG_REQ) return;
-    const b = $('chgBox');
-    b.className = 'no-print need'; b.style.display = 'block';
-    b.textContent = '변경 계약서 확인을 불러오지 못했습니다. (' + (e.message || e) + ')';
+    console.warn('변경 계약서를 불러오지 못했습니다', e);
+    dlDraw();
   }
 }
-function chgVal(c, f) {      // 저장된 글이 앞섬
+function chgBlank() {
+  const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+  return {
+    child: (child && child.name) || '',
+    birth: child && child.birth ? String(child.birth).slice(0, 10).replace(/-/g, '.') : '',
+    guardian: '', relation: '', before: '', after: '', reason: '',
+    apply_on: '', written_on: today
+  };
+}
+function chgVal(c, f) {      // 쓰던 글 → 저장된 글 → 빈 칸
+  if (c.draft && c.draft[f] != null) return c.draft[f];
   const d = c.doc && c.doc.data;
   return d && d[f] != null ? d[f] : c.auto[f];
 }
+function chgLabState() {
+  if (!CHG.length && !CHG_NEED.length) return 'none';
+  if (CHG.some(c => c.isNew || !(c.doc && c.doc.done))) return 'need';
+  const mk = mkNow();
+  const miss = CHG_NEED.some(k => !CHG.some(c => c.kind === k && String(chgVal(c, 'apply_on') || '').slice(0, 7) === mk));
+  return miss ? 'need' : 'done';
+}
 function chgDraw() {
   const b = $('chgBox'), w = $('chgWrap');
-  if (!CHG.length) { b.style.display = 'none'; w.style.display = 'none'; w.innerHTML = ''; return; }
-  const left = CHG.filter(c => !(c.doc && c.doc.done));
-  const line = c => esc(c.kind === '담당' ? '담당 선생님 변경' : '본인부담금 변경')
-    + ' (' + Number(c.auto.apply_on.slice(5, 7)) + '월 ' + Number(c.auto.apply_on.slice(8, 10)) + '일부터)';
-  if (left.length) {
-    b.className = 'no-print need';
-    b.innerHTML = '<b>변경 계약서에 서명해 주세요 — ' + left.length + '건</b>'
-      + left.map(c => '<div>· ' + line(c) + '</div>').join('')
-      + '<div style="margin-top:4px;"><button type="button" onclick="chgOpen()">변경 계약서 열기</button></div>';
-  } else {
-    b.className = 'no-print ok';
-    b.innerHTML = '변경 계약서 — ' + CHG.length + '건 모두 서명 받음'
-      + ' <button type="button" onclick="chgOpen()">보기</button>';
-  }
-  b.style.display = 'block';
-  w.innerHTML = CHG.map((c, i) => chgSheetHtml(c, i)).join('');
+  if (b) { b.style.display = 'none'; b.innerHTML = ''; }
+  const open = w.style.display === 'block';
+  CHG.forEach((c, i) => {      // 다시 그리기 전에 쓰던 글을 잡아 둠 (다른 장을 저장해도 안 지워지게)
+    if (!c.dirty) { c.draft = null; return; }
+    const sh = document.getElementById('chg_' + i);
+    if (sh && sh.dataset.key === (c.key || 'new')) { c.draft = chgRead(i); const k = sh.querySelector('[data-k]'); if (k) c.kind = k.value; }
+  });
+  const need = CHG_NEED.filter(k => !CHG.some(c => c.kind === k && String(chgVal(c, 'apply_on') || '').slice(0, 7) === mkNow()));
+  let h = '<div class="no-print chg-head">'
+    + '<b>변경계약서</b> <span style="color:#888;">' + (CHG.length ? CHG.length + '장' : '저장한 계약서 없음') + '</span>'
+    + '<button type="button" onclick="chgNew()">＋ 새 변경계약서</button>'
+    + '<button type="button" onclick="chgClose()">닫기</button>'
+    + (need.length ? '<div class="chg-need">이 달에 ' + need.map(k => CHG_KIND[k] || k).join(' · ') + '이(가) 바뀌었습니다 — 계약서를 새로 써 주세요.</div>' : '')
+    + '</div>';
+  h += CHG.map((c, i) => chgSheetHtml(c, i)).join('');
+  w.innerHTML = h;
+  w.style.display = open ? 'block' : 'none';
   w.querySelectorAll('.chgsheet').forEach(sh => {
     const i = Number(sh.dataset.i);
     sh.addEventListener('input', () => chgDirty(i));
     sh.addEventListener('change', e => { if (!e.target.classList.contains('chg-done')) chgDirty(i); });
   });
+  dlDraw();
 }
 function chgSheetHtml(c, i) {
   const v = f => esc(chgVal(c, f) || '');
   const done = !!(c.doc && c.doc.done);
-  return '<div class="sheet chgsheet" id="chg_' + i + '" data-i="' + i + '">'
+  const kindCell = c.isNew
+    ? '<select data-k="1">' + Object.keys(CHG_KIND).map(k => '<option value="' + k + '"' + (k === c.kind ? ' selected' : '') + '>' + CHG_KIND[k] + '</option>').join('') + '</select>'
+    : esc(CHG_KIND[c.kind] || c.kind);
+  const iso = String(chgVal(c, 'apply_on') || '');
+  return '<div class="sheet chgsheet" id="chg_' + i + '" data-i="' + i + '" data-key="' + esc(c.key || 'new') + '">'
     + '<h2 class="title">변 경 계 약 서</h2>'
     + '<p class="chg-lead">발달재활서비스 이용자(갑)와 제공기관(을)은 서비스 이용 계약 내용 중 아래 사항을 변경한다.</p>'
     + '<table class="chg-tbl">'
@@ -1989,13 +2092,13 @@ function chgSheetHtml(c, i) {
     + '</table>'
     + '<table class="chg-tbl">'
     + '<tr><th style="width:14%;">구분</th><th>기존 내역</th><th>변경 내역</th></tr>'
-    + '<tr><td style="text-align:center;">' + esc(c.kind === '담당' ? '담당 치료사' : '본인부담금') + '</td>'
+    + '<tr><td style="text-align:center;">' + kindCell + '</td>'
     +   '<td><input type="text" data-f="before" value="' + v('before') + '"></td>'
     +   '<td><input type="text" data-f="after" value="' + v('after') + '"></td></tr>'
     + '<tr><th>변경 사유</th><td colspan="2"><textarea data-f="reason">' + v('reason') + '</textarea></td></tr>'
     + '</table>'
-    + '<div class="chg-apply">상기 사항을 <span class="chg-iso"><input type="text" data-f="apply_on" value="' + v('apply_on') + '"> (</span>'
-    +   esc(chgKor(chgVal(c, 'apply_on'))) + '<span class="chg-iso">)</span>부터 변경하여 적용함.</div>'
+    + '<div class="chg-apply">상기 사항을 <span class="chg-iso"><input type="text" data-f="apply_on" placeholder="2026-11-25" value="' + v('apply_on') + '"> (</span>'
+    +   esc(chgKor(iso)) + '<span class="chg-iso">)</span>부터 변경하여 적용함.</div>'
     + '<div class="chg-date">작성일 <input type="text" data-f="written_on" value="' + v('written_on') + '"></div>'
     + '<table class="chg-sign">'
     + '<tr><td style="width:50%;">이용자(갑) 대리인 : ' + v('guardian') + ' &nbsp;&nbsp;&nbsp;&nbsp; (서명 또는 인)</td>'
@@ -2004,14 +2107,45 @@ function chgSheetHtml(c, i) {
     + '</table>'
     + '<div class="sheetlogo"><img src="img/nl-logo.png" alt="자라는나무"></div>'
     + '<div class="chg-act no-print">'
-    +   '<button type="button" class="chg-save' + (c.doc ? ' done' : '') + '" onclick="chgSave(' + i + ')">'
-    +     (c.doc ? '✓ 저장됨' : '저장 전') + '</button>'
-    +   '<label><input type="checkbox" class="chg-done"' + (done ? ' checked' : '') + ' onchange="chgSave(' + i + ', this.checked)"> 서명 받음</label>'
+    +   '<button type="button" class="chg-save' + (c.doc && !c.dirty ? ' done' : '') + '" onclick="chgSave(' + i + ')">'
+    +     (c.doc && !c.dirty ? '✓ 저장됨' : '저장 전') + '</button>'
+    +   (c.isNew ? '' : '<label><input type="checkbox" class="chg-done"' + (done ? ' checked' : '') + ' onchange="chgSave(' + i + ', this.checked)"> 서명 받음</label>')
     +   (done && c.doc.done_on ? '<span class="chg-signed">' + esc(String(c.doc.done_on).slice(0, 10)) + ' 서명 받음</span>' : '')
     +   '<button type="button" onclick="chgPrint(' + i + ')">이 계약서 인쇄</button>'
-    +   '<span style="color:#888;">자동으로 채운 글을 고치면 고친 글이 남습니다 · 기록지 저장과 따로 저장</span>'
+    +   '<button type="button" onclick="chgDel(' + i + ')" style="color:#B5402A !important;">' + (c.isNew ? '그만 쓰기' : '지우기') + '</button>'
+    +   '<span style="color:#888;">기록지 저장과 따로 저장</span>'
     + '</div>'
     + '</div>';
+}
+function chgNew() {
+  if (CHG.some(c => c.isNew)) { alert('위에 쓰던 새 계약서가 있습니다. 먼저 저장해 주세요.'); chgOpen(); return; }
+  CHG.unshift({ key: '', kind: '담당', doc: null, dirty: true, isNew: true, auto: chgBlank() });
+  $('chgWrap').style.display = 'block';
+  chgDraw();
+  const s = $('chg_0'); if (s) s.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function chgClose() {
+  if (CHG.some(c => c.dirty) && !confirm('저장하지 않은 변경계약서가 있습니다. 그래도 닫을까요?')) return;
+  CHG = CHG.filter(c => !c.isNew); CHG.forEach(c => { c.dirty = false; });
+  $('chgWrap').style.display = 'none';
+  chgDraw();
+}
+async function chgDel(i) {
+  const c = CHG[i]; if (!c) return;
+  if (c.isNew) { CHG.splice(i, 1); chgDraw(); return; }
+  if (!confirm('이 변경계약서를 지울까요?\n\n지운 뒤에는 되살릴 수 없습니다.')) return;
+  try {
+    const { data, error } = await sb.from('nl_dev_docs').delete().eq('id', c.doc.id).select('id');
+    if (error || !data || !data.length) {
+      // 지우기 권한이 없으면 「지움」 표시만 남김 (서명 안 받은 것으로)
+      const d = Object.assign({}, c.doc.data || {}, { dismissed: true });
+      const r = await sb.from('nl_dev_docs').update({ data: d, done: false, done_on: null, updated_by: ME ? ME.id : null, updated_at: new Date().toISOString() })
+        .eq('id', c.doc.id).select('id');
+      if (r.error || !r.data || !r.data.length) throw (r.error || error || new Error('지운 줄을 돌려받지 못했습니다'));
+    }
+    CHG.splice(i, 1);
+    chgDraw();
+  } catch (e) { alert('변경계약서를 지우지 못했습니다.\n' + (e.message || e)); }
 }
 function chgDirty(i) {
   const c = CHG[i]; if (!c) return;
@@ -2035,6 +2169,13 @@ async function chgSave(i, doneVal) {
   const cb = document.querySelector('#chg_' + i + ' .chg-done');
   const d = chgRead(i);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d.apply_on || '')) { alert('적용일을 2026-09-18 처럼 넣어 주세요.'); if (cb && doneVal !== undefined) cb.checked = !doneVal; return; }
+  if (c.isNew) {
+    const ks = document.querySelector('#chg_' + i + ' [data-k]');
+    const kind = ks ? ks.value : c.kind;
+    const key = kind + ':' + d.apply_on;
+    if (CHG.some(x => !x.isNew && x.key === key)) { alert('같은 구분 · 같은 적용일 계약서가 이미 있습니다.\n아래 그 계약서를 고쳐 주세요.'); return; }
+    c.kind = kind; c.key = key;
+  }
   const done = doneVal !== undefined ? !!doneVal : !!(c.doc && c.doc.done);
   if (doneVal === true && c.dirty === false && !c.doc) { /* 처음 저장하면서 서명 표시 */ }
   if (bt) { bt.disabled = true; bt.textContent = '저장 중…'; }
@@ -2048,12 +2189,14 @@ async function chgSave(i, doneVal) {
       .select('id, doc_key, data, done, done_on, updated_at');
     if (error) throw error;
     if (!data || !data.length) throw new Error('저장된 줄을 돌려받지 못했습니다');
-    c.doc = data[0]; c.dirty = false;
+    c.doc = data[0]; c.dirty = false; c.draft = null; c.isNew = false;
+    const sh = document.getElementById('chg_' + i); if (sh) sh.dataset.key = c.key;
     const keepOpen = $('chgWrap').style.display === 'block';
     chgDraw();
     if (keepOpen) $('chgWrap').style.display = 'block';
   } catch (e) {
     alert('변경 계약서를 저장하지 못했습니다.\n' + (e.message || e));
+    if (c.isNew) c.key = '';
     if (bt) { bt.disabled = false; bt.textContent = '저장 전'; bt.classList.remove('done'); }
     if (cb && doneVal !== undefined) cb.checked = !doneVal;
   }
@@ -2075,6 +2218,231 @@ window.addEventListener('beforeunload', e => {
 
 
 // ═════════════════════════════════════════════
+
+// ═════════════════════════════════════════════
+// 예외지급 사유서 (2026-11-26 은정님)
+//   기록지 회차에 [예외결제]를 누르면 오른쪽에 「사유서 · ○회」 라벨이 생김 — 회차마다 한 장
+//   아동명 · 사유 · 담당치료사는 직접 적음 · 소명자료는 그림을 끌어다 넣음 (4장까지)
+//   A4 한 장 — 사유 칸 52mm · 소명자료 칸 105mm 로 못 박아 글 · 그림이 넘쳐도 용지를 벗어나지 않음
+//   저장 = nl_dev_docs (doc_type 예외사유 · 열쇠 「YYYY-MM:회차」) · 그림은 줄여서 글 안에 담음
+// ═════════════════════════════════════════════
+let ER_DOCS = {}, ER_MK = '', ER_REQ = 0, ER_CUR = null;   // ER_CUR = {i, key, imgs, dirty}
+function erReset() {
+  ER_DOCS = {}; ER_MK = ''; ER_REQ++; ER_CUR = null;
+  const w = $('erWrap'); if (w) { w.style.display = 'none'; w.innerHTML = ''; }
+}
+async function erLoad(cid, mk) {
+  const req = ++ER_REQ;
+  try {
+    const { data, error } = await sb.from('nl_dev_docs')
+      .select('id, doc_key, data, done, done_on, updated_at')
+      .eq('child_id', Number(cid)).eq('doc_type', '예외사유').like('doc_key', mk + ':%');
+    if (error) throw error;
+    if (req !== ER_REQ) return;
+    ER_DOCS = {}; (data || []).forEach(d => { ER_DOCS[d.doc_key] = d; });
+    ER_MK = mk;
+  } catch (e) { console.warn('사유서를 불러오지 못했습니다', e); }
+  dlDraw();
+}
+function erCases() {
+  const out = [];
+  if (!LOADED || !child) return out;
+  document.querySelectorAll('#statusTbl tbody tr').forEach((tr, i) => {
+    if (i >= SESSIONS) return;
+    const no = String((tr.querySelector('.st_apprNo') || {}).value || '').trim();
+    if (/^예외/.test(no) && !out.some(x => x.no === no)) out.push({ i, key: mkNow() + ':' + no, no, old: mkNow() + ':' + (i + 1) });
+  });
+  return out;
+}
+function erTodayDot() {
+  const d = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10).split('-');
+  return d[0] + '. ' + Number(d[1]) + '. ' + Number(d[2]) + '.';
+}
+function erOpen(i) {
+  const c = erCases().find(x => x.i === i);
+  if (!c) { alert('이 회차는 예외결제가 아닙니다.'); return; }
+  if (ER_CUR && ER_CUR.dirty && ER_CUR.key !== c.key
+      && !confirm('지금 열린 사유서에 저장하지 않은 글이 있습니다.\n그래도 다른 사유서를 열까요?')) return;
+  const doc = ER_DOCS[c.key] || ER_DOCS[c.old], d = (doc && doc.data) || {};   // 옛 열쇠(회차 번호)로 저장된 것도 읽음
+  ER_CUR = { i, key: c.key, no: c.no, imgs: (d.imgs || []).slice(0, 4), dirty: false };
+  const th = String(($('s1_therapistName_' + (i + 1)) || {}).value || '').trim();
+  const v = (f, def) => esc(d[f] != null ? d[f] : def);
+  const w = $('erWrap');
+  w.innerHTML = '<div class="sheet chgsheet ersheet on" id="er_sheet">'
+    + '<div class="er-title">사실 확인서</div>'
+    + '<div class="er-row">아동명 : <input type="text" data-f="kid" maxlength="30" value="' + v('kid', child ? child.name : '') + '"></div>'
+    + '<div class="er-row">사업명 : 발달재활서비스</div>'
+    + '<div class="er-h">□ 확인 내용</div>'
+    + '<textarea class="er-why" data-f="why" maxlength="600" placeholder="확인 내용을 적어 주세요 (600자까지)">' + v('why', '') + '</textarea>'
+    + '<div class="er-pr">' + v('why', '') + '</div>'
+    + '<div class="er-h">□ 소명자료(첨부자료 목록)</div>'
+    + '<div class="er-drop" id="erDrop"></div>'
+    + '<div class="er-tool">그림을 칸 안으로 끌어다 놓거나 · 캡처(윈도우 키 + Shift + S) 뒤 Ctrl+V · '
+    +   '<button type="button" id="erPick">그림 고르기</button> <button type="button" id="erPaste">캡처 붙여넣기</button> <span>(4장까지 · 칸 크기에 맞춰 줄어듭니다)</span>'
+    +   '<input type="file" id="erFile" accept="image/*" multiple style="display:none"></div>'
+    + '<div class="er-date"><input type="text" data-f="day" maxlength="20" value="' + v('day', erTodayDot()) + '"></div>'
+    + '<div class="er-sign">'
+    +   '<div>제공기관명 : 자라는 나무</div>'
+    +   '<div>사업자등록번호 : 314-82-75463</div>'
+    +   '<div>기 관 장 : 김 은 정 <span class="chg-ins" style="width:56px;height:20px;vertical-align:middle;">(인)<img class="chg-stamp" alt=""'
+    +     (CHG_STAMP ? ' src="' + CHG_STAMP + '" style="display:inline"' : '') + '></span></div>'
+    +   '<div>담당치료사 : <input type="text" data-f="th" maxlength="20" value="' + v('th', th) + '"></div>'
+    + '</div>'
+    + '<div class="chg-act no-print">'
+    +   '<span style="font-weight:600;">' + (i + 1) + '회째 · ' + esc(c.no) + '</span>'
+    +   '<button type="button" class="chg-save' + (doc ? ' done' : '') + '" id="erSave">' + (doc ? '✓ 저장됨' : '저장 전') + '</button>'
+    +   '<button type="button" id="erPrint">인쇄</button>'
+    +   '<button type="button" id="erClose">닫기</button>'
+    + '</div></div>';
+  erDrawImgs();
+  chgStamp();
+  const sh = $('er_sheet');
+  sh.addEventListener('input', e => {
+    if (e.target && e.target.dataset && e.target.dataset.f === 'why') sh.querySelector('.er-pr').textContent = e.target.value;
+    erDirty();
+  });
+  const dz = $('erDrop');
+  dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('over'); });
+  dz.addEventListener('dragleave', () => dz.classList.remove('over'));
+  dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('over'); erAddFiles(e.dataTransfer.files); });
+  dz.addEventListener('click', e => {
+    const x = e.target.closest('.er-x');
+    if (x) { ER_CUR.imgs.splice(Number(x.dataset.k), 1); erDrawImgs(); erDirty(); return; }
+    if (!ER_CUR.imgs.length) $('erFile').click();
+  });
+  $('erPick').onclick = () => $('erFile').click();
+  $('erPaste').onclick = erPasteClip;
+  $('erFile').onchange = e => { erAddFiles(e.target.files); e.target.value = ''; };
+  $('erSave').onclick = erSave;
+  $('erPrint').onclick = erPrint;
+  $('erClose').onclick = () => {
+    if (ER_CUR && ER_CUR.dirty && !confirm('저장하지 않은 글이 있습니다. 그래도 닫을까요?')) return;
+    w.style.display = 'none'; ER_CUR = null;
+  };
+  w.style.display = 'block';
+  w.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+// 캡처 붙여넣기 — 사유서가 열려 있을 때만
+document.addEventListener('paste', e => {
+  if (!ER_CUR || $('erWrap').style.display !== 'block') return;
+  const cd = e.clipboardData; if (!cd) return;
+  let fs = Array.from(cd.files || []).filter(f => /^image\//.test(f.type));
+  if (!fs.length) fs = Array.from(cd.items || []).filter(it => it.kind === 'file' && /^image\//.test(it.type))
+                        .map(it => it.getAsFile()).filter(Boolean);
+  if (!fs.length) return;
+  e.preventDefault();
+  erAddFiles(fs);
+});
+// 「캡처 붙여넣기」 단추 — 윈도우 키 + Shift + S 로 캡처한 뒤 누름
+async function erPasteClip() {
+  if (!navigator.clipboard || !navigator.clipboard.read) {
+    alert('이 브라우저는 단추로 붙여넣기가 안 됩니다.\n캡처한 뒤 사유서 화면에서 Ctrl+V 를 눌러 주세요.'); return;
+  }
+  try {
+    const items = await navigator.clipboard.read();
+    const fs = [];
+    for (const it of items) {
+      const t = it.types.find(x => /^image\//.test(x));
+      if (t) { const b = await it.getType(t); fs.push(new File([b], 'capture.png', { type: t })); }
+    }
+    if (!fs.length) { alert('복사된 캡처 그림이 없습니다.\n윈도우 키 + Shift + S 로 캡처한 뒤 다시 눌러 주세요.'); return; }
+    erAddFiles(fs);
+  } catch (e) {
+    alert('붙여넣기를 하지 못했습니다. (' + (e.message || e) + ')\n사유서 화면에서 Ctrl+V 를 눌러 주세요.');
+  }
+}
+function erDirty() {
+  if (!ER_CUR) return;
+  ER_CUR.dirty = true;
+  const b = $('erSave'); if (b) { b.classList.remove('done'); b.textContent = '저장 전'; b.disabled = false; }
+}
+function erDrawImgs() {
+  const dz = $('erDrop'); if (!dz || !ER_CUR) return;
+  const n = ER_CUR.imgs.length;
+  dz.className = 'er-drop n' + n;
+  dz.innerHTML = n ? ER_CUR.imgs.map((src, k) => '<div class="er-cell"><img src="' + src + '" alt="">'
+      + '<button type="button" class="er-x no-print" data-k="' + k + '" title="빼기">✕</button></div>').join('')
+    : '여기로 그림을 끌어다 놓으세요<br>(누르면 그림 고르기)';
+}
+// 그림은 긴 쪽 1,400픽셀 JPEG 로 줄여 글 안에 담는다
+function erShrink(file) {
+  return new Promise((ok, no) => {
+    const fr = new FileReader();
+    fr.onload = () => {
+      const im = new Image();
+      im.onload = () => {
+        const m = 1400, r = Math.min(1, m / Math.max(im.width, im.height));
+        const cv = document.createElement('canvas');
+        cv.width = Math.round(im.width * r); cv.height = Math.round(im.height * r);
+        const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
+        g.drawImage(im, 0, 0, cv.width, cv.height);
+        ok(cv.toDataURL('image/jpeg', 0.75));
+      };
+      im.onerror = () => no(new Error('그림을 읽지 못했습니다'));
+      im.src = fr.result;
+    };
+    fr.onerror = () => no(new Error('파일을 읽지 못했습니다'));
+    fr.readAsDataURL(file);
+  });
+}
+async function erAddFiles(list) {
+  if (!ER_CUR) return;
+  const fs = Array.from(list || []).filter(f => /^image\//.test(f.type));
+  if (!fs.length) { alert('그림 파일(JPG · PNG)만 넣을 수 있습니다.\nPDF 는 캡처해서 넣어 주세요.'); return; }
+  const room = 4 - ER_CUR.imgs.length;
+  if (room <= 0) { alert('소명자료 그림은 4장까지 넣을 수 있습니다.'); return; }
+  if (fs.length > room) alert('4장까지만 넣을 수 있어 앞의 ' + room + '장만 넣습니다.');
+  let same = 0;
+  for (const f of fs.slice(0, room)) {
+    try {
+      const u = await erShrink(f);
+      if (ER_CUR.imgs.indexOf(u) >= 0) { same++; continue; }   // 같은 그림은 두 번 안 넣음 (2026-11-27)
+      ER_CUR.imgs.push(u);
+    } catch (e) { alert(e.message || e); }
+  }
+  if (same) alert('이미 넣은 그림과 같은 그림이라 넣지 않았습니다.\n새 화면을 캡처(윈도우 키 + Shift + S)해 영역을 고른 뒤 다시 붙여 넣어 주세요.');
+  erDrawImgs(); erDirty();
+}
+async function erSave() {
+  if (!ER_CUR) return;
+  const sh = $('er_sheet'), b = $('erSave');
+  const d = {};
+  sh.querySelectorAll('[data-f]').forEach(el => { d[el.dataset.f] = el.value; });
+  d.imgs = ER_CUR.imgs.slice(0, 4);
+  d.seq = ER_CUR.i + 1; d.appr_no = ER_CUR.no;
+  const done = !!String(d.why || '').trim();
+  if (!done && !confirm('확인 내용이 비어 있습니다. 그래도 저장할까요?\n(확인 내용을 적어야 라벨이 「작성 끝」으로 바뀝니다)')) return;
+  if (b) { b.disabled = true; b.textContent = '저장 중…'; }
+  const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+  const row = { child_id: Number(childId), doc_type: '예외사유', doc_key: ER_CUR.key, data: d,
+                done: done, done_on: done ? today : null,
+                updated_by: ME ? ME.id : null, updated_at: new Date().toISOString() };
+  try {
+    const { data, error } = await sb.from('nl_dev_docs')
+      .upsert(row, { onConflict: 'child_id,doc_type,doc_key' })
+      .select('id, doc_key, data, done, done_on, updated_at');
+    if (error) throw error;
+    if (!data || !data.length) throw new Error('저장된 줄을 돌려받지 못했습니다 (권한 확인)');
+    ER_DOCS[ER_CUR.key] = data[0];
+    ER_CUR.dirty = false;
+    if (b) { b.disabled = false; b.classList.add('done'); b.textContent = '✓ 저장됨'; }
+    dlDraw();
+  } catch (e) {
+    alert('사유서를 저장하지 못했습니다.\n' + (e.message || e));
+    if (b) { b.disabled = false; b.textContent = '저장 전'; b.classList.remove('done'); }
+  }
+}
+function erPrint() {
+  if (ER_CUR && ER_CUR.dirty && !confirm('저장하지 않은 글이 있습니다. 화면 그대로 인쇄할까요?')) return;
+  document.querySelectorAll('.docwrap .chgsheet').forEach(sh => sh.classList.toggle('on', sh.id === 'er_sheet'));
+  document.body.classList.add('print-chg');
+  const off = () => { document.body.classList.remove('print-chg'); window.removeEventListener('afterprint', off); };
+  window.addEventListener('afterprint', off);
+  window.print();
+  setTimeout(off, 1500);
+}
+window.addEventListener('beforeunload', e => { if (ER_CUR && ER_CUR.dirty) { e.preventDefault(); e.returnValue = ''; } });
+
 // 사실 확인서 [서식 27호] (2026-10-09 은정님)
 //   ① 수업일과 결제일이 다름  ② 제공인력을 잘못 골라 결제  ③ 결제 금액 오류
 //   이런 회차가 있으면 기록지 위에 알리고 확인서를 자동으로 써 둔다 · 결제(승인번호)마다 한 장
@@ -2087,7 +2455,7 @@ let FC_MK = '';
 let FC_SIG = '';
 let FC_CASES = [];         // 사례 목록 예시 글 (nl_rc_cases.tmpl · 은정님이 표에서 고침)
 function fcReset() {
-  FC = []; FC_DOCS = {}; FC_MK = ''; FC_SIG = '';
+  FC = []; FC_OFF = []; FC_DOCS = {}; FC_MK = ''; FC_SIG = '';
   const b = $('fcBox'); if (b) { b.style.display = 'none'; b.innerHTML = ''; }
   const w = $('fcWrap'); if (w) { w.style.display = 'none'; w.innerHTML = ''; }
 }
@@ -2164,7 +2532,8 @@ function fcCases() {
     const att = ['1. 발달재활서비스 제공기록지 사본 1부', '2. 바우처 결제 내역 1부'];
     if (why.includes('th') || why.includes('amt')) att.push('3. 결제 취소 · 재결제 내역 1부');
     out.push({ key: FC_MK + ':' + no, i, why, day, appr, no, tname, ctx,
-      auto: { body, att: att.join('\n'), writer: tname, case_id: caseId ? String(caseId) : '',
+      // 확인 내용은 비워 둔다 — 선생님이 직접 적음 (2026-11-27 은정님 · 예시 고르기는 그대로 쓸 수 있음)
+      auto: { body: '', att: att.join('\n'), writer: tname, case_id: '',
               written_on: new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10) } });
   }
   return out;
@@ -2177,13 +2546,33 @@ function fcRefresh() {
   // 적던 글은 살린다
   const keep = {};
   FC.forEach((c, i) => { if (c.dirty) keep[c.key] = fcRead(i); });
-  FC = cs.map(c => Object.assign(c, { doc: FC_DOCS[c.key] || null, dirty: !!keep[c.key], kept: keep[c.key] || null }));
+  const all = cs.map(c => Object.assign(c, { doc: FC_DOCS[c.key] || null, dirty: !!keep[c.key], kept: keep[c.key] || null }));
+  // 「필요 없음」으로 지운 확인서는 목록에서 뺀다 (2026-11-27 은정님) — 위 안내 줄에서 되살림
+  const off = c => !!(c.doc && c.doc.data && c.doc.data.dismissed);
+  FC = all.filter(c => !off(c));
+  FC_OFF = all.filter(off);
   fcBanner();
-  if (sig !== FC_SIG) { FC_SIG = sig; fcDrawSheets(); }
+  const sig2 = sig + '|off:' + FC_OFF.map(c => c.key).join(',');
+  if (sig2 !== FC_SIG) { FC_SIG = sig2; fcDrawSheets(); }
+}
+let FC_OFF = [];
+function fcOffHtml() {
+  if (!FC_OFF.length) return '';
+  const md = iso => iso ? Number(iso.slice(5, 7)) + '/' + Number(iso.slice(8, 10)) : '';
+  return '<div style="margin-top:6px;color:#7a6a55;">지운 사실 확인서 ' + FC_OFF.length + '건 — '
+    + FC_OFF.map(c => esc((c.i + 1) + '회째 ' + md(c.day)) + ' <button type="button" onclick="fcRestore(\'' + esc(c.key) + '\')">되살리기</button>').join(' · ')
+    + '</div>';
 }
 function fcBanner() {
   const b = $('fcBox');
-  if (!FC.length) { b.style.display = 'none'; $('fcWrap').style.display = 'none'; return; }
+  if (!FC.length && !FC_OFF.length) { b.style.display = 'none'; $('fcWrap').style.display = 'none'; return; }
+  if (!FC.length) {
+    b.className = 'no-print ok';
+    b.innerHTML = '사실 확인서 — 남은 것 없음' + fcOffHtml();
+    b.style.display = 'block';
+    $('fcWrap').style.display = 'none';
+    return;
+  }
   const left = FC.filter(c => !(c.doc && c.doc.done));
   const md = iso => iso ? Number(iso.slice(5, 7)) + '/' + Number(iso.slice(8, 10)) : '';
   const line = c => (c.i + 1) + '회째 ' + md(c.day) + ' — ' + c.why.map(w => FC_WHY[w]).join(' · ');
@@ -2196,6 +2585,7 @@ function fcBanner() {
     b.className = 'no-print ok';
     b.innerHTML = '사실 확인서 — ' + FC.length + '건 모두 작성 끝 <button type="button" onclick="fcOpen()">보기</button>';
   }
+  b.innerHTML += fcOffHtml();
   b.style.display = 'block';
 }
 function fcVal(c, f) {
@@ -2217,6 +2607,20 @@ function fcDrawSheets() {
     });
     const sel = sh.querySelector('.fc-case');
     if (sel) sel.addEventListener('change', () => fcPickCase(i, sel.value));
+    sh.addEventListener('mousedown', () => { FC_LAST = i; });
+    sh.addEventListener('focusin', () => { FC_LAST = i; });
+    const dz = $('fcDrop_' + i);
+    if (dz) {
+      dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('over'); });
+      dz.addEventListener('dragleave', () => dz.classList.remove('over'));
+      dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('over'); fcAddImgs(i, e.dataTransfer.files); });
+      dz.addEventListener('click', e => {
+        const x = e.target.closest('.fc-x');
+        if (x) { FC[i].imgs.splice(Number(x.dataset.k), 1); fcDrawImgs(i); fcDirty(i); return; }
+        if (!FC[i].imgs.length) fcPickImg(i);
+      });
+      fcDrawImgs(i);
+    }
   });
   if (FC.length) chgStamp();
   w.style.display = open && FC.length ? 'block' : 'none';
@@ -2224,7 +2628,8 @@ function fcDrawSheets() {
 function fcSheetHtml(c, i) {
   const v = f => esc(fcVal(c, f) || '');
   const done = !!(c.doc && c.doc.done);
-  return '<div class="sheet chgsheet" id="fc_' + i + '" data-i="' + i + '">'
+  if (!Array.isArray(c.imgs)) { const g = fcVal(c, 'imgs'); c.imgs = Array.isArray(g) ? g.slice(0, 2) : []; }
+  return '<div class="sheet chgsheet' + (c.imgs.length ? ' fcimg' : '') + '" id="fc_' + i + '" data-i="' + i + '">'
     + '<h2 class="title">사 실 확 인 서</h2>'
     + '<table class="chg-tbl">'
     + '<tr><th style="width:16%;">기관명</th><td>' + esc(CHG_ORG) + '</td>'
@@ -2235,7 +2640,12 @@ function fcSheetHtml(c, i) {
     +       esc((x.ex_no ? '예시 ' + x.ex_no + ' · ' : '') + x.name) + '</option>').join('')
     +   '</select> <span style="color:#888;">고르면 「사유 · 조치」가 채워집니다 · 채운 뒤 고칠 수 있습니다</span></div>'
     +   '<div class="fc-guide">육하원칙(언제 · 어디서 · 누가 · 무엇을 · 어떻게 · 왜)으로 적고, 「사유」와 「조치」를 꼭 채워 주세요. 객관적인 근거(결제 내역 · 기록지 등)를 첨부자료로 남깁니다.</div></td></tr>'
-    + '<tr><th>첨부자료 목록</th><td colspan="3"><textarea class="fc-att" data-f="att">' + v('att') + '</textarea><div class="fc-pr a" data-p="att">' + v('att') + '</div></td></tr>'
+    + '<tr><th>첨부자료 목록</th><td colspan="3"><textarea class="fc-att" data-f="att">' + v('att') + '</textarea><div class="fc-pr a" data-p="att">' + v('att') + '</div>'
+    +   '<div class="fc-drop" id="fcDrop_' + i + '" data-i="' + i + '"></div>'
+    +   '<div class="fc-tool no-print">캡처(윈도우 키 + Shift + S) 뒤 이 확인서에서 Ctrl+V · 칸에 끌어다 놓기 · '
+    +     '<button type="button" onclick="fcPickImg(' + i + ')">그림 고르기</button> '
+    +     '<button type="button" onclick="fcPasteClip(' + i + ')">캡처 붙여넣기</button> <span>(2장까지)</span>'
+    +     '<input type="file" id="fcFile_' + i + '" accept="image/*" multiple style="display:none" onchange="fcAddImgs(' + i + ', this.files); this.value=\'\';"></div></td></tr>'
     + '</table>'
     + '<div class="chg-apply">위 내용이 사실임을 확인합니다.</div>'
     + '<div class="chg-date">작성일 <input type="text" data-f="written_on" value="' + v('written_on') + '"></div>'
@@ -2252,6 +2662,7 @@ function fcSheetHtml(c, i) {
     +   '<label><input type="checkbox" class="chg-done"' + (done ? ' checked' : '') + ' onchange="fcSave(' + i + ', this.checked)"> 작성 끝</label>'
     +   (done && c.doc.done_on ? '<span class="chg-signed">' + esc(String(c.doc.done_on).slice(0, 10)) + ' 작성 끝</span>' : '')
     +   '<button type="button" onclick="fcPrint(' + i + ')">이 확인서 인쇄</button>'
+    +   '<button type="button" onclick="fcDismiss(' + i + ')" style="color:#c0392b !important;border-color:#e0b4ad !important;">필요 없음 (지우기)</button>'
     + '</div>'
     + '</div>';
 }
@@ -2291,8 +2702,69 @@ function fcOpen() {
 function fcRead(i) {
   const out = {};
   document.querySelectorAll('#fc_' + i + ' [data-f]').forEach(el => { out[el.dataset.f] = el.value; });
+  out.imgs = (FC[i] && Array.isArray(FC[i].imgs)) ? FC[i].imgs.slice(0, 2) : [];
   return out;
 }
+// ── 사실 확인서 캡처 그림 2장 (2026-11-27 은정님) ──
+let FC_LAST = -1;
+function fcDrawImgs(i) {
+  const dz = $('fcDrop_' + i), c = FC[i]; if (!dz || !c) return;
+  const n = c.imgs.length;
+  dz.className = 'fc-drop n' + n;
+  const sh = $('fc_' + i); if (sh) sh.classList.toggle('fcimg', n > 0);
+  dz.innerHTML = n ? c.imgs.map((src, k) => '<div class="fc-cell"><img src="' + src + '" alt="">'
+      + '<button type="button" class="fc-x no-print" data-k="' + k + '" title="빼기">✕</button></div>').join('')
+    : '캡처 그림을 여기로 끌어다 놓으세요 (누르면 그림 고르기 · 2장까지)';
+}
+function fcPickImg(i) { FC_LAST = i; const f = $('fcFile_' + i); if (f) f.click(); }
+async function fcAddImgs(i, list) {
+  const c = FC[i]; if (!c) return;
+  const fs = Array.from(list || []).filter(f => /^image\//.test(f.type));
+  if (!fs.length) { alert('그림 파일(JPG · PNG)만 넣을 수 있습니다.'); return; }
+  const room = 2 - c.imgs.length;
+  if (room <= 0) { alert('그림은 2장까지 넣을 수 있습니다. ✕ 로 하나를 뺀 뒤 넣어 주세요.'); return; }
+  if (fs.length > room) alert('2장까지만 넣을 수 있어 앞의 ' + room + '장만 넣습니다.');
+  let same = 0;
+  for (const f of fs.slice(0, room)) {
+    try {
+      const u = await erShrink(f);
+      if (c.imgs.indexOf(u) >= 0) { same++; continue; }
+      c.imgs.push(u);
+    } catch (e) { alert(e.message || e); }
+  }
+  if (same) alert('이미 넣은 그림과 같은 그림이라 넣지 않았습니다.\n새 화면을 캡처(윈도우 키 + Shift + S)해 영역을 고른 뒤 다시 붙여 넣어 주세요.');
+  fcDrawImgs(i); fcDirty(i);
+}
+async function fcPasteClip(i) {
+  FC_LAST = i;
+  if (!navigator.clipboard || !navigator.clipboard.read) {
+    alert('이 브라우저는 단추로 붙여넣기가 안 됩니다.\n캡처한 뒤 이 확인서 칸을 한 번 누르고 Ctrl+V 를 눌러 주세요.'); return;
+  }
+  try {
+    const items = await navigator.clipboard.read();
+    const fs = [];
+    for (const it of items) {
+      const t = it.types.find(x => /^image\//.test(x));
+      if (t) { const b = await it.getType(t); fs.push(new File([b], 'capture.png', { type: t })); }
+    }
+    if (!fs.length) { alert('복사된 캡처 그림이 없습니다.\n윈도우 키 + Shift + S 로 캡처한 뒤 다시 눌러 주세요.'); return; }
+    fcAddImgs(i, fs);
+  } catch (e) {
+    alert('붙여넣기를 하지 못했습니다. (' + (e.message || e) + ')\n이 확인서 칸을 한 번 누르고 Ctrl+V 를 눌러 주세요.');
+  }
+}
+document.addEventListener('paste', e => {
+  if (typeof ER_CUR !== 'undefined' && ER_CUR && $('erWrap').style.display === 'block') return;   // 사유서가 먼저
+  const w = $('fcWrap');
+  if (!w || w.style.display !== 'block' || !FC[FC_LAST]) return;
+  const cd = e.clipboardData; if (!cd) return;
+  let fs = Array.from(cd.files || []).filter(f => /^image\//.test(f.type));
+  if (!fs.length) fs = Array.from(cd.items || []).filter(it => it.kind === 'file' && /^image\//.test(it.type))
+                        .map(it => it.getAsFile()).filter(Boolean);
+  if (!fs.length) return;
+  e.preventDefault();
+  fcAddImgs(FC_LAST, fs);
+});
 async function fcSave(i, doneVal) {
   const c = FC[i]; if (!c) return;
   const bt = document.querySelector('#fc_' + i + ' .chg-save');
@@ -2300,9 +2772,8 @@ async function fcSave(i, doneVal) {
   const d = fcRead(i);
   const done = doneVal !== undefined ? !!doneVal : !!(c.doc && c.doc.done);
   if (done) {
-    const why = (String(d.body || '').match(/사유[ \t]*:[ \t]*(.*)/) || [])[1] || '';
-    if (!why.trim()) {
-      alert('「사유:」 뒤에 왜 그렇게 되었는지 적어 주세요.\n사유가 비어 있으면 「작성 끝」을 할 수 없습니다.');
+    if (!String(d.body || '').trim()) {
+      alert('확인 내용을 적어 주세요.\n확인 내용이 비어 있으면 「작성 끝」을 할 수 없습니다.');
       if (cb) cb.checked = false;
       return;
     }
@@ -2330,6 +2801,40 @@ async function fcSave(i, doneVal) {
     if (bt) { bt.disabled = false; bt.textContent = '저장 전'; bt.classList.remove('done'); }
     if (cb && doneVal !== undefined) cb.checked = !doneVal;
   }
+}
+// 불필요하거나 잘못 잡힌 사실 확인서 지우기 (2026-11-27 은정님)
+//   서버에 「지움」 표시로 남겨 다시 생기지 않게 함 · 점검에서는 끝난 것으로 봄 · 위 안내 줄에서 되살림
+async function fcDismiss(i) {
+  const c = FC[i]; if (!c) return;
+  if (!confirm((c.i + 1) + '회째 사실 확인서를 지울까요?\n\n불필요하거나 잘못 잡힌 확인서는 목록과 점검에서 빠집니다.\n(위 안내 줄의 「되살리기」로 다시 꺼낼 수 있습니다)')) return;
+  const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+  const d = Object.assign(fcRead(i), { dismissed: true, why: c.why, seq: c.i + 1, appr_no: c.no, day: c.day, appr: c.appr });
+  const row = { child_id: Number(childId), doc_type: '사실확인', doc_key: c.key, data: d,
+                done: true, done_on: today, updated_by: ME ? ME.id : null, updated_at: new Date().toISOString() };
+  try {
+    const { data, error } = await sb.from('nl_dev_docs').upsert(row, { onConflict: 'child_id,doc_type,doc_key' })
+      .select('id, doc_key, data, done, done_on, updated_at');
+    if (error) throw error;
+    if (!data || !data.length) throw new Error('지운 표시를 저장하지 못했습니다 (권한 확인)');
+    FC_DOCS[c.key] = data[0];
+    c.dirty = false; c.kept = null;
+    FC_SIG = ''; fcRefresh();
+  } catch (e) { alert('사실 확인서를 지우지 못했습니다.\n' + (e.message || e)); }
+}
+async function fcRestore(key) {
+  const doc = FC_DOCS[key]; if (!doc) return;
+  if (!confirm('이 사실 확인서를 되살릴까요?')) return;
+  const d = Object.assign({}, doc.data || {}); delete d.dismissed;
+  const row = { child_id: Number(childId), doc_type: '사실확인', doc_key: key, data: d,
+                done: false, done_on: null, updated_by: ME ? ME.id : null, updated_at: new Date().toISOString() };
+  try {
+    const { data, error } = await sb.from('nl_dev_docs').upsert(row, { onConflict: 'child_id,doc_type,doc_key' })
+      .select('id, doc_key, data, done, done_on, updated_at');
+    if (error) throw error;
+    if (!data || !data.length) throw new Error('되살리지 못했습니다 (권한 확인)');
+    FC_DOCS[key] = data[0];
+    FC_SIG = ''; fcRefresh();
+  } catch (e) { alert('사실 확인서를 되살리지 못했습니다.\n' + (e.message || e)); }
 }
 function fcPrint(i) {
   if (FC[i] && FC[i].dirty && !confirm('저장하지 않은 글이 있습니다. 화면 그대로 인쇄할까요?')) return;
@@ -2891,6 +3396,12 @@ function dlDraw() {
   let h = '';
   if (!eps.length) h += lab(DL_HAS['계획서'] ? 'has' : 'none', '계획서', 'data-dl="계획서"');
   eps.forEach((e, i) => { h += lab(dlPlanState(eps, i), '계획서' + (i ? (i + 1) : '') + ' · ' + (PL_SHORT[e.type] || '기타'), 'data-dl="계획서" data-ep="' + i + '"'); });
+  erCases().forEach(c => {
+    const d = ER_DOCS[c.key] || ER_DOCS[c.old];
+    const st = (d && d.done) ? 'done' : 'need';
+    h += lab(st, '사유서 · ' + (c.i + 1) + '회', 'data-dl="사유서" data-ep="' + c.i + '"');
+  });
+  h += lab(chgLabState(), '변경계약서', 'data-dl="변경계약"');
   h += lab(dlState('중간보고'), '중간 보고서', 'data-dl="중간보고"');
   h += lab(dlState('종결보고'), '종결 보고서', 'data-dl="종결보고"');
   box.innerHTML = h;
@@ -2909,6 +3420,8 @@ function dlPlace() {
 }
 window.addEventListener('resize', dlPlace);
 async function dlOpen(t, epS) {
+  if (t === '사유서') { erOpen(Number(epS)); return; }
+  if (t === '변경계약') { if (!CHG.length) chgNew(); else chgOpen(); return; }
   if (t === '계획서') {
     const ei = epS != null && epS !== '' ? Number(epS) : null;
     if (PL && (ei == null || (PL.ep && PL.ep.i === ei))) { plOpen(); return; }
@@ -3485,6 +3998,9 @@ async function saveRecord(opts) {
       sig_admin:    $('s1_adminSig').value || null,
       sig_guardian: $('s1_guardianSig').value || null,
       cycle_text:   $('s1_svcCycle').value || null,
+      // 담당 — 시간표 담당과 다를 때만 남김 · 비우면 시간표 담당
+      charge_text:  (() => { const e = $('s1_svcCharge'), v = String(e.value || '').trim();
+                             return v && v !== String(e.dataset.auto || '').trim() ? v : null; })(),
       days_text:    $('s1_svcDays').value || null,
       area_text:    $('s1_svcType').value || null,
       written_on:   /^\d{4}-\d{2}-\d{2}$/.test(wd) ? wd : null,
@@ -3550,7 +4066,7 @@ async function saveRecord(opts) {
     //   한 회차의 내용(시간 · 승인 · 이용자 상태 · 결과 · 특이사항 · 소급 · 담당 · 서비스 종류)은 통째로 옮긴다
     //   날짜 빈 회차(포기 등)는 맨 뒤 · 10월 기록지부터 (9월은 서명이 끝나 손대지 않음)
     let reordered = false;
-    if (mk >= AUTO_FROM) {
+    if (true) {                                     // 9월 이전도 날짜 차례로 (2026-11-27 은정님)
       const order = items.map((it, k) => ({ it, k }))
         .sort((a, b) => {
           const da = a.it.service_date || '9999-99-99', db = b.it.service_date || '9999-99-99';
@@ -3631,7 +4147,7 @@ function setSaveBtn(st) {
 (function lockSheet1(){
   const ids = ['s1_org','s1_childName',   // 제공영역은 직접 고침 (2026-10-06)
                's1_childBirth','s1_mgmtNo','s1_childName2',
-               's1_provider','s1_svcProviderName','s1_svcTel','s1_svcCharge',
+               's1_provider','s1_svcProviderName','s1_svcTel',   // 담당(s1_svcCharge)은 직접 고침 (2026-11-27)
                's1_costType','s1_costUnit','s1_costCount','s1_costTotal','s1_costSelf','s1_svcDays'];
   // 담당재활사는 회차마다 직접 고칠 수 있다 (2026-10-30 은정님 — 143번 수업 중 선생님 바뀜)
   for (let i = 1; i <= 4; i++) ids.push('s1_totalTime_' + i, 's1_totalCost_' + i);

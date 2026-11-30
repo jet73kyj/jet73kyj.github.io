@@ -70,6 +70,9 @@
   .tt-cal .dn { display:inline-block; min-width:18px; border:1px solid #555; padding:0 3px; font-size:10.5px; }
   .tt-cal .tm { margin-top:6px; text-align:center; font-size:12px; font-weight:bold; line-height:1.5; }
   .tt-th { margin-top:22px; font-weight:bold; font-size:13px; }
+  .ttin { width:100% !important; box-sizing:border-box; border:1px dashed #ccc; background:#fff; font:inherit; padding:2px 4px; margin:0 !important; }
+  .ttin.ttman { background:#fff8d6; }
+  @media print { .ttin, .ttin.ttman { border:none !important; background:transparent !important; padding:0; } }
   .pc-sub { text-align:right; font-weight:bold; font-size:14px; margin:-6px 0 8px; }
   .pc-tbl td { vertical-align:middle; }
   .pc-cat { font-size:10.5px; line-height:1.45; text-align:center; color:#555; }
@@ -900,9 +903,23 @@ async function loadOne() {
       PAYTOTAL = PAY.length ? Number(PAY[0].total || PAY.length) : 0;
     } catch (e2) { PAY = []; PAYERR = (e2 && e2.message) || String(e2); }
     // 면허 (위탁수수료 정산에 적은 것) · 결제 변경 관리 줄 — 못 받아도 기록지는 연다
-    LICS = []; PCROWS = []; PCERR = '';
+    LICS = []; PCROWS = []; PCERR = ''; MKTHS = [];
+    // 담당이 아닌 선생님이 한 보강 (2026-11-27 은정님) — 치료사 정보에 그 선생님 이름 · 면허도 함께
     try {
-      const tids = [...new Set(SCHED.map(s => s.therapist_id).filter(v => v != null))];
+      const m0 = mk + '-01', m1 = new Date(year, month, 0);
+      const m1s = m1.getFullYear() + '-' + String(m1.getMonth() + 1).padStart(2, '0') + '-' + String(m1.getDate()).padStart(2, '0');
+      const mq = await sb.from('nl_sessions').select('therapist_id, minutes, status, plan_date')
+        .eq('therapy_id', cur.therapy_id).not('makeup_for', 'is', null)
+        .gte('plan_date', m0).lte('plan_date', m1s).in('status', ['보강', '완료']);
+      if (!mq.error) {
+        const own = new Set(SCHED.map(s => String(s.therapist_id)));
+        MKTHS = [...new Set((mq.data || []).filter(r => r.therapist_id != null
+          && !own.has(String(r.therapist_id)) && !(r.minutes && Number(r.minutes) < 40))
+          .map(r => r.therapist_id))];
+      }
+    } catch (e4) {}
+    try {
+      const tids = [...new Set(SCHED.map(s => s.therapist_id).concat(MKTHS).filter(v => v != null))];
       if (tids.length) {
         const lr = await sb.from('nl_th_licenses').select('therapist_id, lic_name, lic_no').in('therapist_id', tids).order('id');
         if (!lr.error) LICS = lr.data || [];
@@ -1007,6 +1024,8 @@ function drawAll(saved) {
     + (schedThNames(id => THERAPISTS[id] || '') ? ' · 담당 ' + schedThNames(id => THERAPISTS[id] || '') + ' 선생님' : '');
   $('sheetTitle').textContent = `${areaName}치료 [ ${month} ]월 치료지원 누가기록서`;
 
+  TTMAN = { name: (saved && saved.th_name_text) || null, gender: (saved && saved.th_gender_text) || null,
+            lic: (saved && saved.th_lic_text) || null };
   $('f_name').value   = c.name || '';
   $('f_birth').value  = fmtBirth(c.birth);
   // 이번 달 저장분 → 없으면 지난 기록 → 없으면 아동 표
@@ -1038,14 +1057,13 @@ function drawAll(saved) {
     }
   }
   WRITTEN = wd || null;
-  $('signDate').innerHTML = wd
-    ? `${wd.slice(0,4)}년 ${parseInt(wd.slice(5,7),10)}월 ${parseInt(wd.slice(8,10),10)}일`
-    : '20&nbsp;&nbsp;&nbsp;년&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;월&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;일';
+  drawSignDate();
 
   if (carried) {
     $('pInfo').textContent += ' · 지난 기록(' + PREV.month_key + ')에서 목표를 이어받았습니다';
   }
   buildSeq();
+  signFromRows();                 // 확인 일자 = 기록지 회차 중 마지막 수업 날 (2026-11-27 은정님)
   drawTT();
   drawPc();
 }
@@ -1061,6 +1079,34 @@ function curTh() {   // 이 달 담당 — 그 달 마지막 요일줄 선생님
 }
 // 면허는 이 수업의 치료 영역에 맞는 것만 (2026-10-09 · 언어 → 「언어」 든 면허 / 작업 → 「작업」 든 면허)
 //   맞는 것이 없으면 빈칸 (종이에 직접)
+let MKTHS = [];   // 이 달 다른 선생님 보강
+// 치료사 정보 직접 고치기 (2026-11-27 은정님) — 비우면 저절로 만든 글 · 이 달 기록지에만 저장
+let TTMAN = { name: null, gender: null, lic: null };
+function ttAuto(k, tid) {
+  if (k === 'name') return thInfo(tid, t => THERAPISTS[t] || '');
+  if (k === 'gender') return thInfo(tid, t => THGENDER[t] || '');
+  return thInfo(tid, licText);
+}
+function ttCell(k, tid) {
+  const auto = ttAuto(k, tid), man = TTMAN[k];
+  const v = (man != null && man !== '') ? man : auto;
+  return '<input class="ttin' + ((man != null && man !== '' && man !== auto) ? ' ttman' : '') + '" data-tk="' + k
+    + '" data-auto="' + esc(auto).replace(/"/g, '&quot;') + '" value="' + esc(v).replace(/"/g, '&quot;') + '">';
+}
+document.addEventListener('input', e => {
+  const el = e.target;
+  if (!el || !el.classList || !el.classList.contains('ttin')) return;
+  const v = el.value.trim();
+  TTMAN[el.dataset.tk] = (v === '' || v === el.dataset.auto) ? null : v;
+  el.classList.toggle('ttman', TTMAN[el.dataset.tk] != null);
+  markDirty();
+});
+function thInfo(tid, f) {   // 담당 + 보강 선생님 (보강) — f(선생님 번호) 값을 「 / 」로 잇기
+  const out = [];
+  if (tid) out.push(f(tid) || '');
+  MKTHS.forEach(t => { const v = f(t); out.push((v || '') + ' (보강)'); });
+  return out.filter(v => v !== '').join(' / ');
+}
 function licText(tid) {
   const kw = cur ? (TTYPE[cur.therapy_type_id] || '') : '';
   return LICS.filter(l => String(l.therapist_id) === String(tid)
@@ -1093,7 +1139,7 @@ function drawTT() {
     cells += '</tr>';
   }
   const school = schoolLine();
-  const area = (SUPNAME[cur.support_type_id] || '');
+  const area = (SUPNAME[cur.support_type_id] || '').replace(/방과후\s*/g, '').trim();   // 지원영역에서 「방과후」 뺌 (2026-11-27 은정님)
   box.innerHTML =
       '<h2 class="title">특수교육대상자 치료지원 시간표 ( ' + month + ' 월)</h2>'
     + '<table class="rec-tbl"><colgroup><col style="width:15%"><col style="width:35%"><col style="width:15%"><col style="width:35%"></colgroup>'
@@ -1102,8 +1148,8 @@ function drawTT() {
     + '<table class="tt-cal"><tr>' + WDK.map(x => '<th>' + x + '</th>').join('') + '</tr>' + cells + '</table>'
     + '<div class="tt-th">□ 치료사 정보</div>'
     + '<table class="rec-tbl" style="margin-top:6px;"><colgroup><col style="width:15%"><col style="width:35%"><col style="width:15%"><col style="width:35%"></colgroup>'
-    + '<tr><td class="lbl">이름</td><td>' + esc(tid ? (THERAPISTS[tid] || '') : '') + '</td><td class="lbl">성별</td><td>' + esc(tid ? (THGENDER[tid] || '') : '') + '</td></tr>'
-    + '<tr><td class="lbl">치료기관</td><td>자라는 나무</td><td class="lbl">면허 번호</td><td>' + esc(tid ? licText(tid) : '') + '</td></tr></table>'
+    + '<tr><td class="lbl">이름</td><td>' + ttCell('name', tid) + '</td><td class="lbl">성별</td><td>' + ttCell('gender', tid) + '</td></tr>'
+    + '<tr><td class="lbl">치료기관</td><td>자라는 나무</td><td class="lbl">면허 번호</td><td>' + ttCell('lic', tid) + '</td></tr></table>'
     + '<div class="sheetlogo"><img src="img/nl-logo.png" alt="자라는나무"></div>';
   box.style.display = 'block';
 }
@@ -1321,6 +1367,11 @@ window.addEventListener('afterprint', () => document.body.classList.remove('prin
 
 // ── 카드 결제 칸 (2026-10-09) ──
 function _hm5(v) { return v ? String(v).slice(0, 5) : ''; }
+// 결제 시각 초까지 (2026-11-27 은정님) — 서버 값에 초가 없으면 시:분만
+function _hms(v) {
+  const m = String(v || '').match(/(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+  return m ? m[1].padStart(2, '0') + ':' + m[2] + (m[3] ? ':' + m[3] : '') : '';
+}
 function payDateText(p) {
   const s = String(p.paid_on || '');
   return s.length >= 10 ? parseInt(s.slice(5, 7), 10) + '월 ' + parseInt(s.slice(8, 10), 10) + '일' : '';
@@ -1343,7 +1394,7 @@ function payEarly(p, timeText) {
   if (!p || !p.paid_time) return false;
   const st = _min(timeText) != null ? _min(timeText) : _min(p.cls_start);
   const pt = _min(p.paid_time);
-  return st != null && pt != null && pt < st + 40;
+  return st != null && pt != null && pt < st + 39;   // 1분 이른 결제는 봐줌 (2026-11-26 은정님)
 }
 function payAlt(p) {
   const pt = _min(p.paid_time); if (pt == null) return '';
@@ -1351,9 +1402,17 @@ function payAlt(p) {
   return _hmOf(st) + '-' + _hmOf(st + payDur(p));
 }
 function payRed(p, timeText) { return payEarly(p, timeText); }
+// 결제 날짜 「9/10 」 — 날짜가 없으면 빈 글 (수업일과 다르면 그 날짜가 보여야 하므로 늘 붙임)
+function payDay(p) {
+  const pd = String((p && p.paid_on) || '').match(/\d{4}-(\d{2})-(\d{2})/);
+  return pd ? Number(pd[1]) + '/' + Number(pd[2]) + ' ' : '';
+}
 function payLine(p, timeText, i) {
-  if (!payEarly(p, timeText)) return '';
-  return '⚠ 결제 ' + esc(_hm5(p.paid_time)) + ' — 수업 시작 40분 전 결제'
+  if (!payEarly(p, timeText)) {                 // 결제 시각은 늘 보이게 (2026-11-27 은정님 · 인쇄에는 안 나옴)
+    if (!p || !p.paid_time) return '';
+    return '결제 ' + esc(payDay(p)) + esc(_hms(p.paid_time));
+  }
+  return '⚠ 결제 ' + esc(payDay(p)) + esc(_hms(p.paid_time)) + ' — 수업 시작 40분 전 결제'
     + '<br>대안: 수업 ' + esc(payAlt(p))
     + '<br><button type="button" class="q_fix" data-i="' + i + '">이대로 고치기</button>';
 }
@@ -1366,6 +1425,43 @@ function paintRow(tr) {
   const pd = tr.querySelector('.q_pay');
   pd.classList.toggle('red', red);
   pd.innerHTML = payLine(p, tv, i);
+}
+// 직접 고친 일자 · 시간 칸 정리 (2026-11-26 은정님 — 「이대로 고치기」 없이도 고쳐 저장)
+//   일자: 「11월 5일」 · 「11/5」 · 「5일」 · 「5」(이 달) · 「2026-11-05」 → 「11월 5일」
+//   시간: 「16:00-16:40」 · 「1600-1640」 · 「4:00」(1~8시는 오후) · 시작만 적으면 끝 = 시작 + 수업 분
+function normDate(v) {
+  const t = String(v || '').trim(); if (!t) return '';
+  let m = t.match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/);
+  if (m) return Number(m[2]) + '월 ' + Number(m[3]) + '일';
+  m = t.match(/^(\d{1,2})\s*(?:월|\/|\.|-)\s*(\d{1,2})\s*일?\.?$/);
+  if (m) return Number(m[1]) + '월 ' + Number(m[2]) + '일';
+  m = t.match(/^(\d{1,2})\s*일?$/);
+  if (m) return month + '월 ' + Number(m[1]) + '일';
+  return t;
+}
+function normHm(v) {
+  let t = String(v || '').trim(); if (!t) return null;
+  const pm = /오후|pm/i.test(t), am = /오전|am/i.test(t);
+  t = t.replace(/오전|오후|am|pm/ig, '').trim();
+  let h, mi;
+  let m = t.match(/^(\d{1,2})\s*[:시.]\s*(\d{1,2})?\s*분?$/);
+  if (m) { h = Number(m[1]); mi = Number(m[2] || 0); }
+  else if ((m = t.match(/^(\d{3,4})$/))) { h = Number(m[1].slice(0, -2)); mi = Number(m[1].slice(-2)); }
+  else if ((m = t.match(/^(\d{1,2})$/))) { h = Number(m[1]); mi = 0; }
+  else return null;
+  if (pm && h < 12) h += 12;
+  else if (!am && h >= 1 && h <= 8) h += 12;
+  if (h > 23 || mi > 59) return null;
+  return _hmOf(h * 60 + mi);
+}
+function normTime(v, p) {
+  const t = String(v || '').trim(); if (!t) return '';
+  const parts = t.split(/\s*[-~]\s*/);
+  const a = normHm(parts[0]);
+  if (!a) return t;
+  let b = parts[1] ? normHm(parts[1]) : null;
+  if (!b) b = _hmOf(_min(a) + payDur(p));
+  return a + '-' + b;
 }
 // 「이대로 고치기」 — 시각 칸에 대안을 넣음 (저장은 「저장」 단추)
 $('seqBody').addEventListener('click', e => {
@@ -1388,6 +1484,7 @@ $('seqBody').addEventListener('input', e => {
   paintRow(tr);
   drawTT();
   pcMarkEdited();
+  markDirty();
 });
 // 두 칸을 모두 비우고 나가면 다시 카드 결제 내용으로
 $('seqBody').addEventListener('change', e => {
@@ -1395,7 +1492,14 @@ $('seqBody').addEventListener('change', e => {
   const tr = e.target.closest('tr'); if (!tr) return;
   const i = Number(tr.dataset.i), p = PAY[i] || null;
   const qd = tr.querySelector('.q_date'), qt = tr.querySelector('.q_time');
-  if (qd.value.trim() || qt.value.trim()) return;
+  if (qd.value.trim() || qt.value.trim()) {
+    const nd = normDate(qd.value), nt = normTime(qt.value, p);
+    if (nd !== qd.value) qd.value = nd;
+    if (nt !== qt.value) qt.value = nt;
+    MAN[i] = true; EDITED[i] = true;
+    paintRow(tr); drawTT(); pcMarkEdited(); markDirty();
+    return;
+  }
   MAN[i] = false; EDITED[i] = true;
   if (p) { qd.value = payDateText(p); qt.value = payFixText(p); }
   paintRow(tr);
@@ -1406,11 +1510,11 @@ $('seqBody').addEventListener('change', e => {
 function buildSeq() {
   const tb = $('seqBody');
   tb.innerHTML = '';
+  // 1) 회차마다 적힌 값 (결제 칸 PAY[i] 는 결제 순서 그대로)
+  const R = [];
   for (let i = 0; i < SESSIONS; i++) {
     const it = ITEMS[i] || {};
-    // 회기 일자 = 카드 결제 일자 (1순위 · 2026-10-09)
-    // 둘째 칸 = 그날 이 수업 회기 시간 · 아래에 결제 시각
-    // 결제가 없는 회는 저장된 값 그대로 (선생님이 적음)
+    // 회기 일자 = 카드 결제 일자 (1순위 · 2026-10-09) · 결제가 없는 회는 저장된 값 그대로
     const d  = it.service_date ? parseInt(String(it.service_date).slice(8,10),10) : '';
     const st = it.start_time ? String(it.start_time).slice(0,5) : '';
     const en = it.end_time   ? String(it.end_time).slice(0,5)   : '';
@@ -1419,12 +1523,32 @@ function buildSeq() {
     const savedD = d ? month + '월 ' + d + '일' : '';
     const p = PAY[i] || null;
     const man = !!(it.state_json && it.state_json.man);
-    MAN[i] = man;
     let dVal = savedD, tVal = timeVal;
     if (!man && p) {
       dVal = payDateText(p); tVal = payClsText(p);
       if (dVal !== savedD || tVal !== timeVal || String(it.voucher_no || '') !== String(p.appr_no || '')) AUTOCHG = true;
     }
+    R.push({ dVal, tVal, man, content: it.content || '', react: it.reaction || '' });
+  }
+  // 2) 같은 날 두 번 이상 수업한 회는 시각이 이른 수업이 먼저 (2026-11-27 은정님)
+  //    결제 칸은 결제 순서 그대로 두고, 수업 시각 · 활동 내용 · 아동 반응을 시각 차례로 다시 놓는다
+  //    (같은 날 결제는 앞 결제가 앞 수업 몫 — 서버 짝 규칙과 같음)
+  const startOf = r => { const m = String(r.tVal || '').match(/(\d{1,2}):(\d{2})/); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+  const groups = {};
+  R.forEach((r, i) => { if (r.dVal) (groups[r.dVal] = groups[r.dVal] || []).push(i); });
+  Object.keys(groups).forEach(k => {
+    const ix = groups[k];
+    if (ix.length < 2 || ix.some(i => startOf(R[i]) == null)) return;
+    const parts = ix.map(i => R[i]).slice().sort((a, b) => startOf(a) - startOf(b));
+    if (parts.every((r, j) => r === R[ix[j]])) return;
+    ix.forEach((i, j) => { R[i] = Object.assign({}, parts[j], { dVal: R[i].dVal, man: true }); });   // 옮긴 회는 고친 값으로 남김 (다시 열어도 그대로)
+    AUTOCHG = true;                                 // 차례가 바뀌었으니 「저장 전」
+  });
+  // 3) 그리기
+  for (let i = 0; i < SESSIONS; i++) {
+    const r = R[i], p = PAY[i] || null;
+    MAN[i] = r.man;
+    const dVal = r.dVal, tVal = r.tVal;
     const red = payRed(p, tVal);
     const tr = document.createElement('tr');
     tr.dataset.i = String(i);
@@ -1435,11 +1559,39 @@ function buildSeq() {
       + '<input type="text" class="q_time' + (red ? ' red' : '') + '" value="' + esc(tVal) + '" style="text-align:center;margin-top:3px;">'
       + '<div class="q_pay' + (red ? ' red' : '') + '">' + payLine(p, tVal, i) + '</div>'
       + '</td>'
-      + '<td><textarea class="q_content" style="min-height:64px;">' + esc(it.content || '') + '</textarea></td>'
-      + '<td><textarea class="q_react" style="min-height:64px;">' + esc(it.reaction || '') + '</textarea></td>';
+      + '<td><textarea class="q_content" style="min-height:64px;">' + esc(r.content) + '</textarea></td>'
+      + '<td><textarea class="q_react" style="min-height:64px;">' + esc(r.react) + '</textarea></td>';
     tb.appendChild(tr);
   }
 }
+
+// 확인 일자 (2026-11-27 은정님) — 기록지 회차 중 마지막 수업 날 · 회차 일자를 고치면 따라감
+//   회차에 날짜가 하나도 없으면 전처럼 (저장된 날 → 그 달 마지막 시간표 수업일)
+function drawSignDate() {
+  const wd = WRITTEN || '';
+  $('signDate').innerHTML = wd
+    ? `${wd.slice(0,4)}년 ${parseInt(wd.slice(5,7),10)}월 ${parseInt(wd.slice(8,10),10)}일`
+    : '20&nbsp;&nbsp;&nbsp;년&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;월&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;일';
+}
+function signFromRows() {
+  let last = '';
+  document.querySelectorAll('#seqBody .q_date').forEach(el => {
+    const t = String(el.value || '');
+    let iso = '';
+    const m = t.match(/(\d{1,2})\s*월\s*(\d{1,2})\s*일/);
+    if (m) iso = year + '-' + String(m[1]).padStart(2, '0') + '-' + String(m[2]).padStart(2, '0');
+    else { const m2 = t.match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/); if (m2) iso = m2[1] + '-' + m2[2].padStart(2, '0') + '-' + m2[3].padStart(2, '0'); }
+    if (iso && iso > last) last = iso;
+  });
+  if (!last) return;
+  if (last !== WRITTEN) {
+    const had = WRITTEN;
+    WRITTEN = last;
+    drawSignDate();
+    if (had) { if (LOADED) { DIRTY = true; setSaveBtn('before'); } else AUTOCHG = true; }   // 저장된 날과 다르면 「저장 전」
+  }
+}
+document.addEventListener('change', e => { if (e.target && e.target.classList && e.target.classList.contains('q_date')) signFromRows(); });
 
 // ── 저장 ──
 async function saveRecord() {
@@ -1464,6 +1616,7 @@ async function saveRecord() {
       continue_yn: CONT || null,
       month_summary: $('f_opinion').value || null,
       written_on: WRITTEN || null,
+      th_name_text: TTMAN.name, th_gender_text: TTMAN.gender, th_lic_text: TTMAN.lic,
       updated_at: new Date().toISOString()
     };
     // 잠금 uq_session_log_th — 아동·지원유형·달·수업 (2026-09-11)
@@ -1477,6 +1630,10 @@ async function saveRecord() {
     const trs = document.querySelectorAll('#seqBody tr');
     const items = [];
     trs.forEach((tr, i) => {
+      if (MAN[i]) {                                   // 직접 고친 칸은 저장 전에 한 번 더 정리
+        const qd = tr.querySelector('.q_date'), qt = tr.querySelector('.q_time');
+        qd.value = normDate(qd.value); qt.value = normTime(qt.value, PAY[i] || null);
+      }
       const dtxt = tr.querySelector('.q_date').value;
       const dm = dtxt.match(/(\d{1,2})\s*월\s*(\d{1,2})\s*일/);
       const iso = dm

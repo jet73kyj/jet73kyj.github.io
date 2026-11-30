@@ -215,6 +215,19 @@
   /* 카드 줄 한 줄 — 날짜 / 승인번호(좁게) / 특이사항(남은 폭) / 카드 저장 (2026-10-03) */
   .pay input.kmemo { flex:0 0 130px; width:130px; min-width:0; }
   .pay input.knote { flex:1; min-width:160px; }
+  .cardbody .pay { flex-direction:column; align-items:stretch; }
+  .pay .pl, .pay .pfoot { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .pay .pl .pmk { flex:0 0 64px; font-size:13px; color:#4A433F; text-align:center; }
+  .pay .pl select.pmeth { flex:0 0 64px; width:64px; padding:6px 4px; margin:0; }
+  .pay .pl input.pref { flex:0 0 130px; width:130px; min-width:0; }
+  .pay .pl input.pamt { flex:0 0 120px; width:120px; min-width:0; text-align:right; }
+  .pay .pl input.pmemo { flex:1; min-width:120px; }
+  .pay .pl .pdel { width:auto; margin:0; padding:4px 10px; background:#fff; color:#C2553A; border:1px solid #F2D3C8; border-radius:6px; cursor:pointer; }
+  .pay .pfoot .padd { width:auto; margin:0; padding:6px 12px; background:#fff; color:#B07A4A; border:1px solid #E4E0DA; border-radius:6px; cursor:pointer; }
+  .pay .punp { font-size:13px; font-weight:700; min-width:90px; }
+  .pay .punp.red { color:#D8684A; }
+  .pay .punp.over { color:#D29A3C; }
+  .pay .punp.ok { color:#2e7d32; font-weight:400; }
   .kidfoot { display:flex; gap:8px; margin-top:20px; }
   .kidfoot .ksave { margin-left:auto; }
   /* 신규 상담 평가 줄 (2026-09-16) */
@@ -254,6 +267,8 @@
   .later-r .lsave { width:auto !important; margin:0 !important; padding:6px 12px; border:1px solid #E4E0DA;
                     border-radius:8px; background:#fff; color:#4A433F; cursor:pointer; font-size:13px; }
   .later-r .lsave.done { background:#2e7d32; color:#fff; border-color:#2e7d32; }
+  .later-r.evpays .evp { flex-basis:100%; display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+  .later-r.evpays .evpn { flex:1 1 220px; color:#5b4a8a; }
   .pay .ksave2:disabled { background:#bbb; color:#fff; border-color:#bbb; }
   .kidfoot .ksave { background:#e8f3ea; color:#2e7d32; border:1px solid #a9d6b3; }
   .kidfoot .ksave.done { background:#2e7d32; color:#fff; border-color:#2e7d32; }
@@ -456,7 +471,7 @@
   .cardbody .pay { margin-top:10px; }
   /* 상자 안 왼쪽 시작점 하나 — 수업 줄의 빈 이름 칸을 없앤다 */
   .cardbody .r.line .nm, .cardbody .r.sum .nm, .cardbody .r.sub2 .nm,
-  .cardbody .r.xdiffrow .nm, .cardbody .r.tot .nm { display:none; }
+  .cardbody .r.xdiffrow .nm, .cardbody .r.tdiffrow .nm, .cardbody .r.tot .nm { display:none; }
   .cardbody .sbrow { padding-left:0; }
   @media (min-width:641px) { .cardbody .r.look, .cardbody .r.look + .sbrow { margin-left:0; } }
   /* 두 상자 사이 — 선 대신 틈 */
@@ -600,6 +615,7 @@ function carryWhy(supportTypeId, seq) {
 let SCHED = {};             // child_id -> 수업 목록
 let GRPS  = {};             // 그룹 번호 -> {name, fee, mk_diff} (2026-10-02)
 let XDIFF = {};             // 'child|st' -> {n, unit} 그룹 1:1 보강 차액
+let TDIFF = {};             // 'child|st' -> [{date, th, amt}] 단가가 더 높은 선생님 보강 차액 (2026-11-26)
 let SESSCNT = {};           // 수업번호 -> { 지원유형: 회기수 }
 // 회기 단추 (2026-09-11) — 켜진 단추 수 = 청구 회수 (예정 교육비 nl_estimate_calc 와 같은 규칙)
 let SROWS   = {};           // '수업번호|지원유형' -> 그 달 원래 수업 줄들 (날짜 차례)
@@ -741,6 +757,12 @@ function noticeText(childId) {
   if (x11) {
     const a11 = nNum(x11.querySelector('.xlamt'));
     if (a11 > 0) rows.push({ nm: '추가수업', day: '', thr: '', cnt: 0, amt: a11 });
+  }
+  // 보강 차액 (2026-11-26)
+  const x12 = box.querySelector('.gsum[data-st="12"]');
+  if (x12) {
+    const a12 = nNum(x12.querySelector('.tdamt'));
+    if (a12 > 0) rows.push({ nm: '보강 차액', day: '', thr: '', cnt: 0, amt: a12 });
   }
 
   const cardTot = nNum(box.querySelector('.cardtotal'));
@@ -1111,9 +1133,19 @@ async function load() {
       sb.from('nl_child_grades').select('*'),
       sb.from('nl_payments').select('child_id, support_type_id, amount, paid_on, memo, carry_over')
         .eq('month_key', mk),
-      sb.from('nl_payments').select('child_id, month_key, memo')
-        .eq('support_type_id', 8).lt('month_key', mk)
-        .order('month_key', { ascending: false }),
+      // 지난 발추 납부 — 달마다 늘어 언젠가 1,000줄을 넘는다 → 나눠 끝까지 (2026-11-26 · 지금 281줄)
+      (async () => {
+        let all = [];
+        for (let f = 0; ; f += 1000) {
+          const r = await sb.from('nl_payments').select('child_id, month_key, memo')
+            .eq('support_type_id', 8).lt('month_key', mk)
+            .order('month_key', { ascending: false }).order('child_id').range(f, f + 999);
+          if (r.error) return r;
+          all = all.concat(r.data || []);
+          if ((r.data || []).length < 1000) break;
+        }
+        return { data: all, error: null };
+      })(),
       sb.from('nl_payments').select('child_id, support_type_id, memo')
         .eq('month_key', pmk),
       // 1,000줄씩 나눠 끝까지 가져온다 (2026-09-21) — 한 번에는 1,000줄까지만 오고 뒤는 조용히 잘린다
@@ -1121,7 +1153,7 @@ async function load() {
         let all = [];
         for (let f = 0; ; f += 1000) {
           const r = await sb.from('nl_sessions')
-            .select('id, child_id, schedule_id, support_type_id, status, plan_date, start_time, month_key, run_no, makeup_for, no_makeup, no_makeup_why, want_makeup, minutes, dur_min')
+            .select('id, child_id, schedule_id, support_type_id, status, plan_date, start_time, month_key, run_no, makeup_for, no_makeup, no_makeup_why, want_makeup, minutes, dur_min, therapist_id')
             .eq('month_key', mk).order('id').range(f, f + 999);
           if (r.error) return r;
           all = all.concat(r.data || []);
@@ -1149,7 +1181,7 @@ async function load() {
     EVMON = {};
     try {
       const { data: _ev, error: _ee } = await sb.from('nl_evaluations')
-        .select('id, child_id, eval_type_id, eval_date, eval_time, therapist_id, fee, item_cnt, status')
+        .select('id, child_id, eval_type_id, eval_date, eval_time, therapist_id, fee, item_cnt, status, paid_on, card_no')
         .gte('eval_date', mk + '-01').lte('eval_date', monEndDay(mk))
         .order('eval_date');
       if (_ee) console.warn('평가 못 가져옴', _ee);
@@ -1161,7 +1193,7 @@ async function load() {
     TRMON = {}; XLMON = {};
     try {
       const { data: _tl, error: _te } = await sb.from('nl_trial_lessons')
-        .select('id, child_id, lesson_date, lesson_time, therapy_type_id, duration_min, therapist_id, fee, status, paid_on, kind, memo')
+        .select('id, child_id, lesson_date, lesson_time, therapy_type_id, duration_min, therapist_id, fee, status, paid_on, kind, memo, is_group')
         .gte('lesson_date', mk + '-01').lte('lesson_date', monEndDay(mk))
         .order('lesson_date');
       if (_te) console.warn('체험 못 가져옴', _te);
@@ -1456,6 +1488,44 @@ async function load() {
       });
     } catch (e) { GRPS = {}; XDIFF = {}; }
 
+    // 단가가 더 높은 선생님이 보강하면 차액을 더 받는다 (2026-11-26 은정님 · 167번)
+    //   원래 수업 선생님 수업료와 보강 선생님 수업료(같은 분)를 견줘 높을 때만 · 낮으면 그대로
+    //   쪼개기 조각은 분만큼 나눔 · 결석 · 취소한 보강은 안 셈 · 그룹 · 발달재활 · 발추 · 평가 · 체험 · 추가는 뺌
+    //   몫인 달(원래 수업 달)에 청구 — 보강이 다음 달 날짜여도 원래 달 납부에 붙음
+    TDIFF = {};
+    try {
+      const scInfo = {}, grpSc = {};
+      (th.data || []).forEach(t => (t.nl_therapy_schedules || []).forEach(sc => {
+        scInfo[sc.id] = { th: sc.therapist_id, dur: Number(sc.duration) || 40 };
+        if (t.group_id) grpSc[sc.id] = true;
+      }));
+      const byId = {}; sess.forEach(x => { byId[x.id] = x; });
+      const feeAt = (tid, dur) => {
+        const f = FEES[tid]; if (!f) return null;
+        const v = dur === 60 ? f.fee_60 : dur === 50 ? f.fee_50 : f.fee_40;
+        return (v == null || v === '') ? null : Number(v);
+      };
+      sess.forEach(x => {
+        if (!x.makeup_for || ['결석', '취소'].includes(x.status)) return;
+        const o = byId[x.makeup_for];
+        if (!o || !o.schedule_id || grpSc[o.schedule_id]) return;
+        const st = Number(o.support_type_id || 0);
+        if ([0, 2, 8, 9, 10, 11, 12].includes(st)) return;
+        const info = scInfo[o.schedule_id] || {};
+        const thO = o.therapist_id || info.th, thM = x.therapist_id;
+        if (!thO || !thM || Number(thO) === Number(thM)) return;
+        const dur = Number(o.dur_min) || info.dur || 40;
+        const fO = feeAt(thO, dur), fM = feeAt(thM, dur);
+        if (fO == null || fM == null || fM <= fO) return;
+        const ratio = (x.minutes != null && Number(x.minutes) < dur) ? Number(x.minutes) / dur : 1;
+        const amt = Math.round((fM - fO) * ratio / 10) * 10;
+        if (amt <= 0) return;
+        const k = o.child_id + '|' + st;
+        (TDIFF[k] = TDIFF[k] || []).push({ date: x.plan_date, th: thM, amt: amt,
+          from: fO, to: fM, min: (ratio < 1 ? Number(x.minutes) : null) });
+      });
+    } catch (e) { TDIFF = {}; }
+
     SCHED = {};
     (th.data || []).forEach(t => {
       liveScs(t).forEach(s => {
@@ -1500,6 +1570,21 @@ async function load() {
       (nts || []).forEach(x => { PAYNOTE[String(x.child_id)] = x.card_note || ''; });
     } catch (e) {
       console.error('특이사항 읽기 실패', e);
+    }
+    // 카드 상자 여러 줄 받기 (2026-11-25)
+    LINES = {};
+    try {
+      for (let from = 0; ; from += 1000) {
+        const { data: pl, error: eP } = await sb.from('nl_pay_lines')
+          .select('child_id, seq, method, paid_on, ref, amount, memo').eq('month_key', mk)
+          .order('seq').range(from, from + 999);
+        if (eP) throw eP;
+        (pl || []).forEach(x => { (LINES[x.child_id] = LINES[x.child_id] || []).push(x); });
+        if (!pl || pl.length < 1000) break;
+      }
+    } catch (e) {
+      console.error('납부 줄 읽기 실패', e);
+      show($('msg2'), '❌ 나눠 받은 납부 줄을 읽지 못했습니다. 새로고침(F5) 해 주세요.\n' + (e.message || e), false);
     }
     // 분 변경 차액 이월 (2026-10-03)
     CARRYOUT = {}; CARRYIN = {};
@@ -1718,8 +1803,12 @@ function payerOf(childId) {
 //   · 아직 저장 전이면 수업이 있는지로 본다
 //     - 발달재활만 있는 아동은 등급 본인부담금이 0원이면(다형) 낼 것이 없다
 //     - 대기중처럼 수업이 아예 없으면 낼 것이 없다
+// 시스템 쓰기 전 달(2026-07 까지) — 금액 · 미납은 저장된 줄(장부에서 옮긴 것)만 본다 (2026-11-25 은정님)
+//   시간표 회기가 없거나 일부만 있어 화면 셈이 장부와 다르고, 그 셈이 미납으로 보이던 일
+function isPre() { return !!LOADED_MK && String(LOADED_MK) < '2026-08'; }
 function hasBill(childId) {
   const sv = SAVED[childId] || {};
+  if (isPre()) return Object.keys(sv).some(k => Number(sv[k].amount) > 0);
   if (Object.keys(sv).some(k => Number(sv[k].amount) > 0)) return true;
   // 평가비를 아직 저장하지 않았는데 그 달 평가 금액이 있으면 낼 것이 있다 (2026-09-16)
   if (!sv[9] && evalSumOf(childId) > 0) return true;
@@ -1780,7 +1869,8 @@ function laterSts(childId, parts) {
   // 평가비는 그 달 평가가 있으면 늘 「따로 받음」 칸을 둔다 (평가 날 받고 수업료는 나중에 · 2026-11-12 은정님)
   const evNow = (EVMON[childId] || []).length > 0;
   return parts.filter(p => Number(p.st) !== 2 && Number(p.amt) > 0)
-    .filter(p => isLater(sv[p.st]) || (mainPaid && !sv[p.st]) || (Number(p.st) === 9 && evNow))
+    .filter(p => Number(p.st) !== 9 || !evNow)   // 평가비는 카드결제 줄로 받음 (2026-11-27)
+    .filter(p => isLater(sv[p.st]) || (mainPaid && !sv[p.st]))
     .map(p => ({ st: Number(p.st), amt: Number(p.amt) }));
 }
 function fillLater(box, childId, parts) {
@@ -1789,9 +1879,28 @@ function fillLater(box, childId, parts) {
   const sv = SAVED[childId] || {};
   const want = laterSts(childId, parts);
   box.querySelectorAll('.later-r').forEach(r => { if (!want.some(w => String(w.st) === r.dataset.lst)) r.remove(); });
+  const evRows = EVMON[childId] || [];
   want.forEach(w => {
     const host = w.st === 9 ? el9 : el;
     let r = box.querySelector('.later-r[data-lst="' + w.st + '"]');
+    // 평가가 있는 달 — 평가마다 받은 날 · 승인번호 (다른 날 받으면 따로 · 2026-11-27 은정님)
+    if (!r && w.st === 9 && evRows.length) {
+      r = document.createElement('div'); r.className = 'later-r evpays'; r.dataset.lst = 9;
+      const allPaid = evRows.every(v => v.paid_on);
+      r.innerHTML = '<span class="lnm">평가비 · 평가마다 받은 날 (비우면 미납)</span>'
+        + evRows.map(v => {
+            const d = v.eval_date ? Number(v.eval_date.slice(5, 7)) + '/' + Number(v.eval_date.slice(8, 10)) : '날짜 없음';
+            return '<div class="evp" data-evid="' + v.id + '">'
+              + '<span class="evpn">' + esc(d + ' ' + evItemName(v, ETYPES[v.eval_type_id] || '평가') + ' · ' + (Number(v.fee) || 0).toLocaleString() + '원') + '</span>'
+              + '<span class="llb">받은 날</span><input class="dt eday" type="date" value="' + esc(v.paid_on || '') + '">'
+              + '<input class="tx eno" type="text" placeholder="승인번호" value="' + esc(v.card_no || '') + '">'
+              + '</div>';
+          }).join('')
+        + '<button type="button" class="lsave' + (allPaid ? ' done' : '') + '" data-ttl="저장 전">' + (allPaid ? '\u2713 저장됨' : '저장 전') + '</button>';
+      host.appendChild(r);
+      return;
+    }
+    if (r && r.classList.contains('evpays')) return;
     if (!r) {
       const o = sv[w.st];
       r = document.createElement('div'); r.className = 'later-r'; r.dataset.lst = w.st;
@@ -1810,6 +1919,116 @@ function fillLater(box, childId, parts) {
   if (el9 !== el) el9.style.display = want.some(w => w.st === 9) ? '' : 'none';
 }
 
+// ── 카드 상자 여러 줄 받기 (2026-11-25 은정님) ─────────────────────────────
+//   첫 줄은 카드 · 납부일자 · 승인번호 · 납부 금액(처음엔 카드 합계) · 메모
+//   ＋ 추가 줄은 카드/계좌를 고르고 납부일자 · 승인번호(계좌면 입금자명) · 금액 · 메모
+//   받은 금액 합이 카드 합계보다 적으면 빨간 「미납 ○원」 · 그 달 카드 쪽은 미납으로 저장
+//   계좌 줄 금액은 수업료 줄 메모에 [계좌확인] · [계좌확인금액] 으로 붙어 현금영수증이 계좌로 셈
+//   여러 줄일 때만 nl_pay_lines 에 담는다 (한 줄로 다 받으면 지금과 같음)
+let LINES = {};   // 아동번호 -> [{seq, method, paid_on, ref, amount, memo}]
+function plRow(l, first) {
+  const m = first ? '카드' : (l && l.method === '계좌' ? '계좌' : '카드');
+  const ph = m === '계좌' ? '입금자명' : '승인번호';
+  return '<div class="pl' + (first ? ' p1' : ' px') + '">'
+    + (first ? '<span class="pmk">카드</span>'
+             : '<select class="pmeth"><option' + (m === '카드' ? ' selected' : '') + '>카드</option>'
+               + '<option' + (m === '계좌' ? ' selected' : '') + '>계좌</option></select>')
+    + '<input class="dt ' + (first ? 'pday' : 'pdt') + '" type="date" value="' + esc(l && l.paid_on ? l.paid_on : '') + '">'
+    + '<input class="tx ' + (first ? 'kmemo' : 'pref') + '" type="text" placeholder="' + ph + '" value="' + esc(l && l.ref ? l.ref : '') + '">'
+    + '<input class="tx pamt" data-won type="text" inputmode="numeric" placeholder="납부 금액"'
+    + (first && !(l && l.amount != null) ? ' data-auto="1"' : '')
+    + ' value="' + (l && l.amount != null ? Number(l.amount).toLocaleString() : '') + '">'
+    + '<input class="tx pmemo" type="text" maxlength="100" placeholder="메모" value="' + esc(l && l.memo ? l.memo : '') + '">'
+    + (first ? '' : '<button type="button" class="pdel" title="이 줄 빼기">✕</button>')
+    + '</div>';
+}
+function payLinesHtml(childId, cp, cm) {
+  const ls = (LINES[childId] || []).slice().sort((a, b) => a.seq - b.seq);
+  if (ls.length) return ls.map((l, i) => plRow(l, i === 0)).join('');
+  // 이미 낸 달이면 첫 줄 금액 = 그때 저장한 카드 쪽 금액 합 (2026-11-26 은정님)
+  //   전에는 늘 지금 카드 합계로 채워, 금액이 늘면 낸 금액이 저절로 바뀌어 보였다 (167번 보강 차액)
+  //   이제 합계가 늘면 빨간 「미납 ○원」 → ＋ 추가 줄로 받은 것을 적는다
+  let paidAmt = null;
+  if (cp && cp.paid_on) {
+    const sv = SAVED[childId] || {};
+    paidAmt = Object.keys(sv).filter(k => Number(k) !== 2 && !isLater(sv[k]) && sv[k].paid_on)
+      .reduce((a, k) => a + (Number(sv[k].amount) || 0), 0) || null;
+  }
+  return plRow({ paid_on: cp ? cp.paid_on : '', ref: cm ? memoOf(cm, false) : '', amount: paidAmt, memo: '' }, true);
+}
+// 카드 상자에서 받아야 할 돈 — 「따로 받을 수업」 줄은 뺀다
+function cardDueOf(box, parts) {
+  const lsts = Array.from(box.querySelectorAll('.later-r')).map(r => Number(r.dataset.lst));
+  return parts.filter(p => Number(p.st) !== 2 && Number(p.amt) > 0 && lsts.indexOf(Number(p.st)) < 0)
+    .reduce((a, p) => a + Number(p.amt), 0);
+}
+function readLines(box) {
+  return Array.from(box.querySelectorAll('.pay .pl')).map((el, i) => {
+    const mt = el.querySelector('.pmeth');
+    const dt = el.querySelector('input[type=date].pday, input[type=date].pdt');
+    const rf = el.querySelector('.kmemo, .pref');
+    const am = el.querySelector('.pamt');
+    const mm = el.querySelector('.pmemo');
+    return { seq: i + 1, method: i === 0 ? '카드' : (mt ? mt.value : '카드'),
+             paid_on: dt ? dt.value : '', ref: rf ? rf.value.trim() : '',
+             amount: am ? numOf(am.value) : 0, amtTyped: !!(am && String(am.value).trim() !== ''),
+             auto: !!(am && am.dataset.auto === '1'), memo: mm ? mm.value.trim() : '' };
+  });
+}
+// 첫 줄 금액(저절로) · 미납 표기를 다시 그린다 — calcKid 끝에서 부른다
+function syncPayLines(box, parts) {
+  const due = cardDueOf(box, parts);
+  const a1 = box.querySelector('.pay .p1 .pamt');
+  if (a1 && a1.dataset.auto === '1') {
+    const v = due > 0 ? due.toLocaleString() : '';
+    if (a1.value !== String(due || '')) a1.value = v;
+  }
+  const ls = readLines(box);
+  const paid = ls.filter(l => l.paid_on).reduce((a, l) => a + l.amount, 0);
+  const u = box.querySelector('.punp');
+  if (!u) return;
+  // 다 받았거나 받을 돈이 없으면 ＋ 추가 단추를 감춘다 (2026-11-25 은정님)
+  const ad = box.querySelector('.pay .padd');
+  if (ad) ad.style.display = (due > 0 && due - paid > 0) ? '' : 'none';
+  if (due <= 0) { u.textContent = ''; u.className = 'punp'; return; }
+  const left = due - paid;
+  if (left > 0) { u.textContent = '미납 ' + left.toLocaleString() + '원'; u.className = 'punp red'; }
+  else if (left < 0) { u.textContent = (-left).toLocaleString() + '원 더 받음'; u.className = 'punp over'; }
+  else { u.textContent = '다 받음'; u.className = 'punp ok'; }
+}
+// 저장할 때 — 여러 줄이면 그 달 카드 쪽 낸 날 · 승인번호 · 현금영수증 표시를 정한다
+function planLines(box, parts) {
+  const ls = readLines(box);
+  const due = cardDueOf(box, parts);
+  const l1 = ls[0] || { amount: 0, auto: true };
+  const multi = ls.length > 1 || (!l1.auto && l1.amtTyped && l1.amount !== due);
+  if (!multi) return { multi: false };
+  const use = ls.filter((l, i) => i === 0 || l.amount > 0 || l.paid_on || l.ref || l.memo);
+  for (const l of use) {
+    if (l.amount > 0 && !l.paid_on) return { err: l.seq + '번째 줄에 납부일자를 적어 주세요.' };
+    if (l.paid_on && !(l.amount > 0)) return { err: l.seq + '번째 줄에 납부 금액을 적어 주세요.' };
+  }
+  const paidL = use.filter(l => l.paid_on && l.amount > 0);
+  const paid = paidL.reduce((a, l) => a + l.amount, 0);
+  const full = due > 0 && paid >= due;
+  const day = full ? paidL.map(l => l.paid_on).sort().slice(-1)[0] : '';
+  const refs = paidL.filter(l => l.method === '카드' && l.ref).map(l => l.ref);
+  let bankLeft = paidL.filter(l => l.method === '계좌').reduce((a, l) => a + l.amount, 0);
+  const marks = {};
+  const lsts = Array.from(box.querySelectorAll('.later-r')).map(r => Number(r.dataset.lst));
+  parts.filter(p => Number(p.st) !== 2 && Number(p.amt) > 0 && lsts.indexOf(Number(p.st)) < 0)
+    .slice().sort((a, b) => Number(b.amt) - Number(a.amt))
+    .forEach(p => {
+      if (bankLeft <= 0) return;
+      const take = Math.min(bankLeft, Number(p.amt));
+      marks[p.st] = take >= Number(p.amt) ? '[계좌확인]' : '[계좌확인' + take + ']';
+      bankLeft -= take;
+    });
+  return { multi: true, day, memo: refs.length ? refs.join(' / ') : (paidL.some(l => l.method === '카드') ? '카드결제' : '계좌입금'),
+           marks, lines: use.map((l, i) => ({ seq: i + 1, method: l.method, paid_on: l.paid_on || null,
+             ref: l.ref || null, amount: l.amount || 0, memo: l.memo || null })) };
+}
+
 function sideMissing(childId) {
   const cal = CALC[childId];
   if (!cal) return false;
@@ -1817,11 +2036,16 @@ function sideMissing(childId) {
   const ks = Object.keys(sv);
   const cardSaved = ks.some(k => Number(k) !== 2);
   const bankSaved = ks.some(k => Number(k) === 2);
-  return (cal.card > 0 && !cardSaved) || cardUnsaved(childId) || (cal.bank > 0 && !bankSaved);
+  // 낸 뒤 카드 금액이 늘었는가 — 저장한 카드 쪽 금액 합보다 지금 카드 합계가 크면 미납 (2026-11-26 · 167번 보강 차액)
+  const savedCard = ks.filter(k => Number(k) !== 2).reduce((a, k) => a + (Number(sv[k].amount) || 0), 0);
+  const cardMore = cardSaved && cal.card > savedCard;
+  return (cal.card > 0 && !cardSaved) || cardUnsaved(childId) || cardMore || (cal.bank > 0 && !bankSaved);
 }
 
 function isUnpaid(childId) {
   if (!hasBill(childId)) return false;            // 낼 것이 없으면 미납이 아니다
+  if (isPre()) { const s0 = SAVED[childId] || {};
+    return Object.keys(s0).some(k => Number(s0[k].amount) > 0 && !s0[k].paid_on); }
   if (sideMissing(childId)) return true;          // 카드·계좌 중 한쪽이라도 저장 안 됨
   const sv = SAVED[childId] || {};
   // 금액이 0원인 줄은 받을 돈이 없으므로 미납으로 세지 않는다
@@ -1859,18 +2083,29 @@ function isPaid(childId) {
 // (「미납만」 단추를 누르면 적어둔 낸날이 사라지던 문제)
 let TYPED = {};
 
+// 칸마다 이름표 — 칸 이름 전체 + 지원유형 + 같은 이름 칸의 몇 번째 (2026-11-28 · 173번)
+//   전에는 첫 이름(tx · dt)과 상자 안 전체 차례로 짝지었다.
+//   날짜 칸 옆 글자 칸(nlDt)이 그린 뒤에 생겨 차례가 한 칸씩 밀리면
+//   승인번호가 금액 · 메모 칸으로 들어가 보였다 (서버 값은 그대로)
+function typedEach(box, fn) {
+  const seen = {};
+  box.querySelectorAll('input, select').forEach(el => {
+    if (el.classList.contains('nlDt')) return;     // 날짜 칸 옆 글자 칸은 진짜 날짜 칸이 맡는다
+    const nm = (el.className || '').trim() || el.tagName;
+    const st = el.closest('[data-st]');
+    const base = nm + '|' + (st ? st.dataset.st : '');
+    seen[base] = (seen[base] || 0) + 1;
+    fn(el, base + '|' + seen[base]);
+  });
+}
+
 function keepTyped() {
   TYPED = {};
   document.querySelectorAll('#kids .kid').forEach(box => {
     const kid = box.dataset.child;
     if (!kid) return;
     const one = {};
-    box.querySelectorAll('input, select').forEach((el, i) => {
-      const nm = (el.className || '').split(' ')[0] || el.tagName;
-      const st = el.closest('[data-st]');
-      const key = nm + '|' + (st ? st.dataset.st : '') + '|' + i;
-      one[key] = el.value;
-    });
+    typedEach(box, (el, key) => { one[key] = el.value; });
     TYPED[kid] = one;
   });
 }
@@ -1879,12 +2114,7 @@ function putTyped() {
   document.querySelectorAll('#kids .kid').forEach(box => {
     const one = TYPED[box.dataset.child];
     if (!one) return;
-    box.querySelectorAll('input, select').forEach((el, i) => {
-      const nm = (el.className || '').split(' ')[0] || el.tagName;
-      const st = el.closest('[data-st]');
-      const key = nm + '|' + (st ? st.dataset.st : '') + '|' + i;
-      if (one[key] != null && one[key] !== '') el.value = one[key];
-    });
+    typedEach(box, (el, key) => { if (one[key] != null && one[key] !== '') el.value = one[key]; });
   });
 }
 
@@ -2280,6 +2510,20 @@ function drawKid(c) {
           + '<span class="up">' + xd.unit.toLocaleString() + '</span>'
           + '<span class="am">' + (xd.n * xd.unit).toLocaleString() + '</span></div>';
       }
+      // 단가가 더 높은 선생님 보강 차액 (2026-11-26) — 그룹 차액과 같은 자리 · 합계에 함께 들어감
+      (TDIFF[c.id + '|' + g.support_type_id] || []).forEach(td => {
+        const dd = String(td.date).slice(5).replace('-', '/');
+        // 그 사업 합계에 들어간다 — 이미 낸 금액보다 많아지면 카드 상자에 빨간 「미납 ○원」 (2026-11-26 은정님)
+        b += '<div class="r xdiffrow tdiffrow" data-st="' + g.support_type_id + '" data-amt="' + td.amt
+          + '" data-label="' + esc(dd + ' 보강 단가 차액 (' + thrName(td.th) + ')') + '">'
+          + '<span class="nm"></span>'
+          + '<span class="de">' + esc(dd) + ' 보강 단가 차액 · <b class="thr">' + esc(thrName(td.th)) + '</b>'
+          + (td.min ? ' · ' + td.min + '분' : '') + '</span>'
+          + '<span class="ap"></span>'
+          + '<span class="ct"></span>'
+          + '<span class="up">' + td.from.toLocaleString() + '→' + td.to.toLocaleString() + '</span>'
+          + '<span class="am">' + td.amt.toLocaleString() + '</span></div>';
+      });
       if (gIdx === lastCalcIdx && !devDone) { b += devLookHtml(); devDone = true; }
       if (g.deduction > 0) {
         b += '<div class="r sub2"><span class="nm"></span>'
@@ -2348,11 +2592,13 @@ function drawKid(c) {
   const evRows = EVMON[c.id] || [];
   const evPre  = ev ? null : evalPreset(c.id);
   const evT    = ev ? evalTypeOf(ev) : (evPre ? evPre.type : null);
-  const evAmt  = ev ? Number(ev.amount) : (evPre ? evPre.amt : 0);
+  // 그 달 평가가 있으면 평가 금액 합계가 기준 (평가를 더 잡으면 저절로 늘어남 · 2026-11-27)
+  const evAmt  = evRows.length ? evalSumOf(c.id) : (ev ? Number(ev.amount) : (evPre ? evPre.amt : 0));
+  if (ev && evRows.length && Number(ev.amount) !== evAmt) CHANGED[c.id] = Object.assign(CHANGED[c.id] || {}, { card: true });
   // 평가비 — 그 달 평가가 있거나 저장한 평가비가 있으면 수업료 받는 칸 아래 따로 묶는다 (2026-11-12 은정님)
   //   평가 날 받고 수업료는 나중에 받으므로 「평가비 받은 날 · 승인번호」를 따로 둔다
   //   평가가 없는 아동은 전처럼 리뷰 차감 위에 한 줄 (손으로 넣을 수 있게)
-  const evSep = !!(evRows.length || (ev && Number(ev.amount) > 0));
+  const evSep = false;   // 평가비도 카드결제 안에서 함께 셈 (2026-11-27 은정님 · 11/12 「따로 묶기」를 바꿈)
   const evHtml = '<div class="r gsum narrownm" data-st="9" data-manual="1">'
     + '<span class="nm">평가비</span>'
     + '<span class="de">평가 <select class="evsel" style="border:1px solid #888;border-radius:4px;padding:2px 4px;background:#fff;color:#000">' + evalOptions(evT) + '</select></span>'
@@ -2401,6 +2647,19 @@ function drawKid(c) {
       + (xlStale ? staleHtml('추가 수업', Number(xv.amount)) : '');
     if (xlStale) CHANGED[c.id] = Object.assign(CHANGED[c.id] || {}, { card: true });
   }
+  // 보강 차액 (12번) — 잠깐 따로 받던 항목 (2026-11-26 저녁 · 그 사업 합계로 되돌림)
+  //   저장된 줄이 남아 있으면 0원으로 보여 「카드 저장」 때 지워지게 한다
+  {
+    const dv = sv[12];
+    if (dv && Number(dv.amount) > 0) {
+      b += '<div class="r gsum narrownm" data-st="12" data-manual="1">'
+        + '<span class="nm">보강 차액</span>'
+        + '<span class="de">수업료 줄로 옮김 — 저장하면 지워집니다</span>'
+        + '<span class="ap"></span><span class="ct"></span><span class="up"></span>'
+        + '<span class="am"><input class="mn evamt tdamt" data-won type="text" inputmode="numeric" value="" placeholder="0"></span></div>';
+      CHANGED[c.id] = Object.assign(CHANGED[c.id] || {}, { card: true });
+    }
+  }
   // 확정한 아동에게도 단추를 둔다 — 누르면 예정으로 돌린 뒤 넣는다 (2026-10-29 은정님 · 62번)
   b += '<button type="button" class="xladd" data-xladd="' + c.id + '">＋ 1회 수업 추가</button>';
 
@@ -2432,13 +2691,13 @@ function drawKid(c) {
   const cardDone = sideSaved(c.id, 'card') && !(CHANGED[c.id] && CHANGED[c.id].card);
   // 승인번호는 이번 달 저장분에서만 가져온다. 지난달 것을 끌어오지 않는다.
   b += '<div class="pay">'
-    + '<input class="dt pday" type="date" value="' + (cp ? cp.paid_on : '') + '">'
-    + '<input class="tx kmemo" type="text" placeholder="승인번호" value="'
-    + esc(cm ? memoOf(cm, false) : '') + '">'
+    + payLinesHtml(c.id, cp, cm)
+    + '<div class="pfoot"><button type="button" class="padd">＋ 추가</button>'
+    + '<span class="punp"></span>'
     + '<input class="tx knote" type="text" maxlength="500" placeholder="특이사항 (지울 때까지 달마다 그대로)" value="'
     + esc(PAYNOTE[String(c.id)] || '') + '">'
     + '<button class="ksave2' + (cardDone ? ' done' : '') + '" type="button" data-only="card"'
-    + ' data-ttl="카드 저장 전">' + (cardDone ? '\u2713 저장됨' : '카드 저장 전') + '</button></div>'
+    + ' data-ttl="카드 저장 전">' + (cardDone ? '\u2713 저장됨' : '카드 저장 전') + '</button></div></div>'
     + '<div class="later"></div>'   // 납부완료 뒤 신청한 수업 — 그 줄만 날짜 · 승인번호 (calcKid 가 채움 · 2026-11-06)
     + (evSep ? '<div class="evsep">' + evHtml + '</div>' + totHtml : '')
     + '</div>';   // .cardbody 닫기
@@ -2482,8 +2741,15 @@ function drawKid(c) {
            + '<input class="dt bday" type="date" value="' + (ds && ds.paid_on ? ds.paid_on : '') + '">'
            + '<input class="tx bmemo" type="text" placeholder="입금자명" value="'
            + esc(payerOf(c.id)) + '">'
-           + '<button class="ksave2' + (sideSaved(c.id, 'bank') ? ' done' : '') + '" type="button" data-only="bank"'
-           + ' data-ttl="계좌 저장 전">' + (sideSaved(c.id, 'bank') ? '\u2713 저장됨' : '계좌 저장 전') + '</button></div>'
+           // 금액이 있는데 낸 날 없이 저장된 줄은 「미납으로 저장됨」 (2026-11-26 — 저장됨과 헷갈리지 않게)
+           + (() => {
+               const sv2 = (SAVED[c.id] || {})[2];
+               const ok = sideSaved(c.id, 'bank');
+               const unp = ok && sv2 && Number(sv2.amount) > 0 && !sv2.paid_on;
+               return '<button class="ksave2' + (ok ? ' done' : '') + '" type="button" data-only="bank"'
+                 + (unp ? ' style="background:#FFF3E0;color:#B45309;border:1px solid #F0B36B"' : '')
+                 + ' data-ttl="계좌 저장 전">' + (unp ? '미납으로 저장됨' : ok ? '\u2713 저장됨' : '계좌 저장 전') + '</button>';
+             })() + '</div>'
            + '<div class="pay"><input class="tx brf" type="text" style="flex:1 1 auto;"'
            + ' placeholder="환불 메모 — 은행 · 예금주 · 끝 4자리 · 금액 · 날짜 (적으면 이번 달 0원)"'
            + ' value="' + esc(srf) + '"></div>')
@@ -2523,7 +2789,9 @@ function memoOf(p, isBank) {
        .replace(/\s*\[본인이월\d+\]/g, '')
        .replace(/\s*\[환불 [^\]]*\]/g, '')
        .replace(/\s*\[평가유형\d+\]/g, '')
-       .replace(/\s*\[따로\]/g, '').trim();
+       .replace(/\s*\[따로\]/g, '')
+       // 현금영수증 표시는 줄마다 따로 — 승인번호 칸에 안 보이고, 저장할 때 그 줄 것을 그대로 붙인다 (2026-11-25)
+       .replace(/\s*\[(계좌확인|카드확인)\d*\]/g, '').replace(/\s*\[카드로바꿈\]/g, '').trim();
   if (m === '카드결제' || m === '자동계산' || m === '화면입력' || m === '계좌입금') return '';
   return m;
 }
@@ -2746,7 +3014,7 @@ function extraInfoHtml(rows, fixed) {
     const th = v.therapist_id ? (THNAME[v.therapist_id] || (v.therapist_id + '번')) + ' 선생님' : '담당 미정';
     const done = v.status === '완료';
     return '<div class="evinfo xlinfo">'
-      + '<span>＋ 추가 수업</span>'
+      + '<span>＋ 추가 수업' + (v.is_group ? ' · 그룹' : '') + '</span>'
       + '<span>' + esc(ds) + (ts ? ' ' + ts : '') + '</span>'
       + '<span>' + esc(tn) + ' ' + (Number(v.duration_min) || 40) + '분</span>'
       + '<span>담당 ' + esc(th) + '</span>'
@@ -2932,7 +3200,33 @@ function calcKid(childId) {
     // 카드 쪽 금액 줄의 지원유형 — 저장 줄이 없는 줄이 하나라도 있으면 미납 · 「카드 저장 전」 (2026-11-06)
     cardSts: parts.filter(p => Number(p.st) !== 2 && Number(p.amt) > 0).map(p => Number(p.st))
   };
-  fillLater(box, childId, parts);
+  if (isPre()) {
+    // 저장된 금액으로 바꿔 보인다 — 아래 수업 줄 셈은 참고만
+    const s0 = SAVED[childId] || {};
+    const rs = Object.keys(s0).map(k => s0[k]).filter(r => Number(r.amount) > 0);
+    const sc = rs.filter(r => Number(r.support_type_id) !== 2).reduce((a, r) => a + Number(r.amount), 0);
+    const sbk = rs.filter(r => Number(r.support_type_id) === 2).reduce((a, r) => a + Number(r.amount), 0);
+    CALC[childId] = { card: sc, bank: sbk, cardSts: rs.filter(r => Number(r.support_type_id) !== 2).map(r => Number(r.support_type_id)) };
+    box.dataset.total = sc + sbk;
+    box.querySelector('.ktotal').textContent = won(sc + sbk);
+    if (box.querySelector('.cardtotal')) box.querySelector('.cardtotal').textContent = won(sc);
+    if (!box.querySelector('.prenote')) {
+      const nt = document.createElement('div');
+      nt.className = 'prenote';
+      nt.style.cssText = 'margin:6px 0 8px;padding:8px 10px;background:#FBF5EE;border-left:3px solid #D29A3C;font-size:12.5px;color:#6b5a48;';
+      nt.textContent = LOADED_MK + '은 시스템 쓰기 전 달입니다. 금액 · 미납은 장부에서 옮긴 저장 금액('
+        + won(sc + sbk) + ')으로 봅니다. 아래 수업 줄 금액은 시간표 셈이라 참고만 하세요. 「카드 저장」은 금액을 바꾸지 않고 낸 날 · 승인번호 · 메모만 고칩니다.';
+      const hd = box.querySelector('.kidhead') || box.firstElementChild;
+      if (hd && hd.nextSibling) box.insertBefore(nt, hd.nextSibling); else box.prepend(nt);
+    }
+  }
+  const partsP = isPre()
+    ? Object.keys(SAVED[childId] || {}).map(k => SAVED[childId][k])
+        .filter(r => Number(r.amount) > 0 && Number(r.support_type_id) !== 2)
+        .map(r => ({ st: Number(r.support_type_id), amt: Number(r.amount) }))
+    : parts;
+  fillLater(box, childId, partsP);
+  try { syncPayLines(box, partsP); } catch (e) { console.warn('납부 줄', e); }
   try { pvBuild(childId, box, parts); } catch (e) { console.warn('예정 미리보기', e); }
   // 저장 줄이 없는 카드 금액 줄이 있으면 「카드 저장 전」으로 (2026-11-06)
   if (cardUnsaved(childId)) {
@@ -2966,6 +3260,10 @@ function pvBuild(childId, box, parts){
     const lines = [];
     if (st === 2) {
       // 발달재활 본인부담금 — 줄 글은 학부모 화면이 시간표로 그림
+    } else if (st === 12) {
+      box.querySelectorAll('.tdiffrow').forEach(tr => {
+        const a = Number(tr.dataset.amt || 0); if (a > 0) lines.push({ t: tr.dataset.label || '보강 단가 차액', cnt: 0, amt: a });
+      });
     } else if (st === 8) {
       const x8 = box.querySelector('.gsum[data-st="8"]'), sel = x8 && x8.querySelector('.xthr');
       const thr = sel ? ((sel.options[sel.selectedIndex] || {}).text || '') : '';
@@ -2985,7 +3283,7 @@ function pvBuild(childId, box, parts){
         lines.push({ t: lab + (thr ? ' (' + thr + ')' : ''), cnt: Number(String(tr.querySelector('.cnt').value).replace(/[^0-9.]/g, '')) || 0, amt: la });
       });
       box.querySelectorAll('.xdiffrow[data-st="' + st + '"]').forEach(tr => {
-        const a = Number(tr.dataset.amt || 0); if (a > 0) lines.push({ t: '1:1 보강 차액', cnt: 0, amt: a });
+        const a = Number(tr.dataset.amt || 0); if (a > 0) lines.push({ t: tr.dataset.label || '1:1 보강 차액', cnt: 0, amt: a });
       });
     }
     const gs = box.querySelector('.gsum[data-st="' + st + '"]');
@@ -3174,13 +3472,75 @@ async function toggleFix(childId, btn) {
 }
 
 // only — 'card' 면 카드결제만, 'bank' 면 계좌입금(발달재활)만, 없으면 전부
+// 시스템 쓰기 전 달 — 저장된 카드 쪽 줄의 금액은 그대로, 낸 날 · 승인번호 · 메모만 (2026-11-25 은정님 · 83번 7월)
+//   화면 셈(0원 등)으로 덮어쓰거나 지우지 않는다. 승인번호가 있으면 [카드확인], 「계좌」라고 적으면 [계좌확인]
+async function savePreMonth(childId, box, btn, only) {
+  if (only === 'bank') { show($('msg2'), '시스템 쓰기 전 달의 본인부담금은 이 화면에서 고치지 않습니다.', false); return 'empty'; }
+  const sv = SAVED[childId] || {};
+  const tg = Object.keys(sv).map(k => sv[k]).filter(r => Number(r.support_type_id) !== 2 && Number(r.amount) > 0);
+  if (!tg.length) { show($('msg2'), '이 달에 저장된 카드 쪽 납부 줄이 없습니다.', false); return 'empty'; }
+  const day = (box.querySelector('input[type=date].pday') || {}).value || '';
+  const ap = ((box.querySelector('.kmemo') || {}).value || '').trim();
+  const mm = ((box.querySelector('.pay .p1 .pmemo') || {}).value || '').replace(/[\[\]]/g, '').trim();
+  if (!day && !ap && !mm) { show($('msg2'), '저장할 내용이 없습니다. 납부일자 · 승인번호 · 메모 가운데 하나를 적어 주세요.', false); return 'empty'; }
+  const bankWord = /계좌/.test(ap + ' ' + mm);
+  const names = tg.map(r => (TYPES[r.support_type_id] || ('유형' + r.support_type_id)) + ' ' + Number(r.amount).toLocaleString() + '원').join(' · ');
+  if (!confirm(LOADED_MK + '은 시스템 쓰기 전 달입니다.\n금액은 그대로 두고 ' + names + ' 줄에\n'
+      + (day ? '낸 날 ' + day + ' · ' : '') + (ap ? '승인번호 ' + ap + ' · ' : '') + (mm ? '메모 「' + mm + '」 · ' : '')
+      + (bankWord ? '계좌' : '카드') + '로 표시합니다.\n\n저장할까요?')) return;
+  SAVING = true; btn.disabled = true; btn.textContent = '저장 중...';
+  try {
+    for (const r of tg) {
+      const base = String(r.memo || '').replace(/\s*\[(계좌확인|카드확인)\d*\]/g, '').replace(/\s*\[카드로바꿈\]/g, '').trim();
+      const memo = [base, ap, mm, bankWord ? '[계좌확인]' : '[카드확인]'].filter(Boolean).join(' ');
+      const upd = { memo };
+      if (day) { upd.paid_on = day; upd.is_paid = true; }
+      const { data, error } = await sb.from('nl_payments').update(upd)
+        .eq('child_id', childId).eq('month_key', LOADED_MK).eq('support_type_id', r.support_type_id).select('support_type_id');
+      if (error) throw error;
+      if (!(data && data.length)) throw new Error('서버에서 바뀐 줄이 없습니다. 새로고침(F5) 뒤 다시 해 주세요.');
+      Object.assign(r, upd);
+    }
+    show($('msg2'), '✅ ' + tg.length + '줄 고쳤습니다 (금액 그대로 · ' + (bankWord ? '계좌' : '카드') + ').', true);
+    if (CHANGED[childId]) { delete CHANGED[childId].card; if (!Object.keys(CHANGED[childId]).length) delete CHANGED[childId]; }
+    btn.textContent = '\u2713 저장됨'; btn.classList.add('done');
+  } catch (e) {
+    show($('msg2'), '❌ 저장하지 못했습니다.\n' + e.message, false);
+    btn.textContent = btn.dataset.ttl || '저장 전';
+  } finally {
+    btn.disabled = false; setTimeout(() => { SAVING = false; }, 800);
+  }
+}
+
 async function saveKid(childId, btn, only) {
   const box = document.querySelector('.kid[data-child="' + childId + '"]');
   const parts = JSON.parse(box.dataset.parts || '[]');
-  const cEl = box.querySelector('.pday'),  cMemo = box.querySelector('.kmemo');
-  const bEl = box.querySelector('.bday'),  bMemo = box.querySelector('.bmemo');
-  const cardDay  = cEl ? cEl.value : '';
-  const cardMemo = cMemo ? cMemo.value.trim() : '';
+  const cEl = box.querySelector('input[type=date].pday'),  cMemo = box.querySelector('.kmemo');
+  const bEl = box.querySelector('input[type=date].bday'),  bMemo = box.querySelector('.bmemo');
+  let cardDay  = cEl ? cEl.value : '';
+  let cardMemo = cMemo ? cMemo.value.trim() : '';
+  // 카드 상자 여러 줄 (2026-11-25)
+  // 시스템 쓰기 전 달(2026-07 까지)은 장부에서 옮긴 금액을 지키고 날짜 · 승인번호 · 메모만 고친다 (2026-11-25)
+  // 덜 적은 날짜(여덟 자리가 안 됨)가 있으면 저장하지 않는다 (2026-11-26)
+  //   전에는 칸에 「2026-11」처럼 보여도 날짜는 빈칸으로 저장되거나 오류가 났다
+  {
+    const half = Array.from(box.querySelectorAll('.nlDt')).filter(t => {
+      const real = t.parentNode ? t.parentNode.querySelector('input[type=date]') : null;
+      if (!real || !String(t.value).trim() || real.value) return false;
+      const isB = real.classList.contains('bday');
+      return !only || (only === 'bank' ? isB : !isB);
+    });
+    if (half.length) {
+      alert('날짜를 다 적지 않은 칸이 있습니다.\n숫자 여덟 자리로 적어 주세요 (예: 20261104).');
+      half[0].focus();
+      return;
+    }
+  }
+  const PRE = String(LOADED_MK) < '2026-08';
+  if (PRE) return await savePreMonth(childId, box, btn, only);
+  const PL = only === 'bank' ? { multi: false } : planLines(box, parts);
+  if (PL.err) { alert(PL.err); return; }
+  if (PL.multi) { cardDay = PL.day; cardMemo = PL.memo; }
   const bankDay  = bEl ? bEl.value : '';
   const bankMemo = bMemo ? bMemo.value.trim() : '';
 
@@ -3202,17 +3562,44 @@ async function saveKid(childId, btn, only) {
   ).map(p => {
     const isBank = (p.st === 2);
     let lr = isBank ? null : box.querySelector('.later-r[data-lst="' + p.st + '"]');
+    if (lr && lr.classList.contains('evpays')) {
+      // 평가마다 받은 날 — 모두 받았으면 가장 늦은 날, 하나라도 비면 미납
+      const eps = Array.from(lr.querySelectorAll('.evp')).map(e => ({
+        day: e.querySelector('input[type=date].eday').value, no: e.querySelector('.eno').value.trim() }));
+      const allD = eps.length && eps.every(x => x.day);
+      let memo2 = eps.filter(x => x.no).map(x => x.no).join(', ') || '카드결제';
+      const old = (SAVED[childId] || {})[9];
+      const tg = old && old.memo ? String(old.memo).match(/\[(계좌확인\d*|카드확인|카드로바꿈)\]/g) : null;
+      if (tg) memo2 += ' ' + tg.join(' ');
+      memo2 += ' [따로]';
+      const es = box.querySelector('.evsel');
+      if (es && es.value) memo2 += ' [평가유형' + es.value + ']';
+      const rv0 = box.querySelector('.rv'), rvn = rv0 ? numOf(rv0.value) : 0;
+      if (rvn > 0) memo2 += ' [리뷰' + rvn + ']';
+      const coE = box.querySelector('.corow[data-st="9"] .co');
+      const pd = allD ? eps.map(x => x.day).sort().slice(-1)[0] : null;
+      return { child_id: childId, support_type_id: 9, month_key: LOADED_MK, amount: p.amt,
+               carry_over: coE ? numOf(coE.value) : 0, is_paid: !!pd, paid_on: pd, memo: memo2 };
+    }
     // 평가비 칸을 비워 두었고 전에 따로 저장한 적이 없으면 상자 날짜와 함께 받는다 (2026-11-12)
-    if (lr && p.st === 9 && !lr.querySelector('.lday').value && !isLater((SAVED[childId] || {})[9])) lr = null;
-    const day  = isBank ? bankDay : lr ? lr.querySelector('.lday').value : cardDay;
+    if (lr && p.st === 9 && !lr.querySelector('input[type=date].lday').value && !isLater((SAVED[childId] || {})[9])) lr = null;
+    const day  = isBank ? bankDay : lr ? lr.querySelector('input[type=date].lday').value : cardDay;
     const lm = lr ? lr.querySelector('.lmemo').value.trim() : '';
     const memo = isBank ? (bankMemo ? '계좌입금 ' + bankMemo : '계좌입금')
                         : lr ? (lm || '카드결제') : (cardMemo || '카드결제');
     // 승인번호 칸에 이미 붙어 있는 표시는 지우고 새로 붙인다
     // (안 그러면 저장할 때마다 [리뷰4]가 계속 쌓인다)
     let memo2 = String(memo)
-      .replace(/\s*\[(리뷰|회기|적용단가|요일줄단가|발추치료사|발추방식|평가유형|본인부담|본인이월|환불|따로)[^\]]*\]/g, '')
+      .replace(/\s*\[(리뷰|회기|적용단가|요일줄단가|발추치료사|발추방식|평가유형|본인부담|본인이월|환불|따로|계좌확인|카드확인|카드로바꿈)[^\]]*\]/g, '')
       .trim();
+    // 현금영수증 표시([계좌확인] · [카드확인] · [계좌확인금액])는 그 줄에 저장돼 있던 것을 그대로 (2026-11-25)
+    if (PL.multi && !isBank && !lr) {
+      if (PL.marks[p.st]) memo2 += ' ' + PL.marks[p.st];
+    } else {
+      const old = (SAVED[childId] || {})[p.st];
+      const tg = old && old.memo ? String(old.memo).match(/\[(계좌확인\d*|카드확인|카드로바꿈)\]/g) : null;
+      if (tg) memo2 += ' ' + tg.join(' ');
+    }
     if (lr) memo2 += ' [따로]';
     {
       const rv0 = box.querySelector('.rv');
@@ -3330,6 +3717,23 @@ async function saveKid(childId, btn, only) {
           + ' 줄이 저장한 값과 다릅니다. 새로고침(F5) 뒤 다시 저장해 주세요.');
       }
     }
+    // 여러 줄 받기 — 여러 줄이면 담고, 한 줄로 돌아왔으면 지운다 (실패하면 옛 줄로 되돌림)
+    if (only !== 'bank' && (PL.multi || (LINES[childId] || []).length)) {
+      const oldL = LINES[childId] || [];
+      const { error: eL0 } = await sb.from('nl_pay_lines').delete()
+        .eq('child_id', childId).eq('month_key', LOADED_MK);
+      if (eL0) throw eL0;
+      if (PL.multi) {
+        const ins = PL.lines.map(l => Object.assign({ child_id: childId, month_key: LOADED_MK }, l));
+        const { data: lb, error: eL } = await sb.from('nl_pay_lines').insert(ins).select('seq');
+        if (eL || !(lb && lb.length === ins.length)) {
+          if (oldL.length) await sb.from('nl_pay_lines').insert(oldL.map(l => ({ child_id: childId, month_key: LOADED_MK,
+            seq: l.seq, method: l.method, paid_on: l.paid_on, ref: l.ref, amount: l.amount, memo: l.memo })));
+          throw (eL || new Error('납부 줄이 저장되지 않았습니다.'));
+        }
+        LINES[childId] = PL.lines;
+      } else delete LINES[childId];
+    }
     if (deadSt.length) {
       const { error: eD } = await sb.from('nl_payments').delete()
         .eq('child_id', childId).eq('month_key', LOADED_MK)
@@ -3378,8 +3782,16 @@ async function saveKid(childId, btn, only) {
                  : sidePaid(childId, side);
     // 미납이어도 저장되면 「✓ 저장됨」 (2026-11-14)
     void paidOk;
+    btn.removeAttribute('style');   // 「미납으로 저장됨」 주황을 지운다
     btn.textContent = '\u2713 저장됨';
     btn.classList.add('done');
+    {
+      const sv2 = (SAVED[childId] || {})[2];
+      if (only === 'bank' && sv2 && Number(sv2.amount) > 0 && !sv2.paid_on) {
+        btn.textContent = '미납으로 저장됨';
+        btn.style.cssText = 'background:#FFF3E0;color:#B45309;border:1px solid #F0B36B';
+      }
+    }
     btn.disabled = false;
     setTimeout(() => { SAVING = false; }, 800);
   } catch (e) {
@@ -3433,6 +3845,29 @@ async function releaseNoMakeup(childId, box, only) {
 // 평가비를 받았으면 평가 관리 쪽 상태도 「완료」로 바꾼다
 // (금액이 0원이면 안 바꾼다)
 async function markEvalPaid(childId, rows){
+  // 평가마다 받은 날 칸이 있으면 그 값을 평가 줄에 그대로 (2026-11-27)
+  const kidBox = document.querySelector('.kid[data-child="' + childId + '"]');
+  const lr = kidBox ? kidBox.querySelector('.later-r.evpays') : null;
+  if (lr && rows.some(r => Number(r.support_type_id) === 9)) {
+    const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+    let n = 0;
+    for (const e of Array.from(lr.querySelectorAll('.evp'))) {
+      const id = Number(e.dataset.evid);
+      const day = e.querySelector('input[type=date].eday').value || null;
+      const no = e.querySelector('.eno').value.trim() || null;
+      const v = (EVMON[childId] || []).find(x => Number(x.id) === id);
+      const upd = { paid_on: day, card_no: no };
+      if (day && v && v.status !== '완료' && v.eval_date && v.eval_date <= today) upd.status = '완료';
+      const { data, error } = await sb.from('nl_evaluations').update(upd).eq('id', id).select('id, paid_on, card_no, status');
+      if (error || !data || !data.length) return '\n⚠️ 평가 받은 날을 저장하지 못했습니다. ' + (error ? error.message : '');
+      if (v) Object.assign(v, data[0]);
+      n++;
+    }
+    const allPaid = (EVMON[childId] || []).every(v => v.paid_on);
+    const bt = lr.querySelector('.lsave');
+    if (bt) { bt.textContent = allPaid ? '\u2713 저장됨' : '미납 있음 · 저장됨'; bt.classList.toggle('done', allPaid); }
+    return '\n평가 ' + n + '건 받은 날을 저장했습니다.';
+  }
   const ev = rows.find(r => Number(r.support_type_id) === 9);
   if (!ev) return '\n(평가비 줄이 없어 평가 상태는 그대로)';
   if (!ev.amount || Number(ev.amount) <= 0)
@@ -3526,6 +3961,12 @@ $('kids').addEventListener('input', e => {
 // 숫자 고치면 바로 다시 계산
 $('kids').addEventListener('input', e => {
   const t = e.target;
+  if (t.classList.contains('pamt') || t.classList.contains('pday') || t.classList.contains('pdt')) {
+    if (t.classList.contains('pamt')) delete t.dataset.auto;   // 손으로 고친 첫 줄 금액은 그대로 둔다
+    const bx = t.closest('.kid');
+    if (bx) syncPayLines(bx, JSON.parse(bx.dataset.parts || '[]'));
+    return;
+  }
   if (t.classList.contains('brf')) {
     calcKid(Number(t.closest('.kid').dataset.child));
     sumAll();
@@ -3557,6 +3998,11 @@ $('kids').addEventListener('change', e => {
   const t = e.target;
   const box = t.closest('.kid');
   if (!box) return;
+  // 추가 줄 카드/계좌 — 계좌면 「입금자명」 (2026-11-25)
+  if (t.classList.contains('pmeth')) {
+    const rf = t.closest('.pl').querySelector('.pref');
+    if (rf) rf.placeholder = t.value === '계좌' ? '입금자명' : '승인번호';
+  }
 
   // 평가 종류를 고르면 금액이 자동으로 채워진다
   if (t.classList.contains('evsel')) {
@@ -3600,15 +4046,20 @@ async function markMakeup(btn) {
   //   되돌리지 않으면 시간표에서 그 날 줄이 계속 안 보인다
   let undone = 0;
   try {
-    const { data: back } = await sb.from('nl_sessions')
+    const { data: back, error: eB } = await sb.from('nl_sessions')
       .update({ no_makeup: false, no_makeup_why: null })
       .eq('child_id', Number(box.dataset.child))
       .eq('month_key', LOADED_MK || $('mk').value)
       .eq('support_type_id', st)
       .eq('no_makeup', true)
       .select('id');
+    if (eB) throw eB;
     undone = (back || []).length;
-  } catch (e) {}
+  } catch (e) {
+    // 풀지 못한 채 넘어가면 회기 수와 시간표가 어긋난다 → 멈춤 (2026-11-26)
+    alert('❌ 「보강 없음」 날을 되돌리지 못했습니다.\n' + (e.message || e) + '\n\n새로고침(F5) 뒤 다시 해 주세요.');
+    return;
+  }
 
   // 지금 적힌 회수 합계
   let now = 0;
@@ -3682,9 +4133,12 @@ async function clearSavedCnt(cid, st) {
       .eq('support_type_id', st).maybeSingle();
     if (prow && prow.memo && /\[회기[0-9,]+\]/.test(prow.memo)) {
       const m2 = String(prow.memo).replace(/\s*\[회기[0-9,]+\]/g, '').trim();
-      await sb.from('nl_payments').update({ memo: m2 }).eq('id', prow.id);
+      const { error: eC } = await sb.from('nl_payments').update({ memo: m2 }).eq('id', prow.id);
+      if (eC) throw eC;
     }
-  } catch (e) {}
+  } catch (e) {
+    alert('⚠ 저장된 회기 표시를 지우지 못했습니다.\n' + (e.message || e) + '\n\n회기 칸이 옛 숫자로 보일 수 있습니다. 새로고침(F5) 뒤 확인해 주세요.');
+  }
 }
 
 async function markNoMakeup(btn) {
@@ -3755,8 +4209,9 @@ async function markNoMakeup(btn) {
 
   // 예정 줄을 골랐으면 결석으로도 바꾼다 (사유를 다 받은 뒤에)
   if (pick.s === '예정' || pick.s === '완료') {
+    // 결석 · 보강 없음을 한 번에 — 따로 바꾸면 「결석으로 바뀌었습니다」 알림이 잘못 감 (2026-11-26)
     const up = await rowsOk(sb.from('nl_sessions')
-      .update({ status: '결석' }).eq('id', pick.id).select('id'));
+      .update({ status: '결석', no_makeup: true, no_makeup_why: why }).eq('id', pick.id).select('id'));
     if (up.error) { alert('바꾸지 못했습니다.\n' + up.error.message); return; }
   }
 
@@ -3928,10 +4383,56 @@ $('kids').addEventListener('click', e => {
     return;
   }
 
+  // 카드 상자 ＋ 추가 · ✕ (2026-11-25)
+  if (e.target.classList.contains('padd')) {
+    const pay = e.target.closest('.pay');
+    const w = document.createElement('div'); w.innerHTML = plRow(null, false);
+    pay.insertBefore(w.firstChild, pay.querySelector('.pfoot'));
+    const kid = e.target.closest('.kid'); unDone(e.target);
+    syncPayLines(kid, JSON.parse(kid.dataset.parts || '[]'));
+    return;
+  }
+  if (e.target.classList.contains('pdel')) {
+    const kid = e.target.closest('.kid');
+    e.target.closest('.pl').remove(); unDone(kid.querySelector('.kmemo') || kid);
+    syncPayLines(kid, JSON.parse(kid.dataset.parts || '[]'));
+    return;
+  }
   // 카드 저장 · 계좌 저장 — 그 쪽만 저장한다
   if (e.target.classList.contains('ksave2')) {
-    saveKid(Number(e.target.closest('.kid').dataset.child),
-            e.target, e.target.dataset.only);
+    const _cid = Number(e.target.closest('.kid').dataset.child);
+    // 계좌 저장 — 낼 돈이 있는데 납부일자가 비면 저장하지 않는다 (2026-11-26 은정님)
+    //   낼 돈이 없으면(0원) 날짜 없이 저장 · 「확정」으로 미납을 남기는 길은 그대로
+    if (e.target.dataset.only === 'bank') {
+      const _bd = e.target.closest('.kid').querySelector('input[type=date].bday');
+      const _amt = Number((CALC[_cid] || {}).bank) || 0;
+      if (_amt > 0 && !(_bd && _bd.value)) {
+        alert('계좌 납부일자를 넣어 주세요.\n(숫자 여덟 자리 · 예: 20261126)\n\n받지 않은 돈이면 「확정」을 누르면 미납으로 남습니다.\n이번 달 낼 돈이 없으면 「이번 달 금액」에 0 을 넣고 저장하세요.');
+        if (_bd) _bd.focus();
+        return;
+      }
+    }
+    const _only = e.target.dataset.only, _other = _only === 'bank' ? 'card' : 'bank';
+    const _ch = CHANGED[_cid] || {};
+    if (_ch[_other]) {
+      const _ob = e.target.closest('.kid').querySelector('.ksave2[data-only="' + _other + '"]');
+      if (_ob && confirm((_other === 'bank' ? '계좌' : '카드') + ' 칸에도 저장하지 않은 값이 있습니다.\n함께 저장할까요?\n\n(취소하면 ' + (_only === 'bank' ? '계좌' : '카드') + '만 저장합니다)')) {
+        (async () => {
+          await saveKid(_cid, e.target, _only);
+          if (!e.target.classList.contains('done')) return;
+          if (_other === 'bank') {
+            const _bd2 = e.target.closest('.kid').querySelector('input[type=date].bday');
+            if ((Number((CALC[_cid] || {}).bank) || 0) > 0 && !(_bd2 && _bd2.value)) {
+              alert('카드는 저장했습니다.\n계좌 납부일자가 비어 있어 계좌는 저장하지 않았습니다.');
+              return;
+            }
+          }
+          await saveKid(_cid, _ob, _other);
+        })();
+        return;
+      }
+    }
+    saveKid(_cid, e.target, _only);
     return;
   }
 
@@ -4126,6 +4627,8 @@ function redrawKid(childId) {
 function xlFee(tid, dur) {
   const f = FEES[tid];
   if (!f) return 0;
+  // 30분 — 40분 금액의 3/4 (백 원 단위 반올림) (2026-11-26 은정님)
+  if (dur === 30) return Math.round((Number(f.fee_40) || 0) * 0.75 / 100) * 100;
   return Number(dur === 60 ? f.fee_60 : dur === 50 ? f.fee_50 : f.fee_40) || 0;
 }
 // 확정한 달이면 — 묻고 예정으로 돌린 뒤 창을 연다 (확정 = 금액 확정이므로)
@@ -4165,20 +4668,37 @@ function openExtra(childId) {
   w.innerHTML = '<div class="bx"><h3>1회 수업 추가 · ' + childId + '번 ' + esc(c ? c.name : '') + (c && ymd(c.birth) ? ' ' + ymd(c.birth) : '') + '</h3>'
     + '<div class="rw"><label>날짜</label><input type="date" id="xlD" value="' + d0 + '" min="' + LOADED_MK + '-01" max="' + monEndDay(LOADED_MK) + '"></div>'
     + '<div class="rw"><label>시각</label><select id="xlH">' + hs + '</select><select id="xlM">' + ms + '</select>'
-    + '<select id="xlN"><option value="40">40분</option><option value="50">50분</option><option value="60">60분</option></select></div>'
+    + '<select id="xlN"><option value="30">30분</option><option value="40" selected>40분</option><option value="50">50분</option><option value="60">60분</option></select></div>'
+    // 형태 — 개인 · 그룹 (2026-11-26 은정님) · 그룹은 같은 선생님 · 같은 시각 · 같은 분 그룹 추가 수업과 함께 넣을 수 있음
+    + '<div class="rw"><label>형태</label><span class="xlgp" style="display:inline-flex;gap:6px">'
+    + '<button type="button" data-g="0" class="xlg on">개인</button><button type="button" data-g="1" class="xlg">그룹</button></span></div>'
     + '<div class="rw"><label>선생님</label><select id="xlT">' + to + '</select></div>'
     + '<div class="rw"><label>치료</label><select id="xlY">' + yo + '</select></div>'
     + '<div class="rw"><label>금액</label><input id="xlF" data-won type="text" inputmode="numeric" placeholder="0" style="width:110px"> 원'
-    + ' <span style="color:#999;font-size:12px">선생님 · 분 정규 1회 단가</span></div>'
+    + ' <span class="xlfh" style="color:#999;font-size:12px">선생님 · 분 정규 1회 단가</span></div>'
     + '<div class="rw"><label>메모</label><input id="xlO" type="text" maxlength="60" placeholder="예) 추석 대신 한 번 더" style="flex:1"></div>'
     + '<div style="font-size:12px;color:#777;margin-top:6px">이 달만 하는 수업입니다. 매달 되풀이하는 수업은 시간표 「수업 넣기」로 넣어 주세요.</div>'
     + '<div class="bt"><button type="button" id="xlNo">닫기</button><button type="button" class="go" id="xlGo">저장</button></div></div>';
   document.body.appendChild(w);
   const $w = id => w.querySelector('#' + id);
   $w('xlH').value = '16';
-  let feeTouched = false;
+  let feeTouched = false, isGrp = false;
+  const gbs = w.querySelectorAll('.xlg');
+  const gStyle = () => gbs.forEach(b => {
+    const on = (b.dataset.g === '1') === isGrp;
+    b.style.cssText = 'width:auto;margin:0;padding:5px 16px;border-radius:6px;font-size:13px;cursor:pointer;'
+      + (on ? 'background:#B07A4A;color:#fff;border:1px solid #B07A4A' : 'background:#fff;color:#7E5530;border:1px solid #E4E0DA');
+  });
+  gbs.forEach(b => b.onclick = () => {
+    isGrp = b.dataset.g === '1'; gStyle();
+    // 그룹 1회 금액은 기준표가 없어 직접 적는다
+    if (isGrp && !feeTouched) $w('xlF').value = '';
+    if (!isGrp) fillFee();
+    w.querySelector('.xlfh').textContent = isGrp ? '그룹 1회 금액을 적어 주세요' : '선생님 · 분 정규 1회 단가';
+  });
+  gStyle();
   const fillFee = () => {
-    if (feeTouched) return;
+    if (feeTouched || isGrp) return;
     const f = xlFee(Number($w('xlT').value), Number($w('xlN').value));
     $w('xlF').value = f ? f.toLocaleString() : '';
   };
@@ -4193,14 +4713,15 @@ function openExtra(childId) {
     if (!dt || dt.slice(0, 7) !== LOADED_MK) { alert(Number(LOADED_MK.slice(5)) + '월 안의 날짜를 골라 주세요.'); return; }
     if (!tid) { alert('선생님을 골라 주세요.'); return; }
     if (!ty)  { alert('치료를 골라 주세요.'); return; }
+    if (isGrp && feeBlank) { alert('그룹 1회 금액을 적어 주세요. (무료면 0)'); return; }
     const go = $w('xlGo'); go.disabled = true; go.textContent = '저장 중…';
     try {
       const { data, error } = await sb.from('nl_trial_lessons').insert({
         child_id: childId, kind: '추가', status: '예정',
         lesson_date: dt, lesson_time: $w('xlH').value + ':' + $w('xlM').value,
         duration_min: dur, therapist_id: tid, therapy_type_id: ty,
-        fee: feeBlank ? null : fee, memo: $w('xlO').value.trim() || null
-      }).select('id, child_id, lesson_date, lesson_time, therapy_type_id, duration_min, therapist_id, fee, status, paid_on, kind, memo');
+        fee: feeBlank ? null : fee, memo: $w('xlO').value.trim() || null, is_group: isGrp
+      }).select('id, child_id, lesson_date, lesson_time, therapy_type_id, duration_min, therapist_id, fee, status, paid_on, kind, memo, is_group');
       if (error || !data || data.length !== 1) throw (error || new Error('표에 들어가지 않았습니다 (권한)'));
       (XLMON[childId] = XLMON[childId] || []).push(data[0]);
       w.remove();
@@ -4268,8 +4789,11 @@ function unDone(el){
             || (stEl && stEl.dataset.st === '2');
   const ch = CHANGED[kid.dataset.child] = CHANGED[kid.dataset.child] || {};
   ch[bank ? 'bank' : 'card'] = true;
-  kid.querySelectorAll('.ksave, .ksave2, .lsave').forEach(b => {
-    if (!b.classList.contains('done')) return;
+  // 바꾼 쪽 단추만 「저장 전」 (2026-11-26) — 전에는 계좌 날짜를 쳐도 카드 단추까지 바뀌어
+  //   「카드 저장」을 누르면 계좌 날짜가 빠진 채 저장됐다
+  kid.querySelectorAll(bank ? '.ksave, .ksave2[data-only="bank"]' : '.ksave, .ksave2[data-only="card"], .lsave').forEach(b => {
+    if (!b.classList.contains('done') && !/미납으로/.test(b.textContent)) return;
+    b.removeAttribute('style');
     b.classList.remove('done');
     b.textContent = b.dataset.ttl || '저장 전';
   });
@@ -4285,8 +4809,9 @@ document.querySelectorAll('.ptab').forEach(b => {
     document.querySelectorAll('.ptab').forEach(x => x.classList.remove('on'));
     b.classList.add('on');
     PAYFILTER = b.dataset.pay;
-    if (LOADED_MK) drawAll();
-    else show($('msg2'), '먼저 [불러오기] 를 눌러주세요.', false);
+    // 아직 안 불러왔으면(처음 · 달을 바꾼 뒤) 단추를 누르는 것만으로 불러온다 (2026-11-26 은정님)
+    if (LOADED_MK && LOADED_MK === $('mk').value) drawAll();
+    else if (!$('load').disabled) load();
   };
 });
 $('mk').addEventListener('change', () => {

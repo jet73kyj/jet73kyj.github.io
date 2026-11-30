@@ -1121,6 +1121,8 @@
     margin-top:2px; cursor:pointer; }
   #gbody .ln .gsub .gs { font-size:11px; color:#6E6660; white-space:nowrap; }
   .wtin .wb { color:#B8935A; font-weight:400; margin-left:3px; }
+  .wtin.fut { color:#A39C95; font-weight:400; }
+  .bkwhy { font-weight:400; color:#8C847D; }
 
 /* 하루 확인 (2026-10-01) — 치료사 계정 하루 보기 맨 아래 */
 .dayconf{display:flex;justify-content:flex-end;align-items:center;gap:10px;padding:12px 4px 4px;font-size:14px}
@@ -1347,13 +1349,24 @@
         <div>
           <label for="bk_date">날짜</label>
           <input id="bk_date" type="date">
+          <label for="bk_date2" style="margin-top:6px;">~ 끝날 <span style="font-weight:400;color:#A39C95;font-size:12px;">(비우면 그날 하루만)</span></label>
+          <input id="bk_date2" type="date">
+          <div id="bk_span" style="font-size:12.5px;color:#B07A4A;margin-top:4px;"></div>
         </div>
         <div>
           <label for="bk_th">치료사</label>
           <select id="bk_th"></select>
         </div>
       </div>
-      <div class="blkhint">하루씩 막고 풉니다. 흰 교시를 누르면 「막을 칸」, ■막힘 교시를 누르면 「풀 칸」이 됩니다. 다시 누르면 원래대로입니다.</div>
+      <div style="margin:6px 0;">
+        <label for="bk_reason">사유 <span style="font-weight:400;color:#A39C95;font-size:12px;">(선택 · 시간표 칸에 함께 보임 · 예: 27년 9월부터 가능)</span></label>
+        <input id="bk_reason" type="text" maxlength="40" placeholder="예: 27년 9월부터 가능">
+      </div>
+      <div class="blkhint">흰 교시를 누르면 「막을 칸」, ■막힘 교시를 누르면 「풀 칸」이 됩니다. 다시 누르면 원래대로입니다. 끝날을 넣으면 첫날과 같은 요일을 모두 막습니다(막기만 · 풀기는 하루씩).</div>
+      <div style="display:flex;gap:6px;margin:4px 0 6px;">
+        <button type="button" id="bkAll" class="pbtn" style="width:auto !important;margin:0 !important;background:#fff;border:1px solid #ccc;color:#2F2926;">전체 고르기</button>
+        <button type="button" id="bkNone" class="pbtn" style="width:auto !important;margin:0 !important;background:#fff;border:1px solid #ccc;color:#2F2926;">전체 해제</button>
+      </div>
       <div id="bk_slots" class="blkslots"></div>
       <!-- 한꺼번에 풀기 (2026-10-06 은정님 — 선생님들이 막아 둔 자리를 아동이 생기면 풀어 달라심) -->
       <div id="bkRelBox" style="display:none;margin:12px 0 4px;padding:10px 12px;border:1px solid #ECE8E3;border-left:3px solid #C9A27E;border-radius:6px;background:#FBF5EE;">
@@ -2484,6 +2497,12 @@ function isBlocked(dd, thId, hm) {
   return BLOCK.has(String(dd) + '#' + thId + '#' + String(hm).slice(0,5));
 }
 let BLOCK  = new Set(); // 날짜#치료사#시각 -> 그 한 자리만 막음
+let BLKTXT = {};        // 날짜#치료사#시각 -> 시간 막음 사유 (2026-11-25)
+// 시간 막음 칸 글 — 사유가 있으면 「시간 막음 · 27년 9월부터 가능」
+function blkText(dd, thId, hm){
+  const r = BLKTXT[String(dd) + '#' + thId + '#' + String(hm || '').slice(0,5)];
+  return '시간 막음' + (r ? '<span class="bkwhy"> · ' + esc(r) + '</span>' : '');
+}
 let CONS   = {};        // 날짜#치료사#시각 -> 평가 상담 (아동 이름)
 // 그 날·그 치료사·그 시각에 평가 상담이 있는지
 let KIDNM = {};         // 아동번호 -> 이름
@@ -2592,7 +2611,9 @@ function waitOkFor(v, wd, thId){
 function grpJoin(list, render){
   const out = [], host = {};
   list.forEach(x => {
-    const g = (!isMk(x) && x.schedule_id && GTH[x.therapy_id]) ? String(GTH[x.therapy_id]) : '';
+    // 그룹 추가 수업 — 같은 선생님 · 같은 날 · 같은 시각이면 한 카드에 (2026-11-26)
+    const g = (!isMk(x) && x.schedule_id && GTH[x.therapy_id]) ? String(GTH[x.therapy_id])
+            : x._xGrp ? 'XG|' + x.therapist_id + '|' + x.plan_date + '|' + String(x.start_time).slice(0, 5) : '';
     if (g && host[g] !== undefined) {
       const i = host[g], h = out[i], at = h.lastIndexOf('</div>');
       out[i] = h.slice(0, at) + gsubHtml(x) + h.slice(at);
@@ -2612,11 +2633,51 @@ function gsubHtml(x){
     + splitTag(x) + minTag(x) + fillTag(x) + '</span>'
     + '<span class="gs">' + stWord(x) + '</span></div>';
 }
-function waitHtml(wd, no, thId){
+function waitHtml(wd, no, thId, day){
   const list = (WAITL[wd + '#' + no] || []).filter(v => waitOkFor(v, wd, thId));
-  if (!list.length) return '';
+  const fut = futList(wd, no, thId, day);
+  if (!list.length && !fut.length) return '';
   return '<template class="wtmp">' + list.map(v => '<div class="wtin" title="자리 대기 명단 (신규 아동 관리)">대기 '
-    + esc(v.name) + (v.b6 ? '<span class="wb">' + v.b6 + '</span>' : '') + '</div>').join('') + '</template>';
+    + esc(v.name) + (v.b6 ? '<span class="wb">' + v.b6 + '</span>' : '') + '</div>').join('')
+    + fut.map(r => '<div class="wtin fut" title="뒤 달부터 시작하는 수업 — 자리는 막지 않습니다 (보강 가능)">'
+    + futDay(r) + '~ ' + esc(r._name || '') + ' 예약</div>').join('') + '</template>';
+}
+// 뒤 달부터 시작하는 수업을 그 칸에 연하게 「9/1~ 이름 예약」 (2026-11-25 은정님)
+//   보고 있는 달 마지막 날보다 뒤에 시작하는 요일줄 · 같은 요일 · 교시 · 선생님
+//   글자만 붙이고 자리는 막지 않는다 (보강 · 빈 자리 찾기 그대로) · 직원 화면(8 · 11 · 19)만
+//   종결 · 타기관이용 아동 · 시작 전에 끝낸 줄은 뺀다
+function futStart(r){ return r.from_date ? String(r.from_date).slice(0, 10) : (r.from_month ? r.from_month + '-01' : ''); }
+function futDay(r){ const d = futStart(r); return Number(d.slice(5, 7)) + '/' + Number(d.slice(8, 10)); }
+function futNo(r, wd, thId){
+  const hm = String(r.start_time || '').slice(0, 5);
+  const on = SLOTS.filter(s => slotOnWd(s, wd));
+  const hit = on.find(s => slotHm(s, thId, wd) === hm);
+  if (hit) return hit.no;
+  let best = null, g = 1e9;
+  on.forEach(s => { const d = Math.abs(toMin(slotHm(s, thId, wd)) - toMin(hm)); if (d < g) { g = d; best = s; } });
+  return best ? best.no : null;
+}
+function futList(wd, no, thId, day){
+  if (!CAN_EDIT || !ROWS_ALL.length) return [];
+  const y = Number(mon.slice(0, 4)), m = Number(mon.slice(5, 7));
+  const last = mon + '-' + String(new Date(y, m, 0).getDate()).padStart(2, '0');
+  const seen = {};
+  return ROWS_ALL.filter(r => {
+    if (r.weekday !== wd || Number(r.therapist_id) !== Number(thId)) return false;
+    const st = futStart(r);
+    // 주간 · 하루 보기는 그 칸 날짜보다 뒤에 시작하는 것만 (날짜 칸이 다음 달이어도 겹치지 않게)
+    if (!st || st <= (day ? String(day).slice(0, 10) : last)) return false;
+    if (r.to_date && String(r.to_date).slice(0, 10) < st) return false;
+    if (r._kst === '종결' || r._kst === '타기관이용') return false;
+    if (futNo(r, wd, thId) !== no) return false;
+    // 같은 아동이 이 달에 이미 같은 요일 · 교시 · 선생님으로 다니면 뺀다
+    //   (사업 · 담당 바꾸기로 다음 달부터 새 줄이 생긴 것 — 지금 수업과 같은 자리라 알릴 것 없음)
+    if (ROWS.some(o => o !== r && Number(o._cid) === Number(r._cid) && o.weekday === wd
+        && Number(o.therapist_id) === Number(thId) && futNo(o, wd, thId) === no)) return false;
+    if (seen[r._cid]) return false;
+    seen[r._cid] = 1;
+    return true;
+  }).sort((a, b) => futStart(a).localeCompare(futStart(b)));
 }
 // 정규 아동 줄(빈 자리 · 공휴일 줄 말고)이 있으면 그 마지막 줄 안에, 없으면 칸 안에 글자만
 function placeWait(){
@@ -2629,10 +2690,17 @@ function placeWait(){
       const x = SESS.find(v => String(v.id) === String(e.dataset.sid || ''));
       return !!(x && x.therapy_id && GTH[x.therapy_id]);
     });
-    if (isGrp) { m.remove(); return; }
+    // 「예약」 글자(뒤 달 시작 수업)는 그룹 칸에도 남긴다 (2026-11-25)
+    let html = m.innerHTML;
+    if (isGrp) {
+      const box = document.createElement('div'); box.innerHTML = html;
+      box.querySelectorAll('.wtin:not(.fut)').forEach(e => e.remove());
+      html = box.innerHTML;
+      if (!html.trim()) { m.remove(); return; }
+    }
     const host = lns[lns.length - 1];
-    if (host) host.insertAdjacentHTML('beforeend', m.innerHTML);
-    else m.insertAdjacentHTML('beforebegin', m.innerHTML);
+    if (host) host.insertAdjacentHTML('beforeend', html);
+    else m.insertAdjacentHTML('beforebegin', html);
     m.remove();
   });
 }
@@ -3285,7 +3353,11 @@ function fBtn(x, mkOf, PARTS, HOSTADD){
     // 보강 날짜 뒤에 그 보강의 상태도 적는다 — 아직 안 했으면 예정, 했으면 완료 (2026-09-11)
     info = '→' + mkDay(mk) + ' ' + (mk.status === '완료' ? '완료' : mk.status === '결석' ? '결석(안 함)' : '예정');
   }
-  if (HOSTADD[x.id]) info = (info ? info + ' ' : '') + '+' + HOSTADD[x.id];
+  const hz = HOSTADD[x.id];
+  if (hz) {
+    const ht = (hz.sum ? ['+' + hz.sum] : []).concat(hz.oth).join(' ');
+    if (ht) info = (info ? info + ' ' : '') + ht;
+  }
   const sm = [word, info].filter(Boolean).join(' ');
   // 아직 하지 않은 보강은 날짜를 옮길 수 있게 ✎ (2026-09-19)
   //   전에는 날짜만 바꾸려 해도 길이 없어 「결석」을 눌러야 했다 (102번 8월분 21일)
@@ -3495,7 +3567,7 @@ function drawFind(){
   //   조각이 얹힌 고정 수업 단추에는 「+10」,
   //   원래 결석·휴무 단추에는 「+10 4일·11일·18일」처럼 채운 날을 적는다
   const isPart = function(v){ return v && v.makeup_for && Number(v.minutes || 40) !== 40; };
-  const PARTS = {}, HOSTADD = {};
+  const PARTS = {}, HOSTADD = {}, HOSTED = {};
   SESS.filter(isPart).forEach(function(p){
     (PARTS[p.makeup_for] = PARTS[p.makeup_for] || []).push(p);
     // 주인 수업 — 그날 그 아동의 40분 수업 중 이 조각보다 앞선 마지막 것 (없으면 바로 뒤 것)
@@ -3510,7 +3582,19 @@ function drawFind(){
     const aft = own.filter(function(v){ return String(v.start_time) > String(p.start_time); })
       .sort(function(a,b){ return String(a.start_time).localeCompare(String(b.start_time)); });
     const host = bef[0] || aft[0];
-    if (host) HOSTADD[host.id] = (HOSTADD[host.id] || 0) + Number(p.minutes || 0);
+    // 다른 달 몫 조각은 「+10 11-4」처럼 메우는 회차를 함께 적는다 (2026-11-26 은정님)
+    //   전에는 「11월분 - 1일(+10)」 단추를 따로 그려 회기가 하나 더 있는 것처럼 보였다
+    if (host) {
+      const hz = HOSTADD[host.id] = HOSTADD[host.id] || { sum: 0, oth: [] };
+      const pm = p.month_key && String(p.month_key) !== String(mon);
+      if (!pm) hz.sum += Number(p.minutes || 0);
+      else {
+        const o = SESS.concat(PREV || []).find(function(v){ return v.id === p.makeup_for; });
+        const rn = o && Number(o.run_no) > 0 ? monNo(p.month_key) + '-' + o.run_no : monNo(p.month_key) + '월';
+        hz.oth.push('+' + Number(p.minutes || 0) + ' ' + rn);
+      }
+      HOSTED[p.id] = 1;
+    }
   });
   Object.values(PARTS).forEach(function(a){
     a.sort(function(x,y){ return String(x.plan_date + x.start_time).localeCompare(String(y.plan_date + y.start_time)); });
@@ -3584,7 +3668,7 @@ function drawFind(){
     const _wds = _uniq(_gr.map(x => x.weekday));
     const _whenTxt = (_wds.length > 1)
       ? _uniq(_gr.map(x => x.weekday + ' ' + h12(String(x.start_time || '').slice(0, 5)))).join(' → ')
-      : (_hms.length > 1) ? _hms.map(h12).join('→') : h12(sl.hm);
+      : (_hms.length > 1) ? _hms.map(h12).join('→') : h12(String(r.start_time || sl.hm).slice(0, 5));   // 교시가 아닌 실제 시각 (2026-11-23 · 143번 4:50→5:00)
     const _thTxt = _uniq(_gr.map(x => {
       const t2 = THS_ALL.find(t => t.id === x.therapist_id);
       return t2 ? t2.id + '번 ' + (t2.name || '') : '';
@@ -3694,7 +3778,10 @@ function drawFind(){
     _solo.sort((a, b) => String(a.plan_date).localeCompare(String(b.plan_date)));
     const ext = _solo.map(fExtra).join('')
       + Object.keys(_g40).map(k => fMkChain(_g40[k], Number(k))).join('')
-      + Object.keys(_grp).map(k => fPartGroup(_grp[k], Number(k))).join('');
+      // 다른 달 몫 조각이 모두 오늘 수업 단추에 붙었고 결석한 조각이 없으면 따로 단추를 안 그린다
+      + Object.keys(_grp).filter(k => !_grp[k].every(x => HOSTED[x.id] && x.status !== '결석'
+                                      && x.month_key && String(x.month_key) !== String(mon)))
+          .map(k => fPartGroup(_grp[k], Number(k))).join('');
     // 요일 밖 날짜의 원래 줄 (발추를 다른 날에 잡은 것 등) · 발추 나눠서 진행 자리표
     const oth = other.map(x => fBtn(x, mkOf, PARTS, HOSTADD)).join('')
               + bunsan.map(fBunsan).join('');
@@ -3783,9 +3870,9 @@ function drawFind(){
             const th = THS_ALL.find(t => t.id === x.therapist_id);
             return '<span class="run r-eval' + (x.status === '완료' ? ' r-done' : '') + '" data-sid="' + x.id + '"'
               + ' style="display:inline-flex;cursor:pointer;">'
-              + '<span class="spdif">' + (x._isExtra ? '추가' : x._isTrial ? '체험' : '평가') + '</span>'
               + '<span class="dt">' + dtWithMon(x.plan_date) + ' ' + h12(String(x.start_time || '').slice(0, 5)) + '</span>'
               + (th ? '<span class="st">' + th.id + '번</span>' : '')
+              + '<span class="spdif">' + (x._isExtra ? '추가' : x._isTrial ? '체험' : (x._evType || '평가')) + '</span>'
               + '<span class="st">' + esc(stWord(x)) + '</span></span>';
           }).join('') + '</div>'
         + '</div>';
@@ -4197,7 +4284,7 @@ function drawWeek(){
               + (lunch ? '<span class="lunchtxt">점심</span>'
                        : '<div class="opentm">' + dayNo(ds2) + '일 '
                          + h12(slotHm(s, th3.id, d)) + '</div>')
-              + plus + waitHtml(d, s.no, th3.id) + '</td>';
+              + plus + waitHtml(d, s.no, th3.id, ds2) + '</td>';
           }
           // 수업이 있는 칸에는 ＋(수업 넣기)를 안 붙인다
           //   결석 줄이 있을 때만 ＋보강을 붙인다
@@ -4242,7 +4329,7 @@ function drawWeek(){
             + ((list.some(absLike) && !list.some(x => !absLike(x) && x.status !== '휴무' && x.status !== '쉼'))
                 ? '<div class="ln ln-open"><span class="d">' + dayNo(ds2) + '일</span>'
                   + '<span class="n">빈 자리</span></div>' : '')
-            + waitHtml(d, s.no, th3.id) + '</td>';
+            + waitHtml(d, s.no, th3.id, ds2) + '</td>';
           }).join('');
         }).join('')
       + '</tr>';
@@ -4335,7 +4422,7 @@ function drawWeekOld(){
                   + (cns !== null ? ' ln-cons' : (blk ? ' ln-block' : (isOffFor(dd, th) ? ' ln-holi' : ''))) + '">'
                   + '<span class="d">' + dayNo(dd) + '일</span>'
                   + (cns !== null ? '<span class="n">' + esc(kidLabel(cns)) + '</span>'
-                                  : (blk ? '<span class="n">시간 막음</span>' : ''))
+                                  : (blk ? '<span class="n">' + blkText(dd, th, slotHm(s, th, d)) + '</span>' : ''))
                   + ((canOpenAdd() && !blk && cns === null) ? '<button class="lnadd" data-mn="'
                      + s.no + '_' + th + '_' + d + '_' + dd + '" title="보강 넣기">＋</button>' : '')
                   + '</div>';
@@ -4429,7 +4516,7 @@ function drawWeekOld(){
                   + (cns !== null ? ' ln-cons' : (blk ? ' ln-block' : (isOffFor(dd, th) ? ' ln-holi' : ''))) + '">'
                   + '<span class="d">' + dayNo(dd) + '일</span>'
                   + (cns !== null ? '<span class="n">' + esc(kidLabel(cns)) + '</span>'
-                                  : (blk ? '<span class="n">시간 막음</span>' : ''))
+                                  : (blk ? '<span class="n">' + blkText(dd, th, slotHm(s, th, d)) + '</span>' : ''))
                   + ((canOpenAdd() && !blk && cns === null) ? '<button class="lnadd" data-mn="'
                      + s.no + '_' + th + '_' + d + '_' + dd + '" title="보강 넣기">＋</button>' : '')
                   + '</div>';
@@ -4779,7 +4866,7 @@ function drawOne(){
                 + '<span class="n">' + esc(kidLabel(cns)) + '</span></div></td>';
             if (blk)
               return '<td class="cell"><div class="ln ln-block">'
-                + '<span class="n">시간 막음</span></div></td>';
+                + '<span class="n">' + blkText(oneDate, th3.id, slotHm(s, th3.id, wd)) + '</span></div></td>';
             if (isOffFor(oneDate, th3.id))
               return '<td class="cell"><div class="ln ln-holi">'
                 + '<span class="n">' + (OFFTXT[oneDate] || '휴무') + '</span></div></td>';
@@ -4787,7 +4874,7 @@ function drawOne(){
               + (lunch ? '<span class="lunchtxt">점심</span>'
                        : '<div class="opentm">' + dayNo(oneDate) + '일 '
                          + h12(slotHm(s, th3.id, wd)) + '</div>')
-              + plus + waitHtml(wd, s.no, th3.id) + '</td>';
+              + plus + waitHtml(wd, s.no, th3.id, oneDate) + '</td>';
           }
           // 수업이 있는 칸에는 ＋(수업 넣기)를 안 붙인다
           //   결석 줄이 있을 때만 ＋보강을 붙인다
@@ -4834,7 +4921,7 @@ function drawOne(){
             + ((list.some(absLike) && !list.some(x => !absLike(x) && x.status !== '휴무' && x.status !== '쉼'))
                 ? '<div class="ln ln-open"><span class="d">' + dayNo(oneDate) + '일</span>'
                   + '<span class="n">빈 자리</span></div>' : '')
-            + waitHtml(wd, s.no, th3.id) + '</td>';
+            + waitHtml(wd, s.no, th3.id, oneDate) + '</td>';
         }).join('')
       + '</tr>';
   }).join('');
@@ -5430,7 +5517,7 @@ function drawDay(){
                 return '<div class="ln ln-open'
                   + (cns !== null ? ' ln-cons' : (blk ? ' ln-block' : (isOffFor(dd, t.id) ? ' ln-holi' : ''))) + '">'
                   + '<span class="d">' + dayNo(dd) + '일</span>'
-                  + '<span class="n">' + (cns !== null ? esc(kidLabel(cns)) : (blk ? '시간 막음' : '빈 자리')) + '</span>'
+                  + '<span class="n">' + (cns !== null ? esc(kidLabel(cns)) : (blk ? blkText(dd, t.id, slotHm(s, t.id, wd)) : '빈 자리')) + '</span>'
                   + ((canOpenAdd() && !blk) ? '<button class="lnadd" data-mn="'
                      + s.no + '_' + t.id + '_' + wd + '_' + dd + '">＋</button>' : '')
                   + '</div>';
@@ -5622,7 +5709,7 @@ function drawDay(){
                 + (cns2 !== null ? ' ln-cons' : (blk2 ? ' ln-block' : (isOffFor(L2.d, t.id) ? ' ln-holi' : ''))) + '">'
                 + '<span class="d">' + day + '</span>'
                 + '<span class="hm">' + h12(slotHm(s, t.id, wd)) + '</span>'
-                + '<span class="n">' + (cns2 !== null ? esc(kidLabel(cns2)) : (blk2 ? '시간 막음' : '빈 자리')) + '</span>'
+                + '<span class="n">' + (cns2 !== null ? esc(kidLabel(cns2)) : (blk2 ? blkText(L2.d, t.id, slotHm(s, t.id, wd)) : '빈 자리')) + '</span>'
                 + ((CAN_EDIT && canOpenAdd() && !blk2 && cns2 === null) ? '<button class="lnadd" data-mn="'
                     + s.no + '_' + t.id + '_' + wd + '_' + L2.d + '" title="보강 넣기">＋</button>' : '')
                 + '</div>';
@@ -5788,10 +5875,8 @@ $('gbody').addEventListener('click', async e => {
   if (mnd) {
     e.stopPropagation();
     const id = Number(mnd.dataset.mndel);
-    if (!confirm('직접 넣은 이 보강을 지울까요?')) return;
-    const { error } = await rowsOk(sb.from('nl_sessions').delete().eq('id', id).select('id'));
-    if (error) { alert('지우지 못했습니다.\n' + error.message); return; }
-    SESS = SESS.filter(x => x.id !== id);
+    const r = await delSessRow(id, (m, ok) => { if (!ok) alert(m); }, '직접 넣은 이 보강을 지울까요?');
+    if (r !== 'ok' && r !== 'part') return;
     // 상자 셋 · 찾기 창도 다시 센다 (2026-10-01 전체 점검)
     await reloadAfterMk();
     draw();
@@ -6018,17 +6103,23 @@ $('adSave').onclick = async () => {
   try {
     const hm0 = adHm + ':00';
     const { data: dup } = await sb.from('nl_therapy_schedules')
-      .select('id, weekday, start_time, therapist_id, to_month,'
-            + ' nl_therapies!inner(id, child_id, ended_on)')
+      .select('id, weekday, start_time, therapist_id, to_month, to_date, from_date,'
+            + ' nl_therapies!inner(id, child_id, ended_on, therapy_type_id)')
       .eq('weekday', wd)
       .eq('start_time', hm0)
       .eq('therapist_id', thId)
       .eq('nl_therapies.child_id', cid)
       .is('nl_therapies.ended_on', null);
-    const live = (dup || []).filter(x => !x.to_month || x.to_month >= mon);
+    // 끝난 요일줄(끝난날이 새 시작일보다 앞)은 빼고 본다 (2026-11-27)
+    const st0 = $('ad_start').value || (mon + '-01');
+    const live = (dup || []).filter(x => (!x.to_month || x.to_month >= mon) && (!x.to_date || x.to_date >= st0));
     if (live.length) {
       $('adSave').disabled = false; $('adSave').textContent = '저장';
+      const x0 = live[0];
       admsg('⚠️ 이 아동은 같은 요일·같은 시간에 이 치료사 수업이 이미 있습니다.\n'
+          + '(수업 ' + x0.nl_therapies.id + ' · 요일줄 ' + x0.id + ' · '
+          + (TTYPE[x0.nl_therapies.therapy_type_id] || '') + ' · ' + (x0.from_date || '') + '부터'
+          + (x0.to_date ? ' ' + x0.to_date + '까지' : '') + ')\n'
           + '두 번 넣지 않도록 그대로 두었습니다.', false);
       return;
     }
@@ -6174,19 +6265,32 @@ async function devPrestartFill(sc, mk){
 // 예정·쉼·휴무를 지우고 다시 깐다. 완료·결석·보강은 그대로 둔다
 //   휴무·쉼을 안 지우면 시각이나 지원유형을 고쳤을 때 옛 줄이 남아 두 벌이 된다
 //   (휴무·쉼은 다시 깔면 그대로 다시 만들어지므로 지워도 잃는 것이 없다)
+// 회차 다시 매기기 — 실패하면 알린다 (말없이 넘어가면 회차가 어긋남 · 2026-11-26)
+async function renumOk(mk, tid){
+  try {
+    const { error } = await sb.rpc('nl_renum_month', { p_month: mk, p_therapy: tid });
+    if (error) throw error;
+  } catch (e) {
+    alert('⚠ 회차 번호를 다시 매기지 못했습니다.\n' + (e.message || e) + '\n\n저장은 되었습니다. 새로고침(F5) 뒤 찾기 창에서 회차를 확인해 주세요.');
+  }
+}
 async function refreshRuns(scheduleId){
   try {
     // 예정·쉼·휴무를 지운다. 나눠 진행하는 발추 줄([분산5회])은 남긴다
     //   오늘부터만 지운다 — 지난 날짜는 손대지 않는다 (2026-11-02)
     //   (지난 휴무·쉼을 지웠다 다시 깔면 선생님이 확인한 날이 풀렸음)
-    const { data: olds } = await sb.from('nl_sessions')
+    const { data: olds, error: eO } = await sb.from('nl_sessions')
       .select('id, memo')
       .eq('schedule_id', scheduleId).eq('month_key', mon)
       .gte('plan_date', todayKr())
       .in('status', ['예정','쉼','휴무']);
+    if (eO) throw eO;
     const kill = (olds || []).filter(v => !isSplitRun(v)).map(v => v.id);
-    if (kill.length) await sb.from('nl_sessions').delete().in('id', kill);
-    await sb.rpc('nl_make_sessions', { p_month: mon });
+    if (kill.length) {
+      const { error: eK } = await sb.from('nl_sessions').delete().in('id', kill);
+      if (eK) throw eK;
+    }
+    { const { error: eM } = await sb.rpc('nl_make_sessions', { p_month: mon }); if (eM) throw eM; }
     await loadMonth();
     return true;
   } catch (e) {
@@ -6737,7 +6841,8 @@ async function applySplit(schedId, minutes){
     if (i >= 0) SESS[i] = Object.assign({}, SESS[i], up); else SESS.push(up);
     if (auto.length > 1) {
       const extra = auto.slice(1).map(v => v.id);
-      await sb.from('nl_sessions').delete().in('id', extra);
+      const { error: eX } = await sb.from('nl_sessions').delete().in('id', extra);
+      if (eX) return eX.message;
       SESS = SESS.filter(z => extra.indexOf(z.id) < 0);
     }
   } else {
@@ -6797,7 +6902,7 @@ async function undoRest(){
     // 화면이 들고 있는 값도 함께 바꾼다 (안 그러면 「쉬는 중」 표시가 남는다)
     edRow.from_month = null;
     { const rr = ROWS.find(x => x.id === edRow.id); if (rr) rr.from_month = null; }
-    await sb.rpc('nl_make_sessions', { p_month: mon });
+    { const { error: eM } = await sb.rpc('nl_make_sessions', { p_month: mon }); if (eM) throw eM; }
     await loadMonth(); draw();
     edmsg('✅ ' + monNo(mon) + '월 수업을 다시 살렸습니다.', true);
     $('edBox').style.display = 'none';
@@ -7081,6 +7186,16 @@ $('edSave').onclick = async () => {
         return;
       }
     }
+    {
+      const _ov = await edOvlPre(nw, newHm, du, th, edFromDay(applyD));
+      if (_ov) {
+        alert('❌ 바꿀 수 없습니다 — 그 시간에 다른 수업이 있습니다.\n\n'
+          + _ov + '\n\n'
+          + nw + '요일 ' + h12(newHm) + ' 으로 옮기려면 겹치는 수업을 먼저 정리하거나 다른 시각을 골라 주세요.\n'
+          + '(저장하지 않았습니다 · 시간표는 그대로입니다)');
+        return;
+      }
+    }
     if (!confirm('요일·시간이 바뀝니다.\n\n'
       + '· ' + oldWd + '요일 ' + h12(oldHm) + '  →  ' + nw + '요일 ' + h12(newHm) + '\n\n'
       + (applyD
@@ -7103,6 +7218,14 @@ $('edSave').onclick = async () => {
   //   지난 기록은 옛 선생님 줄에 남고, 그날부터의 수업·옛 선생님 보강은 새 선생님이 맡는다
   //   묻지 않는다
   if (Number(th) !== Number(edRow.therapist_id)) {
+    {
+      const _ov = await edOvlPre(nw, newHm, du, th, edFromDay(applyD));
+      if (_ov) {
+        alert('❌ 담당을 바꿀 수 없습니다 — 새 선생님 그 시간에 다른 수업이 있습니다.\n\n'
+          + _ov + '\n\n(저장하지 않았습니다 · 시간표는 그대로입니다)');
+        return;
+      }
+    }
     const scId1 = edRow.id;
     const ok = await changeTherapistFrom(th, du, applyD);
     if (ok === true) await applySplit(scId1, wantSp);
@@ -7188,9 +7311,7 @@ $('edSave').onclick = async () => {
     const scId = edRow.id;
     const rr = await refreshRuns(scId);
     // 회차를 치료 단위로 다시 매긴다 (요일줄이 둘 이상이어도 이어지게)
-    try {
-      await sb.rpc('nl_renum_month', { p_month: mon, p_therapy: edRow.therapy_id });
-    } catch (e) {}
+    await renumOk(mon, edRow.therapy_id);
 
     // 회기를 다시 깐 뒤에 표시를 붙인다 (새로 생긴 줄도 챙기려고)
     const sp = await applySplit(scId, wantSp);
@@ -7212,11 +7333,59 @@ $('edSave').onclick = async () => {
     ovlNotice(edRow && edRow._cid);   // 겹침 알림 (2026-10-06)
   } catch (e) {
     edmsg('❌ 옮기지 못했습니다.\n' + e.message, false);
-    alert('❌ 저장하지 못했습니다.\n\n' + e.message);
+    // 창 아래 빨간 글은 눈에 잘 안 띄어 알림 창으로도 띄운다 (2026-11-23 · 186번)
+    alert('❌ 옮기지 못했습니다.\n\n' + e.message + '\n\n(F5 로 새로고침한 뒤 시간표를 다시 확인해 주세요)');
   } finally {
     $('edSave').disabled = false; $('edSave').textContent = '저장';
   }
 };
+
+// ===== 바꾸기 전 겹침 미리 보기 (2026-11-23 · 186번) =====
+//   서버(trg_g_sched_ovl)가 막을 겹침을 저장 전에 찾아, 언제부터 · 어느 아동 수업과 겹치는지 알려 준다
+//   같은 선생님 또는 같은 아동 · 같은 요일 · 시간 걸침 · 변경 시작일 뒤에도 살아 있는 줄 · 주차 하나라도 같음
+//   같은 수업 · 같은 그룹반은 뺀다. 읽지 못하면 그냥 넘어간다 (서버가 한 번 더 막음)
+async function edOvlPre(nw, hm, du, th, fromD){
+  try {
+    const { data: sc, error } = await sb.from('nl_therapy_schedules')
+      .select('id, therapy_id, weekday, start_time, duration, therapist_id, from_date, to_date, week1, week2, week3, week4')
+      .eq('weekday', nw).neq('id', edRow.id)
+      .or('to_date.is.null,to_date.gte.' + fromD);
+    if (error || !sc || !sc.length) return '';
+    const tids = [...new Set(sc.map(x => x.therapy_id))];
+    const { data: tp, error: e2 } = await sb.from('nl_therapies')
+      .select('id, child_id, group_id, ended_on').in('id', tids);
+    if (e2) return '';
+    const T = {}; (tp || []).forEach(x => T[x.id] = x);
+    const { data: myTp } = await sb.from('nl_therapies').select('group_id').eq('id', edRow.therapy_id).limit(1);
+    const myG = (myTp && myTp[0]) ? myTp[0].group_id : null;
+    const s0 = toMin(hm), e0 = s0 + (Number(du) || 40);
+    const wk = [edWk[0], edWk[1], edWk[2], edWk[3]].map(v => v !== false);
+    const hits = sc.filter(x => {
+      const t = T[x.therapy_id]; if (!t) return false;
+      if (x.therapy_id === edRow.therapy_id) return false;
+      if (myG && t.group_id && Number(t.group_id) === Number(myG)) return false;
+      if (t.ended_on && String(t.ended_on) < fromD) return false;
+      const sameTh = Number(x.therapist_id) === Number(th);
+      const sameKid = Number(t.child_id) === Number(edRow._cid);
+      if (!sameTh && !sameKid) return false;
+      const s1 = toMin(x.start_time), e1 = s1 + (Number(x.duration) || 40);
+      if (!(s1 < e0 && s0 < e1)) return false;
+      const w2 = [x.week1, x.week2, x.week3, x.week4].map(v => v !== false);
+      return wk.some((v, i) => v && w2[i]);
+    });
+    if (!hits.length) return '';
+    const md = d => { const p = String(d).split('-'); return Number(p[1]) + '월 ' + Number(p[2]) + '일'; };
+    return hits.map(x => {
+      const t = T[x.therapy_id];
+      const when = (x.from_date && String(x.from_date) > fromD) ? md(x.from_date) + '부터 ' : '';
+      const th2 = THS_ALL.find(z => z.id === x.therapist_id);
+      const who = Number(t.child_id) === Number(edRow._cid)
+        ? '이 아동의 다른 수업'
+        : (th2 ? th2.id + '번 선생님 · ' : '') + t.child_id + '번 아동 수업';
+      return '· ' + when + nw + '요일 ' + h12(String(x.start_time).slice(0,5)) + ' — ' + who;
+    }).join('\n');
+  } catch (e) { return ''; }
+}
 
 // ===== 담당 바꾸기 (2026-09-17) =====
 // 변경 시작일 — 적었으면 그 날, 비었으면 오늘과 이 달 1일 중 늦은 날
@@ -7310,8 +7479,9 @@ async function changeTherapistFrom(th, du, applyD){
         .eq('schedule_id', ns.id).is('makeup_for', null).gte('plan_date', from);
       const mids = (moved || []).map(v => v.id);
       for (let i = 0; i < mids.length; i += 200) {
-        await sb.from('nl_sessions').update({ schedule_id: ns.id })
+        const { error: eMv } = await sb.from('nl_sessions').update({ schedule_id: ns.id })
           .in('makeup_for', mids.slice(i, i + 200));
+        if (eMv) throw new Error('옮긴 수업의 보강을 잇지 못했습니다 — ' + eMv.message);
       }
     }
     if (!pastN) {
@@ -7331,7 +7501,7 @@ async function changeTherapistFrom(th, du, applyD){
       therapy_type_id: ntt, support_type_id: nst, count_mode: nmode,
       monthly_count: wkCnt + ((nmode !== '4회만') ? 1 : 0), duration_min: du
     }).eq('id', old.therapy_id).select('id')); if (_r.error) throw _r.error; }
-    try { await sb.rpc('nl_renum_month', { p_month: mon, p_therapy: old.therapy_id }); } catch (e) {}
+    await renumOk(mon, old.therapy_id);
     // 화면이 들고 있는 요일줄 목록도 맞춘다 (loadMonth 는 요일줄을 다시 읽지 않는다)
     const extra = { _tt: ntt, support_type_id: nst, _mode: nmode,
       _cnt: wkCnt + ((nmode !== '4회만') ? 1 : 0), _wks: wkCnt,
@@ -7353,6 +7523,8 @@ async function changeTherapistFrom(th, du, applyD){
     return true;
   } catch (e) {
     edmsg('❌ 담당을 바꾸지 못했습니다.\n' + (e.message || e), false);
+    // 창 아래 빨간 글은 눈에 잘 안 띄어 알림 창으로도 띄운다 (2026-11-23 · 186번)
+    alert('❌ 담당을 바꾸지 못했습니다.\n\n' + (e.message || e) + '\n\n(F5 로 새로고침한 뒤 시간표를 다시 확인해 주세요)');
     return false;
   } finally {
     $('edSave').disabled = false; $('edSave').textContent = '저장';
@@ -7484,15 +7656,18 @@ async function changeFromThisMonth(nw, slot, th, du, hm, applyD){
     //    옛 줄이 남아 같은 날에 두 줄이 그려진다
     //    변경 시작일이 있으면 그 날부터의 것만 지운다.
     //    그 날 앞의 회기(이미 한 수업)는 옛 시각 그대로 남는다
-    if (_d) {
-      await sb.from('nl_sessions').delete()
-        .eq('schedule_id', edRow.id).gte('plan_date', _cutDel)
-        .in('status', ['예정','쉼','휴무']);
-    } else {
-      await sb.from('nl_sessions').delete()
-        .eq('schedule_id', edRow.id).gte('month_key', mon)
-        .gte('plan_date', _cutDel)
-        .in('status', ['예정','쉼','휴무']);
+    // 지우기가 실패하면 옛 줄이 남아 같은 날 두 줄이 된다 → 멈추고 알림 (2026-11-26)
+    {
+      const _dq = _d
+        ? sb.from('nl_sessions').delete()
+            .eq('schedule_id', edRow.id).gte('plan_date', _cutDel)
+            .in('status', ['예정','쉼','휴무'])
+        : sb.from('nl_sessions').delete()
+            .eq('schedule_id', edRow.id).gte('month_key', mon)
+            .gte('plan_date', _cutDel)
+            .in('status', ['예정','쉼','휴무']);
+      const { error: eOld } = await _dq;
+      if (eOld) throw new Error('옛 회기를 지우지 못했습니다 — ' + eOld.message);
     }
 
     // ④-1 옛 요일에 미리 표시해 둔 「앞날 결석」도 지운다 (2026-10-02)
@@ -7532,14 +7707,20 @@ async function changeFromThisMonth(nw, slot, th, du, hm, applyD){
     // ④-2 요일줄과 연결이 끊긴 예정 회기도 함께 지운다
     //     옛날에 요일줄을 지우던 시절의 흔적이 남아 있으면
     //     요일을 옮겨도 옛 자리가 그대로 보인다
-    await sb.from('nl_sessions').delete()
-      .eq('therapy_id', edRow.therapy_id)
-      .is('schedule_id', null)
-      .gte('month_key', mon).gte('plan_date', _cutDel)
-      .in('status', ['예정','쉼','휴무']);
+    {
+      const { error: eLoose } = await sb.from('nl_sessions').delete()
+        .eq('therapy_id', edRow.therapy_id)
+        .is('schedule_id', null)
+        .gte('month_key', mon).gte('plan_date', _cutDel)
+        .in('status', ['예정','쉼','휴무']);
+      if (eLoose) throw new Error('끊긴 회기를 지우지 못했습니다 — ' + eLoose.message);
+    }
 
     // ⑤ 새 요일로 이번 달 회기를 깐다
-    await sb.rpc('nl_make_sessions', { p_month: mon });
+    {
+      const { error: eMk } = await sb.rpc('nl_make_sessions', { p_month: mon });
+      if (eMk) throw new Error('새 요일로 회기를 깔지 못했습니다 — ' + eMk.message);
+    }
 
     // ⑥ 뒷정리 (2026-09-10)
     //    · 회기가 하나도 안 남은 옛 요일줄을 지운다
@@ -7557,8 +7738,8 @@ async function changeFromThisMonth(nw, slot, th, du, hm, applyD){
           if (!count) await sb.from('nl_therapy_schedules').delete().eq('id', q.id);
         }
       }
-      await sb.rpc('nl_renum_month', { p_month: mon, p_therapy: edRow.therapy_id });
     } catch (e) {}
+    await renumOk(mon, edRow.therapy_id);
 
     edmsg((_d
       ? '✅ ' + _d + ' 부터 ' + nw + '요일 ' + h12(hm || slotHm(slot, th, nw))
@@ -7571,8 +7752,19 @@ async function changeFromThisMonth(nw, slot, th, du, hm, applyD){
           + '\n보강을 새 요일로 옮기거나 지운 뒤 정리해 주세요.'
         : ''), true);
 
+    // 옛 줄이 변경 시작일부터 시작했으면 (아직 한 번도 안 쓴 줄) 끝날이 시작일보다 앞이 된다 — 딸린 회기가 없으면 지운다 (2026-11-23 · 143번)
+    let _oldGone = false;
+    if (newFrom && edRow.from_date && String(edRow.from_date) >= String(newFrom)) {
+      const { count: _oc } = await sb.from('nl_sessions')
+        .select('id', { count: 'exact', head: true }).eq('schedule_id', edRow.id);
+      if (!_oc) {
+        const { error: _de } = await sb.from('nl_therapy_schedules').delete().eq('id', edRow.id);
+        if (!_de) _oldGone = true;
+      }
+    }
     const old = ROWS_ALL.find(x => x.id === edRow.id);
     if (old) Object.assign(old, oldUpd);
+    if (_oldGone) for (let i = ROWS_ALL.length - 1; i >= 0; i--) if (ROWS_ALL[i].id === edRow.id) ROWS_ALL.splice(i, 1);
     // 되살려 쓴 줄이면 이미 목록에 있으므로 먼저 빼고 다시 넣는다
     for (let i = ROWS_ALL.length - 1; i >= 0; i--) {
       if (ROWS_ALL[i].id === ns.id) ROWS_ALL.splice(i, 1);
@@ -7588,6 +7780,8 @@ async function changeFromThisMonth(nw, slot, th, du, hm, applyD){
     draw();
   } catch (e) {
     edmsg('❌ 바꾸지 못했습니다.\n' + e.message, false);
+    // 창 아래 빨간 글은 눈에 잘 안 띄어 알림 창으로도 띄운다 (2026-11-23 · 186번)
+    alert('❌ 바꾸지 못했습니다.\n\n' + e.message + '\n\n(F5 로 새로고침한 뒤 시간표를 다시 확인해 주세요)');
   } finally {
     $('edSave').disabled = false; $('edSave').textContent = '저장';
     $('edFrom').disabled = false; $('edFrom').textContent = '이번 달부터 바꾸기';
@@ -8491,13 +8685,9 @@ $('mnFind').onclick = async () => {
 // 보강 취소 — 이 줄을 지운다 (고치기로 열었을 때만 보인다)
 $('mnDel').onclick = async () => {
   if (!mnEditId) { mnmsg('취소할 보강이 없습니다.', false); return; }
-  if (!confirm('이 보강을 취소할까요?\n\n지운 뒤에는 되돌릴 수 없습니다.')) return;
-  const { error } = await rowsOk(sb.from('nl_sessions').delete().eq('id', mnEditId).select('id'));
-  if (error) { mnmsg('❌ 취소하지 못했습니다.\n' + error.message, false); return; }
-  SESS = SESS.filter(v => v.id !== mnEditId);
-  PREV = PREV.filter(v => v.id !== mnEditId);
+  const r = await delSessRow(mnEditId, mnmsg, '이 보강을 취소할까요?\n\n지운 뒤에는 되돌릴 수 없습니다.');
+  if (r !== 'ok' && r !== 'part') return;
   mnEditId = null;
-  mnmsg('✅ 보강을 취소했습니다.', true);
   $('mnBox').style.display = 'none';
   // 상자 셋도 바로 다시 센다 (2026-10-01)
   await reloadAfterMk();
@@ -8761,6 +8951,8 @@ $('offBtn').onclick = () => {
   $('of_date').value = '';
   $('of_reason').value = '';
   $('bk_date').value = '';
+  if ($('bk_date2')) $('bk_date2').value = '';
+  if ($('bk_span')) $('bk_span').textContent = '';
   $('bk_slots').querySelectorAll('.blkslot.on').forEach(el => el.classList.remove('on'));
   if ($('wk_date')) { $('wk_date').value = ''; $('wk_reason').value = ''; }
   offTab('off');
@@ -8781,6 +8973,13 @@ $('blkSave').onclick = async () => {
   const add = Array.from($('bk_slots').querySelectorAll('.blkslot.on:not(.had)')).map(el => el.dataset.hm);
   const rel = Array.from($('bk_slots').querySelectorAll('.blkslot.had.rel')).map(el => el.dataset.hm);
   if (!add.length && !rel.length) { offmsg('막을 칸이나 풀 칸을 하나 이상 고르세요.', false); return; }
+  // 기간으로 막기 (2026-11-26 은정님) — 끝날을 넣으면 첫날과 같은 요일만 모두 막는다 · 풀기는 하루씩
+  const days = bkRangeDays();
+  if (days === null) return;
+  if (days.length > 1) {
+    if (rel.length) { offmsg('기간으로 할 때는 막기만 합니다. 「풀 칸」을 해제하거나 끝날을 비워 주세요.', false); return; }
+    return bkSaveRange(days, th, add);
+  }
   const md = Number(d.slice(5, 7)) + '월 ' + Number(d.slice(8, 10)) + '일(' + wdOf(d) + ')';
   const q = thName(th) + ' 선생님 · ' + md
     + (add.length ? '\n막음 ' + add.length + '칸 — ' + add.map(h12).join(', ') : '')
@@ -8796,7 +8995,8 @@ $('blkSave').onclick = async () => {
         .eq('off_date', d).eq('kind', '시간막음').eq('therapist_id', th);
       const hadSet = new Set((had || []).map(x => String(x.start_time || '').slice(0, 5)));
       const rows = add.filter(hm => !hadSet.has(hm))
-        .map(hm => ({ off_date: d, kind: '시간막음', therapist_id: th, start_time: hm + ':00' }));
+        .map(hm => ({ off_date: d, kind: '시간막음', therapist_id: th, start_time: hm + ':00',
+                       reason: ($('bk_reason').value || '').trim() || null }));
       if (rows.length) {
         const { data, error } = await sb.from('nl_offdays').insert(rows).select('id');
         if (error) throw error;
@@ -8921,7 +9121,68 @@ $('cnsSave').onclick = async () => {
   }
 };
 // 날짜를 바꾸면 그 요일에 맞는 교시로 다시 그린다 (켠 것은 꺼진다)
-if ($('bk_date')) $('bk_date').onchange = () => drawBlkSlots();
+if ($('bk_date')) $('bk_date').onchange = () => { drawBlkSlots(); bkSpanText(); };
+if ($('bk_date2')) $('bk_date2').onchange = () => { markBlkHad(); bkSpanText(); };
+// 기간 날짜들 — 첫날과 같은 요일만 · 끝날이 비면 첫날 하루 · 잘못되면 null (2026-11-26)
+function bkRangeDays(){
+  const d = $('bk_date').value, e = ($('bk_date2') || {}).value || '';
+  if (!e || e === d) return [d];
+  if (e < d) { offmsg('끝날이 첫날보다 앞입니다.', false); return null; }
+  const out = []; const t = new Date(d + 'T00:00:00');
+  while (true) {
+    const iso = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0');
+    if (iso > e) break;
+    out.push(iso); t.setDate(t.getDate() + 7);
+  }
+  if (out.length > 60) { offmsg('기간이 너무 깁니다 (같은 요일 60번까지).', false); return null; }
+  return out;
+}
+function bkSpanText(){
+  const el = $('bk_span'); if (!el) return;
+  const d = $('bk_date').value, e = ($('bk_date2') || {}).value || '';
+  if (!d || !e || e <= d) { el.textContent = ''; return; }
+  const n = bkRangeDays(); if (!n) { el.textContent = ''; return; }
+  const sh = x => Number(x.slice(5, 7)) + '/' + Number(x.slice(8, 10));
+  el.textContent = '→ ' + wdOf(d) + '요일 ' + n.length + '일 · ' + sh(n[0]) + ' ~ ' + sh(n[n.length - 1]);
+}
+async function bkSaveRange(days, th, add){
+  if (!add.length) { offmsg('막을 교시를 하나 이상 고르세요 (전체 고르기).', false); return; }
+  const sh = x => Number(x.slice(5, 7)) + '/' + Number(x.slice(8, 10));
+  const q = thName(th) + ' 선생님 · ' + wdOf(days[0]) + '요일 ' + days.length + '일 (' + sh(days[0]) + ' ~ ' + sh(days[days.length - 1]) + ')'
+    + '\n막음 ' + add.length + '칸 × ' + days.length + '일 — ' + add.map(h12).join(', ')
+    + '\n이미 막혀 있는 칸은 건너뜁니다.\n\n저장할까요?';
+  if (!confirm(q)) return;
+  $('blkSave').disabled = true; $('blkSave').textContent = '저장 중...';
+  try {
+    const { data: had, error: e0 } = await sb.from('nl_offdays').select('off_date, start_time')
+      .in('off_date', days).eq('kind', '시간막음').eq('therapist_id', th);
+    if (e0) throw e0;
+    const hadSet = new Set((had || []).map(x => x.off_date + '#' + String(x.start_time || '').slice(0, 5)));
+    const why = ($('bk_reason').value || '').trim() || null;
+    const rows = [];
+    days.forEach(dd => add.forEach(hm => { if (!hadSet.has(dd + '#' + hm))
+      rows.push({ off_date: dd, kind: '시간막음', therapist_id: th, start_time: hm + ':00', reason: why }); }));
+    let n = 0;
+    if (rows.length) {
+      const { data, error } = await sb.from('nl_offdays').insert(rows).select('id');
+      if (error) throw error;
+      n = (data || []).length;
+    }
+    const ok = n === rows.length;
+    offmsg((ok ? '✅ ' : '⚠️ ') + wdOf(days[0]) + '요일 ' + days.length + '일 · 막음 ' + n + '칸'
+      + (rows.length < add.length * days.length ? ' (이미 막힌 ' + (add.length * days.length - rows.length) + '칸 건너뜀)' : '')
+      + (ok ? '' : ' — 고른 것과 다릅니다. 다시 확인해 주세요.'), ok);
+    await loadMonth(); drawOffList(); draw();
+    drawBlkSlots();
+  } catch (e) {
+    offmsg('❌ 저장하지 못했습니다.\n' + (e.message || e), false);
+  } finally {
+    $('blkSave').disabled = false; $('blkSave').textContent = '저장';
+  }
+}
+// 교시 전체 고르기 · 해제 (2026-11-26) — 이미 막힌 교시는 그대로
+if ($('bkAll')) $('bkAll').onclick = () => $('bk_slots').querySelectorAll('.blkslot:not(.had)').forEach(el => el.classList.add('on'));
+if ($('bkNone')) $('bkNone').onclick = () => $('bk_slots').querySelectorAll('.blkslot').forEach(el => el.classList.remove('on', 'rel'));
 
 // 교시 단추 — 눌러서 켜고 끈다
 // 고른 날짜가 토요일이면 토요일 교시(11교시까지, 6교시가 1:10)로 그린다
@@ -8949,6 +9210,9 @@ async function markBlkHad(){
   const d = $('bk_date') ? $('bk_date').value : '';
   const th = Number(($('bk_th') || {}).value || 0);
   if (!d || !th) return;
+  // 기간으로 막을 때는 첫날 막힘 표시를 안 그린다 — 모든 교시를 고를 수 있고, 이미 막힌 칸은 저장 때 건너뜀
+  const e2 = ($('bk_date2') || {}).value || '';
+  if (e2 && e2 > d) { $('bk_slots').querySelectorAll('.blkslot').forEach(el => el.classList.remove('had', 'rel')); return; }
   const { data, error } = await sb.from('nl_offdays').select('id, start_time')
     .eq('off_date', d).eq('kind', '시간막음').eq('therapist_id', th);
   if (error) { offmsg('막아 둔 칸을 읽지 못했습니다 — ' + error.message, false); return; }
@@ -9333,15 +9597,10 @@ document.addEventListener('click', ev => {
 async function delMakeup(sid){
   const x = SESS.find(v => v.id === sid) || PREV.find(v => v.id === sid);
   if (!x) return;
-  if (!confirm('이 보강을 지울까요?\n\n'
-    + dayNo(x.plan_date) + '일 ' + String(x.start_time).slice(0,5)
-    + ' · ' + (x._name || '') + '\n\n'
-    + '원래 결석·휴무 줄은 그대로 남습니다.\n'
-    + '지운 뒤에는 되돌릴 수 없습니다.')) return;
-  const { error } = await rowsOk(sb.from('nl_sessions').delete().eq('id', sid).select('id'));
-  if (error) { alert('지우지 못했습니다.\n' + error.message); return; }
-  SESS = SESS.filter(v => v.id !== sid);
-  PREV = PREV.filter(v => v.id !== sid);
+  const r = await delSessRow(sid, (m, ok) => { if (!ok) alert(m); },
+    '이 보강을 지울까요?\n\n' + dayNo(x.plan_date) + '일 ' + String(x.start_time).slice(0,5)
+    + ' · ' + (x._name || '') + '\n\n원래 결석·휴무 줄은 그대로 남습니다.\n지운 뒤에는 되돌릴 수 없습니다.');
+  if (r !== 'ok' && r !== 'part') return;
   await loadMonth();
   draw();
 }
@@ -10451,17 +10710,72 @@ $('mkGiveup').onclick = async () => {
   draw();
 };
 
+// 보강 취소 — 이 결석을 메우는 보강·쪼개기 조각을 모두 지운다 (2026-11-26 은정님)
+//   쪼개기는 여러 날 · 여러 달에 흩어져 있어 화면 목록이 아니라 서버에서 다시 찾는다
+//   (전에는 첫 줄 하나만 지워 조각이 남았음 — 113번 12/22)
+//   보강을 지우는 길(보강 잡기 창 · 직접 보강 창 · 시간표 ✕ · 줄 지우기)은 모두 여기를 부른다
+//   돌려줌: 'ok' 다 지움 / 'part' 일부만 / 'none' 지울 것 없음 / 'cancel' 안 함 / 'err' 오류
+async function cancelMakeupsFor(origId, say){
+  // 2026-11-26 밤 은정님 — 아직 안 한 보강 · 조각만 지우고, 완료한 것은 남긴다 (자라는나무 링크와 같음)
+  const { data: rows, error: e0 } = await sb.from('nl_sessions')
+    .select('id, plan_date, start_time, minutes, status')
+    .eq('makeup_for', origId).not('status', 'in', '("결석","취소","완료")')
+    .order('plan_date').order('start_time');
+  if (e0) { say('❌ 보강을 찾지 못했습니다.\n' + e0.message, false); return 'err'; }
+  if (!rows || !rows.length) { say('지울 보강이 없습니다 (완료한 보강은 남깁니다).', false); return 'none'; }
+  const list = rows.map(r => '· ' + monNo(String(r.plan_date).slice(0, 7)) + '월 ' + dayNo(r.plan_date) + '일 '
+    + String(r.start_time).slice(0, 5) + ' ' + ((r.minutes && r.minutes < 40) ? '+' + r.minutes + '분' : '40분')
+    + ' (' + r.status + ')').join('\n');
+  const many = rows.length > 1;
+  if (!confirm((many ? '아직 하지 않은 보강 ' + rows.length + '개를 모두 취소할까요?\n(쪼개기는 함께 취소됩니다)'
+                     : '이 보강을 취소할까요?') + '\n\n' + list
+    + '\n\n완료한 보강은 남깁니다. 원래 결석·휴무 줄은 그대로 남습니다.')) return 'cancel';
+  const ids = rows.map(r => r.id);
+  const { data: gone, error } = await sb.from('nl_sessions').delete().in('id', ids).select('id');
+  if (error) { say('❌ 취소하지 못했습니다.\n' + error.message, false); return 'err'; }
+  const goneSet = new Set((gone || []).map(r => r.id));
+  SESS = SESS.filter(x => !goneSet.has(x.id));
+  PREV = PREV.filter(x => !goneSet.has(x.id));
+  if (typeof NEXTM !== 'undefined') NEXTM = NEXTM.filter(x => !goneSet.has(x.id));
+  if (goneSet.size !== ids.length) {
+    say('⚠ ' + ids.length + '개 중 ' + goneSet.size + '개만 지웠습니다. 권한이나 확인 잠금을 확인해 주세요.', false);
+    return 'part';
+  }
+  say('✅ 보강 ' + (many ? ids.length + '개를 모두 ' : '을 ') + '취소했습니다.', true);
+  return 'ok';
+}
+// 줄 하나를 지울 때 — 결석을 메우는 보강이면 그 결석의 보강 전부, 아니면(직접 넣은 줄) 그 줄만
+async function delSessRow(sid, say, ask){
+  // 체험 · 추가 · 평가 줄은 회기가 아니다 (번호 앞 T · X) — 그 화면에서 지운다
+  if (!Number.isFinite(Number(sid))) {
+    say('체험 · 추가 수업 · 평가는 여기서 지우지 않습니다.\n신규 상담 · 아동 목록 · 납부 계산에서 「취소」해 주세요.', false);
+    return 'none';
+  }
+  sid = Number(sid);
+  const x = SESS.find(v => v.id === sid) || PREV.find(v => v.id === sid)
+         || (typeof NEXTM !== 'undefined' ? NEXTM.find(v => v.id === sid) : null);
+  let mf = x ? x.makeup_for : null, st = x ? x.status : null;
+  if (!x) {
+    const { data } = await sb.from('nl_sessions').select('makeup_for, status').eq('id', sid).maybeSingle();
+    mf = data ? data.makeup_for : null; st = data ? data.status : null;
+  }
+  // 아직 안 한 보강이면 그 결석의 안 한 보강 · 조각을 모두 — 결석(안 함) · 취소된 보강 줄은 그 줄만
+  // 완료한 보강은 지우지 않는다 (2026-11-26 밤)
+  if (mf && st === '완료') { say('완료한 보강은 지우지 않습니다.', false); return 'none'; }
+  if (mf && st !== '결석' && st !== '취소') return cancelMakeupsFor(mf, say);
+  if (!confirm(ask)) return 'cancel';
+  const { error } = await rowsOk(sb.from('nl_sessions').delete().eq('id', sid).select('id'));
+  if (error) { say('❌ 지우지 못했습니다.\n' + error.message, false); return 'err'; }
+  SESS = SESS.filter(v => v.id !== sid);
+  PREV = PREV.filter(v => v.id !== sid);
+  if (typeof NEXTM !== 'undefined') NEXTM = NEXTM.filter(v => v.id !== sid);
+  say('✅ 지웠습니다.', true);
+  return 'ok';
+}
 $('mkDel').onclick = async () => {
   if (!mkSess) return;
-  const old = SESS.find(x => isMk(x) && x.makeup_for === mkSess.id && pCount(x))
-           || PREV.find(x => isMk(x) && x.makeup_for === mkSess.id && pCount(x));
-  if (!old) { mkmsg('취소할 보강이 없습니다.', false); return; }
-  if (!confirm('이 보강을 취소할까요?')) return;
-  const { error } = await rowsOk(sb.from('nl_sessions').delete().eq('id', old.id).select('id'));
-  if (error) { mkmsg('❌ 취소하지 못했습니다.\n' + error.message, false); return; }
-  SESS = SESS.filter(x => x.id !== old.id);
-  PREV = PREV.filter(x => x.id !== old.id);
-  mkmsg('✅ 보강을 취소했습니다.', true);
+  const r = await cancelMakeupsFor(mkSess.id, mkmsg);
+  if (r !== 'ok' && r !== 'part') return;
   $('mkDel').style.display = 'none';
   await reloadAfterMk();
   draw();
@@ -10518,7 +10832,8 @@ function drawConfirm(){
   if (CONF_MON !== mon) { loadConf().then(function(){ if (CONF_MON === mon) drawConfirm(); }); box.style.display = 'none'; return; }
   const td = todayKr();
   const mine = SESS.filter(function(x){
-    return Number(x.therapist_id) === Number(MY_TH) && x.plan_date === oneDate && x.status !== '취소';
+    // 평가 · 체험 · 추가 수업은 서버 확인 대상(회기)이 아니라 뺀다 — 이것뿐인 날은 단추를 안 그림 (2026-11-26)
+    return Number(x.therapist_id) === Number(MY_TH) && x.plan_date === oneDate && x.status !== '취소' && !x._isEval;
   });
   if (oneDate > td || !mine.length) { box.style.display = 'none'; return; }
   box.style.display = '';
@@ -10544,9 +10859,9 @@ async function doConfirm(){
   const b = $('dcGo'); if (b) { b.disabled = true; b.textContent = '확인 중…'; }
   try {
     const { data, error } = await sb.rpc('nl_day_confirm', { p_day: oneDate });
-    if (error) { alert('⚠️ 확인하지 못했습니다 — ' + (error.message || '')); return; }
-    if (typeof data !== 'string' || !data) { alert('⚠️ 확인하지 못했습니다 (서버가 답을 돌려주지 않음)'); return; }
-  } catch (e) { alert('⚠️ 서버에 닿지 못했습니다. 다시 해 주세요'); return; }
+    if (error) { alert('⚠️ 확인하지 못했습니다 — ' + (error.message || '')); drawConfirm(); return; }
+    if (typeof data !== 'string' || !data) { alert('⚠️ 확인하지 못했습니다 (서버가 답을 돌려주지 않음)'); drawConfirm(); return; }
+  } catch (e) { alert('⚠️ 서버에 닿지 못했습니다. 다시 해 주세요'); drawConfirm(); return; }
   finally { CONF_BUSY = false; }
   CONF_MON = '';
   await loadConf();
@@ -10693,9 +11008,14 @@ async function reloadAfterMk(){
 }
 async function loadMonth(){
   await autoDone();
+  // 이 달 · 지난 달 · 다음 달 회기를 한꺼번에 읽기 시작한다 (2026-11-25 — 달을 넘길 때 오래 걸리던 것)
+  //   전에는 앞 것을 다 읽은 뒤에 다음 것을 읽었다. 결과는 아래 자리에서 그대로 받는다
+  const _sCur = sessOfMonth(mon), _sPrev = sessOfMonth(prevMon(mon)), _sNext = sessOfMonth(nextMon(mon));
+  _sPrev.catch(() => {}); _sNext.catch(() => {});
+  const _wait = loadWait();   // 자리 대기 명단도 함께 (WAITL 만 채움)
   await applyMonthFilter();
   BAL = new Set();
-  OFF = new Set(); OFFTXT = {}; BLOCK = new Set(); CONS = {}; WORKX = {};
+  OFF = new Set(); OFFTXT = {}; BLOCK = new Set(); BLKTXT = {}; CONS = {}; WORKX = {};
   const { data: off } = await sb.from('nl_offdays')
     .select('off_date, kind, therapist_id, reason, start_time, end_time, child_id, meet_type')
     .gte('off_date', mon + '-01').lte('off_date', monEnd(mon));
@@ -10711,6 +11031,8 @@ async function loadMonth(){
     if (o.kind === '시간막음') {
       BLOCK.add(o.off_date + '#' + o.therapist_id + '#'
                 + String(o.start_time || '').slice(0,5));
+      if (o.reason) BLKTXT[o.off_date + '#' + o.therapist_id + '#'
+                + String(o.start_time || '').slice(0,5)] = o.reason;
       return;
     }
     // 「평가 상담」도 그 한 자리만 쓴다. 회기는 안 만든다
@@ -10761,7 +11083,7 @@ async function loadMonth(){
     }
   });
 
-  const { data, error } = await sessOfMonth(mon);
+  const { data, error } = await _sCur;
   if (error) alert('그 달 회기를 읽지 못했습니다. 새로고침(F5) 해 주세요.\n' + error.message);
   SESS = error ? [] : (data || []);
   // 치료사 화면은 자기 회기만 보여준다.
@@ -10818,7 +11140,7 @@ async function loadMonth(){
 
   // 지난 달 회기도 불러온다 (이월 보강 때문)
   const pm = prevMon(mon);
-  const { data: pv } = await sessOfMonth(pm);
+  const { data: pv } = await _sPrev;
   PREV = pv || [];
   // 치료사 — 자기가 맡은 아동의 다른 수업분 결석도 함께 본다 (보강 조율용)
   if (MY_TH) {
@@ -10841,7 +11163,7 @@ async function loadMonth(){
 
   // 다음 달 몫인데 이번 달에 미리 한 줄(선보강)도 이번 달 시간표에 띄운다
   const nm2 = nextMon(mon);
-  const { data: nx } = await sessOfMonth(nm2);
+  const { data: nx } = await _sNext;
   NEXTM = nx || [];
   if (MY_TH) NEXTM = NEXTM.filter(s => s.therapist_id === MY_TH);
   NEXTM.forEach(s => {
@@ -10873,6 +11195,7 @@ async function loadMonth(){
         makeup_for: null,
         support_type_id: 9,           // 9 = 평가
         memo: '평가',
+        _evType: ({1:'심리평가', 2:'발달평가', 3:'언어평가'})[e.eval_type_id] || '평가',
         _isEval: true
       });
     });
@@ -10882,7 +11205,7 @@ async function loadMonth(){
   //   평가 칸 모양을 그대로 빌려 쓰고(_isEval), 색·글만 체험으로 바꾼다
   try {
     const { data: tl } = await sb.from('nl_trial_lessons')
-      .select('id, child_id, lesson_date, lesson_time, therapist_id, status, duration_min, kind')
+      .select('id, child_id, lesson_date, lesson_time, therapist_id, status, duration_min, kind, is_group')
       .gte('lesson_date', mon + '-01').lte('lesson_date', monEnd(mon));
     (tl || []).forEach(function(t){
       if (!t.lesson_date || !t.lesson_time) return;
@@ -10908,7 +11231,8 @@ async function loadMonth(){
         memo: isX ? '추가' : '체험',
         _isEval: true,
         _isTrial: true,
-        _isExtra: isX
+        _isExtra: isX,
+        _xGrp: isX && !!t.is_group
       });
     });
   } catch (e) { /* 체험을 못 읽어도 시간표는 그린다 */ }
@@ -10939,7 +11263,7 @@ async function loadMonth(){
     SESS.forEach(s => { if (!s._name) s._name = n2[s.child_id] || ''; });
   }
 
-  await loadWait();   // 자리 대기 아동 (2026-10-08)
+  await _wait;   // 자리 대기 아동 (2026-10-08) · 위에서 미리 읽기 시작함
   await loadNeed();
 }
 
@@ -11318,7 +11642,7 @@ async function afterLogin(user){
     const t=tpMap[r.therapy_id]; if(!t) return null;
     const k=kdMap[t.child_id];   if(!k) return null;
     r._cid=t.child_id; r._tt=t.therapy_type_id;
-    r.support_type_id=t.support_type_id; r._name=k.name; r._birth=k.birth;
+    r.support_type_id=t.support_type_id; r._name=k.name; r._birth=k.birth; r._kst=k.status;
     r.therapy_id = t.id; r._cnt = t.monthly_count || 4;
     r._mode = t.count_mode || '4회만';
     // 주차는 수업요일 줄에 있다 (납부 화면에서 정한다)
@@ -12191,9 +12515,11 @@ $('grpList').addEventListener('click', async e => {
 
       // 그날부터 아직 안 한 회기 지우기 (완료 · 결석 · 보강은 그대로)
 
-      await sb.from('nl_sessions').delete().eq('therapy_id', tid).gte('plan_date', d)
+      const { error: eGd } = await sb.from('nl_sessions').delete().eq('therapy_id', tid).gte('plan_date', d)
 
         .in('status', ['예정', '쉼', '휴무']).is('makeup_for', null);
+
+      if (eGd) { grpmsg('⚠ 그룹에서는 뺐지만 남은 회기를 지우지 못했습니다 — ' + eGd.message, false); return; }
 
       grpmsg('✅ ' + t.child_id + '번을 뺐습니다.', true);
 
@@ -12465,7 +12791,7 @@ async function reloadRowsAll(){
     const t=tpMap[r.therapy_id]; if(!t) return null;
     const k=kdMap[t.child_id];   if(!k) return null;
     r._cid=t.child_id; r._tt=t.therapy_type_id;
-    r.support_type_id=t.support_type_id; r._name=k.name; r._birth=k.birth;
+    r.support_type_id=t.support_type_id; r._name=k.name; r._birth=k.birth; r._kst=k.status;
     r.therapy_id = t.id; r._cnt = t.monthly_count || 4;
     r._mode = t.count_mode || '4회만';
     // 주차는 수업요일 줄에 있다 (납부 화면에서 정한다)
