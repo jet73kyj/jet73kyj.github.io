@@ -66,10 +66,12 @@
   .ttsheet h2.title, .pcsheet h2.title { font-size:18px; letter-spacing:1px; }
   .tt-cal { border-collapse:collapse; width:100%; table-layout:fixed; font-size:11.5px; margin-top:-1px; }
   .tt-cal th { border:1px solid #333; background:#f5f5f5; padding:4px; }
-  .tt-cal td { border:1px solid #333; height:72px; vertical-align:top; padding:3px 4px; }
+  .tt-cal td { border:1px solid #333; height:46px; vertical-align:top; padding:2px 4px; }
   .tt-cal .dn { display:inline-block; min-width:18px; border:1px solid #555; padding:0 3px; font-size:10.5px; }
-  .tt-cal .tm { margin-top:6px; text-align:center; font-size:12px; font-weight:bold; line-height:1.5; }
-  .tt-th { margin-top:22px; font-weight:bold; font-size:13px; }
+  .tt-cal .tm { margin-top:2px; text-align:center; font-size:12px; font-weight:bold; line-height:1.4; }
+  .tt-cal .tm .notm { color:#A39C95; font-weight:normal; }
+  .tt-th { margin-top:12px; font-weight:bold; font-size:13px; }
+  .pcsheet h2.title.pcttl { font-size:15px; margin:14px 0 6px; }
   .ttin { width:100% !important; box-sizing:border-box; border:1px dashed #ccc; background:#fff; font:inherit; padding:2px 4px; margin:0 !important; }
   .ttin.ttman { background:#fff8d6; }
   @media print { .ttin, .ttin.ttman { border:none !important; background:transparent !important; padding:0; } }
@@ -88,10 +90,13 @@
   .pc-edit tr.hid td { color:#bbb; text-decoration:line-through; }
   .pc-edit .pcmsg { font-size:12px; margin-top:6px; }
   @media print {
-    .ttsheet { page-break-after:always; }
-    body:not(.print-pc) #pcSheet { display:none !important; }
-    body.print-pc .sheet:not(#pcSheet) { display:none !important; }
-    .tt-cal td { height:64px; }
+    /* 인쇄 나누기 (2026-12-01 은정님) — 일정표(일정표 + 결제 변경 관리) / 누가기록지 */
+    #pcSheet { page-break-after:always; }
+    body.print-rec #ttSheet, body.print-rec #pcSheet { display:none !important; }
+    body.print-tt .sheet:not(#ttSheet):not(#pcSheet) { display:none !important; }
+    #pcSheet { margin-top:0 !important; }
+    .tt-cal td { height:42px; }
+    .tt-cal .tm .notm { display:none !important; }   /* 시간 없음은 인쇄 안 함 */
     .pc-cat span.on, .pc-area span.on { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
   }
   .pc-tbl .pcnote { width:100%; margin-top:4px; border:1px dashed #D9C3A7; border-radius:4px; padding:3px 5px; font-size:11.5px; background:#FFFDF8; }
@@ -259,13 +264,16 @@
 
   <div class="form-actions no-print">
     <button class="btn-save" id="btnSave" onclick="saveRecord()">저장 전</button>
-    <button class="btn-print" onclick="window.print()">인쇄 / PDF 저장</button>
-    <button class="btn-print" id="btnPrintPc" type="button">결제 변경 관리 대장 인쇄</button>
+    <button class="btn-print" id="btnPrintTt" type="button">일정표 인쇄</button>
+    <button class="btn-print" id="btnPrintRec" type="button">누가기록지 인쇄</button>
     <span class="fa-right" style="margin-left:auto;display:inline-flex;align-items:center;"><a href="index.html" style="background:#eee;color:#555;text-decoration:none;border-radius:6px;padding:8px 18px;font-size:13px;font-weight:bold;">처음으로</a></span>
   </div>
 
   <!-- 특수교육대상자 치료지원 시간표 (2026-10-09) — 누가기록서 앞장 · 회기 칸을 그대로 따라감 -->
   <div class="sheet ttsheet" id="ttSheet" style="display:none;"></div>
+  <!-- [서식 3] 치료지원 결제 내역 변경 관리 — 일정표 아래 · 그 달 줄만 (2026-12-01 은정님) -->
+  <div class="sheet pcsheet" id="pcSheet" style="display:none;"></div>
+  <div class="pc-edit no-print" id="pcEdit" style="display:none;"></div>
 
   <div class="sheet" id="sheet1">
     <h2 class="title" id="sheetTitle">치료 [ ]월 치료지원 누가기록서</h2>
@@ -357,9 +365,6 @@
     <div class="sheetlogo"><img src="img/nl-logo.png" alt="자라는나무"></div>
   </div>
 
-  <!-- [서식 3] 치료지원 결제 내역 변경 관리 (2026-10-09) — 아동마다 한 해 한 장 · 「결제 변경 관리 인쇄」로 따로 인쇄 -->
-  <div class="sheet pcsheet" id="pcSheet" style="display:none;margin-top:16px;"></div>
-  <div class="pc-edit no-print" id="pcEdit" style="display:none;"></div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -1113,6 +1118,19 @@ function licText(tid) {
                        && kw && String(l.lic_name || '').indexOf(kw) >= 0)
     .map(l => (l.lic_name || '') + (l.lic_no ? ' ' + l.lic_no : '')).filter(Boolean).join(' / ');
 }
+// 수강 요일 · 수강 시간 — 일정표 위 표에 (2026-12-01 · 대장에서 옮김)
+function ttDays() {
+  return [...new Set(SCHED.filter(s => s.weekday).map(s => s.weekday))].join(', ');
+}
+function ttTimes() {
+  return [...new Set(SCHED.filter(s => s.weekday).map(s => {
+    if (!s.start_time) return '';
+    const p = String(s.start_time).split(':'); let h = +p[0], m = +p[1] + (s.duration || 40);
+    const st = String(p[0]).padStart(2, '0') + ':' + String(p[1]).padStart(2, '0');
+    h += Math.floor(m / 60); m %= 60;
+    return st + '-' + String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
+  }).filter(Boolean))].join(', ');
+}
 function drawTT() {
   const box = $('ttSheet');
   if (!box || !cur) return;
@@ -1123,7 +1141,7 @@ function drawTT() {
     if (!dm || Number(dm[1]) !== month) return;
     const d = Number(dm[2]);
     const tv = String(tr.querySelector('.q_time').value || '').trim();
-    (marks[d] = marks[d] || []).push(tv ? tv.replace(/\s*[-~]\s*/, '~') : '(시간 없음)');
+    (marks[d] = marks[d] || []).push(tv ? esc(tv.replace(/\s*[-~]\s*/, '~')) : '<span class="notm">(시간 없음)</span>');
   });
   const first = new Date(year, month - 1, 1).getDay();
   const last = new Date(year, month, 0).getDate();
@@ -1133,7 +1151,7 @@ function drawTT() {
     for (let k = 0; k < 7; k++) {
       if ((w === 0 && k < first) || d > last) { cells += '<td></td>'; continue; }
       cells += '<td><span class="dn">' + d + '</span>'
-        + (marks[d] ? '<div class="tm">' + marks[d].map(esc).join('<br>') + '</div>' : '') + '</td>';
+        + (marks[d] ? '<div class="tm">' + marks[d].join('<br>') + '</div>' : '') + '</td>';
       d++;
     }
     cells += '</tr>';
@@ -1144,13 +1162,13 @@ function drawTT() {
       '<h2 class="title">특수교육대상자 치료지원 시간표 ( ' + month + ' 월)</h2>'
     + '<table class="rec-tbl"><colgroup><col style="width:15%"><col style="width:35%"><col style="width:15%"><col style="width:35%"></colgroup>'
     + '<tr><td class="lbl">이름</td><td>' + esc(c.name || '') + '</td><td class="lbl">생년월일</td><td>' + esc(fmtBirth(c.birth)) + '</td></tr>'
-    + '<tr><td class="lbl">지원영역</td><td>' + esc(area) + '</td><td class="lbl">소속</td><td>' + esc(school) + '</td></tr></table>'
+    + '<tr><td class="lbl">지원영역</td><td>' + esc(area) + '</td><td class="lbl">소속</td><td>' + esc(school) + '</td></tr>'
+    + '<tr><td class="lbl">수강 요일</td><td>' + esc(ttDays()) + '</td><td class="lbl">수강 시간</td><td>' + esc(ttTimes()) + '</td></tr></table>'
     + '<table class="tt-cal"><tr>' + WDK.map(x => '<th>' + x + '</th>').join('') + '</tr>' + cells + '</table>'
     + '<div class="tt-th">□ 치료사 정보</div>'
     + '<table class="rec-tbl" style="margin-top:6px;"><colgroup><col style="width:15%"><col style="width:35%"><col style="width:15%"><col style="width:35%"></colgroup>'
     + '<tr><td class="lbl">이름</td><td>' + ttCell('name', tid) + '</td><td class="lbl">성별</td><td>' + ttCell('gender', tid) + '</td></tr>'
-    + '<tr><td class="lbl">치료기관</td><td>자라는 나무</td><td class="lbl">면허 번호</td><td>' + ttCell('lic', tid) + '</td></tr></table>'
-    + '<div class="sheetlogo"><img src="img/nl-logo.png" alt="자라는나무"></div>';
+    + '<tr><td class="lbl">치료기관</td><td>자라는 나무</td><td class="lbl">면허 번호</td><td>' + ttCell('lic', tid) + '</td></tr></table>';
   box.style.display = 'block';
 }
 
@@ -1182,22 +1200,14 @@ function pcAttr(s) { return esc(s || '').replace(/"/g, '&quot;'); }
 function drawPc() {
   const box = $('pcSheet');
   if (!box || !cur) return;
-  const c = cur.child;
-  const act = SCHED.filter(s => s.weekday);
-  const days = [...new Set(act.map(s => s.weekday))].join(', ');
-  const times = [...new Set(act.map(s => {
-    if (!s.start_time) return '';
-    const p = String(s.start_time).split(':'); let h = +p[0], m = +p[1] + (s.duration || 40);
-    const st = String(p[0]).padStart(2, '0') + ':' + String(p[1]).padStart(2, '0');
-    h += Math.floor(m / 60); m %= 60;
-    return st + '-' + String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
-  }).filter(Boolean))].join(', ');
-  const tt = TTYPE[cur.therapy_type_id] || '';
-  const area = ['작업', '물리', '언어'].map(a => '<span' + (a === tt ? ' class="on"' : '') + '>' + a + '</span>').join(' / ');
+  // 그 달 줄만 (2026-12-01 은정님 · 매달 일정표 아래에 한 장)
+  const ym = year + '-' + String(month).padStart(2, '0');
+  const inMon = r => !r.on_date || String(r.on_date).slice(0, 7) === ym;
   const catHtml = cat => PC_CATS.map(x => '<span' + (cat === x ? ' class="on"' : '') + '>' + x + '</span>').join('<br>');
 
   let rows = '', vn = 0, nh = 0;
   PCROWS.forEach((r, i) => {
+    if (!inMon(r)) return;
     if (r.hidden) nh++;
     if (r.hidden && !PC_SHOWHID) return;   // 뺀 줄은 감춤 · 「뺀 줄 보기」로 펼침 (2026-11-04 은정님)
     if (!r.hidden) vn++;
@@ -1221,7 +1231,7 @@ function drawPc() {
       + (r.is_manual ? '<button type="button" class="pcdel">지우기</button>' : '')
       + '</div></td></tr>';
   });
-  for (let k = vn; k < 15; k++) {
+  for (let k = vn; k < 5; k++) {
     rows += '<tr class="pcblank"><td style="text-align:center;">' + (k + 1) + '</td><td class="pc-cat">' + catHtml('') + '</td><td></td><td></td></tr>';
   }
   if (nh) rows += '<tr class="no-print"><td colspan="4" style="text-align:right;border:none;">'
@@ -1236,18 +1246,9 @@ function drawPc() {
     + '<td><div class="pcbtns"><button type="button" id="pcNewBtn">넣기</button></div></td></tr>';
 
   box.innerHTML =
-      // 대장 바로 위 인쇄 단추 (화면에서만) — 대장만 따로 인쇄 (2026-10-09)
-      '<div class="no-print pcprintbar"><span>한 해 한 장 · 달과 상관없이 ' + year + '년 전체가 모입니다</span>'
-    + '<button type="button" class="pcprint">이 대장만 인쇄</button></div>'
-    + '<div style="font-size:11px;color:#555;">[서식 3] 치료지원 결제 내역 변경 관리 대장(학생별 누가기록서 앞면에 편철)</div>'
-    + '<h2 class="title">(' + year + '년도) 치료지원 결제 내역 변경 관리</h2>'
-    + '<div class="pc-sub">기관명: 자라는 나무</div>'
+      '<h2 class="title pcttl">(' + year + '년 ' + month + '월) 치료지원 결제 내역 변경 관리</h2>'
     + (PCERR ? '<div class="no-print" style="color:#c62828;font-size:12px;margin-bottom:6px;">결제 변경 줄을 읽지 못했습니다.</div>' : '')
-    + '<table class="rec-tbl"><colgroup><col style="width:16%"><col style="width:34%"><col style="width:16%"><col style="width:34%"></colgroup>'
-    + '<tr><td class="lbl">학생명</td><td>' + esc(c.name || '') + '</td><td class="lbl">치료영역</td><td class="pc-area" style="text-align:center;">' + area + '</td></tr>'
-    + '<tr><td class="lbl">학교명</td><td>' + esc($('f_school').value.trim()) + '</td><td class="lbl">치료사명</td><td>' + esc(schedThNames(id => THERAPISTS[id] || '')) + '</td></tr>'
-    + '<tr><td class="lbl">수강 요일</td><td>' + esc(days) + '</td><td class="lbl">수강 시간</td><td>' + esc(times) + '</td></tr></table>'
-    + '<table class="rec-tbl pc-tbl" style="margin-top:-1px;"><colgroup><col style="width:7%"><col style="width:17%"><col style="width:56%"><col style="width:20%"></colgroup>'
+    + '<table class="rec-tbl pc-tbl"><colgroup><col style="width:7%"><col style="width:17%"><col style="width:56%"><col style="width:20%"></colgroup>'
     + '<tr><th>연번</th><th>변경 사항</th><th>변경 내용</th><th>보호자 서명</th></tr>' + rows + '</table>'
     + '<div class="pcmsg no-print" id="pcMsg"></div>'
     + '<div class="pc-note">※ 변경 내용: 오전 결제 및 중복 결제 사유, 보강 내역 등을 기재<br>※ 치료지원 제공기관에서 필요시 활용(의무 아님, 수정 가능)</div>'
@@ -1323,7 +1324,7 @@ $('pcSheet').addEventListener('click', async e => {
       if (!data || !data.length) throw new Error('지우지 못했습니다.');
       pcMsg('✓ 지웠습니다.', true);
     } else if (b.classList.contains('pcprint')) {
-      PC_BUSY = false; pcPrint(); return;
+      PC_BUSY = false; printPart('print-tt'); return;
     } else if (b.id === 'pcNewBtn') {
       const ds = $('pcNewDate').value.trim(), tx = $('pcNewText').value.trim();
       const iso = d2iso(ds);
@@ -1357,13 +1358,16 @@ window.addEventListener('beforeunload', e => {
   e.preventDefault(); e.returnValue = '';
 });
 // 결제 변경 관리만 따로 인쇄
-function pcPrint() {
+// 인쇄 나누기 (2026-12-01 은정님) — 일정표(일정표 + 결제 변경 관리) / 누가기록지
+function printPart(cls) {
   if (!LOADED || !cur) { alert('먼저 아동과 달을 고르고 [불러오기]를 누르세요.'); return; }
-  document.body.classList.add('print-pc');
+  document.body.classList.remove('print-tt', 'print-rec');
+  document.body.classList.add(cls);
   window.print();
 }
-$('btnPrintPc').addEventListener('click', pcPrint);
-window.addEventListener('afterprint', () => document.body.classList.remove('print-pc'));
+$('btnPrintTt').addEventListener('click', () => printPart('print-tt'));
+$('btnPrintRec').addEventListener('click', () => printPart('print-rec'));
+window.addEventListener('afterprint', () => document.body.classList.remove('print-tt', 'print-rec'));
 
 // ── 카드 결제 칸 (2026-10-09) ──
 function _hm5(v) { return v ? String(v).slice(0, 5) : ''; }
