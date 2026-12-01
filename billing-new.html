@@ -1940,13 +1940,13 @@ function fillLater(box, childId, parts) {
 //   계좌 줄 금액은 수업료 줄 메모에 [계좌확인] · [계좌확인금액] 으로 붙어 현금영수증이 계좌로 셈
 //   여러 줄일 때만 nl_pay_lines 에 담는다 (한 줄로 다 받으면 지금과 같음)
 let LINES = {};   // 아동번호 -> [{seq, method, paid_on, ref, amount, memo}]
+// 첫 줄도 카드/계좌를 고른다 (2026-12-01 은정님 — 계좌로만 내는 학부모)
 function plRow(l, first) {
-  const m = first ? '카드' : (l && l.method === '계좌' ? '계좌' : '카드');
+  const m = (l && l.method === '계좌') ? '계좌' : '카드';
   const ph = m === '계좌' ? '입금자명' : '승인번호';
   return '<div class="pl' + (first ? ' p1' : ' px') + '">'
-    + (first ? '<span class="pmk">카드</span>'
-             : '<select class="pmeth"><option' + (m === '카드' ? ' selected' : '') + '>카드</option>'
-               + '<option' + (m === '계좌' ? ' selected' : '') + '>계좌</option></select>')
+    + '<select class="pmeth"><option' + (m === '카드' ? ' selected' : '') + '>카드</option>'
+    + '<option' + (m === '계좌' ? ' selected' : '') + '>계좌</option></select>'
     + '<input class="dt ' + (first ? 'pday' : 'pdt') + '" type="date" value="' + esc(l && l.paid_on ? l.paid_on : '') + '">'
     + '<input class="tx ' + (first ? 'kmemo' : 'pref') + '" type="text" placeholder="' + ph + '" value="' + esc(l && l.ref ? l.ref : '') + '">'
     + '<input class="tx pamt" data-won type="text" inputmode="numeric" placeholder="납부 금액"'
@@ -1968,7 +1968,9 @@ function payLinesHtml(childId, cp, cm) {
     paidAmt = Object.keys(sv).filter(k => Number(k) !== 2 && !isLater(sv[k]) && sv[k].paid_on)
       .reduce((a, k) => a + (Number(sv[k].amount) || 0), 0) || null;
   }
-  return plRow({ paid_on: cp ? cp.paid_on : '', ref: cm ? memoOf(cm, false) : '', amount: paidAmt, memo: '' }, true);
+  // 전에 한 줄로 저장한 달이 통째로 계좌였으면 첫 줄을 계좌로 (메모 「계좌입금」 · [계좌확인])
+  const wasBank = !!(cm && /계좌입금|\[계좌확인\]/.test(String(cm.memo || '')));
+  return plRow({ method: wasBank ? '계좌' : '카드', paid_on: cp ? cp.paid_on : '', ref: cm ? memoOf(cm, false) : '', amount: paidAmt, memo: '' }, true);
 }
 // 카드 상자에서 받아야 할 돈 — 「따로 받을 수업」 줄은 뺀다
 function cardDueOf(box, parts) {
@@ -1983,7 +1985,7 @@ function readLines(box) {
     const rf = el.querySelector('.kmemo, .pref');
     const am = el.querySelector('.pamt');
     const mm = el.querySelector('.pmemo');
-    return { seq: i + 1, method: i === 0 ? '카드' : (mt ? mt.value : '카드'),
+    return { seq: i + 1, method: mt ? mt.value : '카드',
              paid_on: dt ? dt.value : '', ref: rf ? rf.value.trim() : '',
              amount: am ? numOf(am.value) : 0, amtTyped: !!(am && String(am.value).trim() !== ''),
              auto: !!(am && am.dataset.auto === '1'), memo: mm ? mm.value.trim() : '' };
@@ -2015,11 +2017,13 @@ function planLines(box, parts) {
   const ls = readLines(box);
   const due = cardDueOf(box, parts);
   const l1 = ls[0] || { amount: 0, auto: true };
-  const multi = ls.length > 1 || (!l1.auto && l1.amtTyped && l1.amount !== due);
+  // 첫 줄이 계좌면 한 줄이어도 줄로 담는다 — 계좌 표시([계좌확인])가 붙어야 현금영수증이 계좌로 셈 (2026-12-01)
+  const multi = ls.length > 1 || l1.method === '계좌' || (!l1.auto && l1.amtTyped && l1.amount !== due);
   if (!multi) return { multi: false };
   const use = ls.filter((l, i) => i === 0 || l.amount > 0 || l.paid_on || l.ref || l.memo);
   for (const l of use) {
-    if (l.amount > 0 && !l.paid_on) return { err: l.seq + '번째 줄에 납부일자를 적어 주세요.' };
+    // 첫 줄 금액이 저절로(카드 합계)이고 날짜가 비면 아직 안 받은 것 — 막지 않는다 (2026-12-01 · 첫 줄 계좌)
+    if (l.amount > 0 && !l.paid_on && l.seq !== 1) return { err: l.seq + '번째 줄에 납부일자를 적어 주세요.' };
     if (l.paid_on && !(l.amount > 0)) return { err: l.seq + '번째 줄에 납부 금액을 적어 주세요.' };
   }
   const paidL = use.filter(l => l.paid_on && l.amount > 0);
@@ -4016,7 +4020,7 @@ $('kids').addEventListener('change', e => {
   if (!box) return;
   // 추가 줄 카드/계좌 — 계좌면 「입금자명」 (2026-11-25)
   if (t.classList.contains('pmeth')) {
-    const rf = t.closest('.pl').querySelector('.pref');
+    const rf = t.closest('.pl').querySelector('.pref, .kmemo');
     if (rf) rf.placeholder = t.value === '계좌' ? '입금자명' : '승인번호';
   }
 
