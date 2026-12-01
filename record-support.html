@@ -197,6 +197,16 @@
   .loginbox #btn { background:#B07A4A !important; }
   .ok { background:#F8F1E8; color:#7E5530; }
   /* ===== 꾸밈 B 끝 ===== */
+  /* 일정표 + 결제 변경 관리 = A4 한 장 (2026-12-01 은정님) — 화면에서도 한 장처럼 붙여 보인다 */
+  #ttSheet { margin-bottom:0 !important; border-bottom:none !important; padding-bottom:4px !important; }
+  #pcSheet { margin-top:0 !important; border-top:none !important; padding-top:4px !important; }
+  @media print {
+    #ttSheet, #pcSheet { padding:0 !important; }
+    #ttSheet h2.title { margin:0 0 8px; }
+    #pcSheet h2.title.pcttl { margin:10px 0 4px; }
+    #pcSheet .sheetlogo { margin-top:4mm; }
+    #pcSheet .pc-note { margin-top:3px; }
+  }
 
   /* 새로고침 · ☰ 메뉴 · 홈을 오른쪽에 모음 (2026-10-11 은정님) — nl-login.js 가 홈 앞에 넣으므로 같은 칸 안에 모임
      새로고침은 a 라서 단추 모양을 따로 줌 (전에는 밑줄 글자로 보였음) */
@@ -1231,7 +1241,7 @@ function drawPc() {
       + (r.is_manual ? '<button type="button" class="pcdel">지우기</button>' : '')
       + '</div></td></tr>';
   });
-  for (let k = vn; k < 5; k++) {
+  for (let k = vn; k < 3; k++) {   // 월 3회 수업이라 3줄 (2026-12-01 은정님)
     rows += '<tr class="pcblank"><td style="text-align:center;">' + (k + 1) + '</td><td class="pc-cat">' + catHtml('') + '</td><td></td><td></td></tr>';
   }
   if (nh) rows += '<tr class="no-print"><td colspan="4" style="text-align:right;border:none;">'
