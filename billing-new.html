@@ -4426,7 +4426,12 @@ $('kids').addEventListener('click', e => {
     if (e.target.dataset.only === 'bank') {
       const _bd = e.target.closest('.kid').querySelector('input[type=date].bday');
       const _amt = Number((CALC[_cid] || {}).bank) || 0;
-      if (_amt > 0 && !(_bd && _bd.value)) {
+      // 전에 날짜를 넣어 저장한 줄을 비우는 것은 「미납으로 되돌리기」 — 한 번 묻고 저장한다 (2026-12-01 · 52번 12월)
+      //   전에는 늘 막아서, 잘못 넣은 납부일자를 지울 길이 없었다
+      const _sv2 = (SAVED[_cid] || {})[2];
+      if (_amt > 0 && !(_bd && _bd.value) && _sv2 && _sv2.paid_on) {
+        if (!confirm('계좌 납부일자(' + _sv2.paid_on + ')를 지우고 미납으로 되돌릴까요?')) return;
+      } else if (_amt > 0 && !(_bd && _bd.value)) {
         alert('계좌 납부일자를 넣어 주세요.\n(숫자 여덟 자리 · 예: 20261126)\n\n받지 않은 돈이면 「확정」을 누르면 미납으로 남습니다.\n이번 달 낼 돈이 없으면 「이번 달 금액」에 0 을 넣고 저장하세요.');
         if (_bd) _bd.focus();
         return;
