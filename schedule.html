@@ -6897,11 +6897,11 @@ async function undoRest(){
   $('edRest').disabled = true; $('edRest').textContent = '되돌리는 중...';
   try {
     const { error: e1 } = await rowsOk(sb.from('nl_therapy_schedules')
-      .update({ from_month: null }).eq('id', edRow.id).select('id'));
+      .update({ from_month: null, from_date: null }).eq('id', edRow.id).select('id'));
     if (e1) throw e1;
     // 화면이 들고 있는 값도 함께 바꾼다 (안 그러면 「쉬는 중」 표시가 남는다)
-    edRow.from_month = null;
-    { const rr = ROWS.find(x => x.id === edRow.id); if (rr) rr.from_month = null; }
+    edRow.from_month = null; edRow.from_date = null;
+    { const rr = ROWS.find(x => x.id === edRow.id); if (rr) { rr.from_month = null; rr.from_date = null; } }
     { const { error: eM } = await sb.rpc('nl_make_sessions', { p_month: mon }); if (eM) throw eM; }
     await loadMonth(); draw();
     edmsg('✅ ' + monNo(mon) + '월 수업을 다시 살렸습니다.', true);
@@ -6933,12 +6933,16 @@ $('edRest').onclick = async () => {
   $('edRest').disabled = true; $('edRest').textContent = '쉼 처리 중...';
   try {
     // (1) 요일줄을 다음 달부터 쓰도록
-    const { error: e1 } = await rowsOk(sb.from('nl_therapy_schedules')
-      .update({ from_month: nextM }).eq('id', edRow.id).select('id'));
+    //   시작날도 함께 다음 달 1일로 (2026-12-01 · 105번)
+    //   시작날이 남아 있으면 서버 장치(nl_sched_end_pair_trg)가 시작달을 시작날의 달로 되돌린다
+    const { data: rb, error: e1 } = await rowsOk(sb.from('nl_therapy_schedules')
+      .update({ from_month: nextM, from_date: nextM + '-01' }).eq('id', edRow.id).select('id, from_month'));
     if (e1) throw e1;
+    if (!rb || !rb.length || String(rb[0].from_month) !== nextM)
+      throw new Error('요일줄의 시작달이 ' + nextM + ' 로 바뀌지 않았습니다. 회기는 지우지 않았습니다.');
     // 화면이 들고 있는 값도 함께 바꾼다
-    edRow.from_month = nextM;
-    { const rr = ROWS.find(x => x.id === edRow.id); if (rr) rr.from_month = nextM; }
+    edRow.from_month = nextM; edRow.from_date = nextM + '-01';
+    { const rr = ROWS.find(x => x.id === edRow.id); if (rr) { rr.from_month = nextM; rr.from_date = nextM + '-01'; } }
 
     // (2) 이 달 회기를 지운다 (완료·결석 등 표시한 것이 있으면 알린다)
     const { data: had } = await sb.from('nl_sessions')
