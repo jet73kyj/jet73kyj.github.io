@@ -621,6 +621,7 @@ let SESSCNT = {};           // 수업번호 -> { 지원유형: 회기수 }
 let SROWS   = {};           // '수업번호|지원유형' -> 그 달 원래 수업 줄들 (날짜 차례)
 let SBYID_G = {};           // 회기 줄 번호 -> 줄
 let X8SESS  = {};           // 아동번호 -> 그 달 발추 줄 (단추 글의 날짜)
+let DEVOFF  = {};           // 아동번호 -> 그 달 발달재활 원래 줄이 모두 쉼 · 취소 (2026-12-01 · 105번 한 달 쉼)
 // 방과후 치료지원은 「방치언 · 방치작」 (시간표와 같게, 2026-09-11)
 const ABBR = {1:'센', 2:'발', 3:'치언', 4:'치작', 5:'방', 6:'방치언', 7:'방치작', 8:'이'};
 // 이 줄이 청구에 들어가나 (단추가 켜져 있나)
@@ -1240,6 +1241,19 @@ async function load() {
     SROWS   = {};
     SBYID_G = SBYID;
     X8SESS  = {};
+    DEVOFF  = {};
+    // 그 달 발달재활 원래 줄이 있는데 모두 쉼 · 취소면 한 달 쉼 (2026-12-01 · 105번)
+    //   → 본인부담금 0원 · 발추는 저장 전이면 「적용 없음」
+    {
+      const dv = {};
+      sess.forEach(x => {
+        if (x.makeup_for || x.status === '보강' || Number(x.support_type_id) !== 2) return;
+        const g = dv[x.child_id] = dv[x.child_id] || { all: 0, live: 0 };
+        g.all++;
+        if (x.status !== '쉼' && x.status !== '취소') g.live++;
+      });
+      Object.keys(dv).forEach(cid => { if (dv[cid].all > 0 && dv[cid].live === 0) DEVOFF[cid] = true; });
+    }
     sess.forEach(x => {
       if (!x.makeup_for && Number(x.support_type_id) === 8 && Number(x.run_no || 0) > 0)
         X8SESS[x.child_id] = x;
@@ -2553,7 +2567,8 @@ function drawKid(c) {
       //   지난달이 「적용 없음」이었어도 이어받지 않는다.
       const mode = (sv[8] !== undefined)
         ? (xmodeOf(sv[8]) || 3)
-        : (X8NEED[c.id] ? 1 : (X8FIVE[c.id] ? 2 : (xmodeOf(lastM[8]) || 3)));
+        : (DEVOFF[c.id] ? 3   // 발달재활 한 달 쉼이면 발추도 없음 (2026-12-01)
+          : (X8NEED[c.id] ? 1 : (X8FIVE[c.id] ? 2 : (xmodeOf(lastM[8]) || 3))));
       // ↑ 발4+5주발추 아동은 지난달을 「적용 없음」으로 저장했어도 다음 달은 「5주차만 1회」로 돌아온다
       // 5주차 여부
       const five = g.extra_weekday ? (countWeekdayOpen(mk, g.extra_weekday) >= 5) : false;   // 공휴일 빼고 셈
@@ -2713,7 +2728,7 @@ function drawKid(c) {
     const sco = selfCoOf(ds), srf = refundOf(ds);
     b += '<div class="sect bank">계좌입금 · 발달재활서비스 본인부담금</div>'
       + '<div class="bankbody">'
-      + '<div class="r gsum' + (sov ? ' hasov' : '') + '" data-st="2" data-fixed="' + (pv == null ? '' : pv) + '">'
+      + '<div class="r gsum' + (sov ? ' hasov' : '') + '" data-st="2" data-fixed="' + (DEVOFF[c.id] ? 0 : (pv == null ? '' : pv)) + '">'
       + '<span class="nm">발달재활서비스'
       + (gr ? ' <b>' + gr.grade + '형</b>' : '')
       + ' <button class="grchg" type="button" style="padding:1px 7px;font-size:11px;'
@@ -2723,6 +2738,7 @@ function drawKid(c) {
       + '<span class="de">' + (gr ? '본인부담금'
           : '<span class="warn">등급이 없습니다. 옆 「등급 바꾸기」를 눌러 넣어 주세요.</span>')
       + (dev.items.length ? ' · <b class="thr">' + esc(thrName(dev.items[0].therapist_id)) + '</b>' : '')
+      + (DEVOFF[c.id] ? ' <span class="warn">이 달 발달재활 수업이 모두 쉼 — 본인부담금 0원</span>' : '')
       + '</span>'
       + '<span class="ct"></span>'
       + '<span class="up" style="flex:0 0 100px;">' + (gr && Number(pv) !== 0
