@@ -849,12 +849,14 @@ async function drawAudit() {
                            r.start_time || '', n || '(비어 있음)', why ] });
   });
 
-  // 예외결제는 전월분이라 당월 셈에서 뺀다.
+  // 예외결제는 당월분이다 (2026-12-01 은정님 — 전에는 전월분으로 보고 뺐음)
+  //   「몇 월분」을 이 달로 정했거나 아직 안 정했으면 당월 셈에 넣는다
+  //   다른 달 몫으로 정한 예외결제만 당월 셈에서 뺀다
   // 일괄결제는 카드를 안 가져오셔서 다음 수업 때 몰아 낸 것이라 당월에 넣는다.
-  const EXCEPT = ROWS.filter(r => r.service_date && r.appr_no
-                    && String(r.pay_kind || '').indexOf('예외') >= 0);
-  const live = ROWS.filter(r => r.service_date && r.appr_no
-                    && String(r.pay_kind || '').indexOf('예외') < 0);
+  const isExc = r => String(r.pay_kind || '').indexOf('예외') >= 0;
+  const excOther = r => isExc(r) && r.month_key && MK && String(r.month_key) !== String(MK);
+  const EXCEPT = ROWS.filter(r => r.service_date && r.appr_no && isExc(r));
+  const live = ROWS.filter(r => r.service_date && r.appr_no && !excOther(r));
   // 엑셀에 치료사 칸이 없으면 시스템에서 가져와 채운다
   live.forEach(r => { if (!r.therapist_name) r.therapist_name = thOf(r.target_id); });
 
@@ -1011,10 +1013,10 @@ async function drawAudit() {
     .map(x => ({ cls: (x.c < MONTH_NEED ? 'warn' : ''),
                  thr: x.thr, v:[ x.nm, x.c + '회' ] }));
 
-  // --- 11. 예외지급(전월분) · 일괄결제 ---
+  // --- 11. 예외지급 · 일괄결제 ---
   const e13 = EXCEPT.map(r => ({ cls:'warn', v:[ nameOf(r.target_id), r.service_date,
-      r.start_time || '', r.pay_kind, r.appr_no ] }));
-  const e11 = live.filter(r => r.pay_kind && r.pay_kind !== '정상결제')
+      r.start_time || '', r.pay_kind + (excOther(r) ? ' · ' + Number(String(r.month_key).slice(5, 7)) + '월분 (당월 셈에서 뺌)' : ' · 당월분'), r.appr_no ] }));
+  const e11 = live.filter(r => r.pay_kind && r.pay_kind !== '정상결제' && !isExc(r))
     .map(r => ({ cls:'warn', v:[ nameOf(r.target_id), r.service_date,
       r.start_time || '', r.pay_kind, r.appr_no ] }));
 
@@ -1045,7 +1047,7 @@ async function drawAudit() {
       ['아동','등급','서비스','전월','당월','차액'], e8, true],
     ['8. 일괄결제 (당월에 넣어 셈)',
       ['아동','날짜','시간','결제구분','승인번호'], e11, true],
-    ['8-2. 예외지급 — 전월분 (당월 셈에서 뺌)',
+    ['8-2. 예외지급 — 당월분 (당월에 넣어 셈)',
       ['아동','날짜','시간','결제구분','승인번호'], e13, true],
     ['9. 반납·지급보류',
       ['아동','날짜','반납구분','지급보류','승인번호'], e12, true],
