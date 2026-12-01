@@ -2303,7 +2303,9 @@ function fillTag(x){
   const left = fullOf(x.id) - sum;
   return '<span class="filltag">'
     + parts.map(v => '+' + Number(v.minutes) + (pCount(v) ? '' : '(결석)')).join(' ')
-    + ((left > 0 && x.status !== '완료') ? ' <i>(' + left + '분 더 필요)</i>' : ' <b>완료</b>')
+    // 40분이 다 잡혔어도 조각이 아직 안 끝났으면 「예정」 (2026-12-01 은정님 · 167번)
+    + ((left > 0 && x.status !== '완료') ? ' <i>(' + left + '분 더 필요)</i>'
+       : (x.status === '완료' || parts.every(v => !pCount(v) || v.status === '완료')) ? ' <b>완료</b>' : ' <i>예정</i>')
     + '</span>';
 }
 
@@ -3610,7 +3612,10 @@ function drawFind(){
       ? '+' + m0 + ' ' + ps.map(mkDay).join('·')
       : ps.map(function(v){ return '+' + Number(v.minutes) + ' ' + mkDay(v); }).join(' · ');
     return '<b class="mintag" style="margin-left:0;">' + txt + '</b>'
-      + ((sum >= fullOf(id) || st === '완료') ? ' 완료' : ' <i style="color:#a1662f;font-style:normal;">(' + (fullOf(id) - sum) + '분 더)</i>');
+      // 40분이 다 잡혔어도 조각이 아직 안 끝났으면 「예정」 (2026-12-01 은정님 · 167번)
+      + ((sum >= fullOf(id) || st === '완료')
+          ? ((st === '완료' || ps.every(function(v){ return !pCount(v) || v.status === '완료'; })) ? ' 완료' : ' 예정')
+          : ' <i style="color:#a1662f;font-style:normal;">(' + (fullOf(id) - sum) + '분 더)</i>');
   }
 
   function extraOf(r){
