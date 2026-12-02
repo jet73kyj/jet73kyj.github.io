@@ -193,6 +193,11 @@ const ITEM = {
   24:['다른 날 결제 (옛 항목)','g0']   // 2026-10-23 서버에서 18에 합침 · 12 · 13도 없앰 — 누적 통계에 옛 기록이 남아 이름만 둠
   ,25:['발달재활 아닌 달의 발달 기록지','g2']   // 그 달 발달재활 수업 · 납부 없음 (2026-10-22)
 };
+// 7번인데 기록지에 예외결제로 적은 회 — 수업 포기가 아니라 예외지급 공문이 없는 것 (2026-12-02 은정님)
+function itemOf(r){
+  if (Number(r.item_no) === 7 && String(r.detail || '').indexOf('예외지급 청구 공문 없음') >= 0) return ['예외지급 공문 없음','g3'];
+  return ITEM[r.item_no];
+}
 const KINDS = ['발달재활', '치료지원', '센터'];
 
 function esc(s){
@@ -241,7 +246,7 @@ function smsText(tid){
   ord.forEach(kk => {
     t += '\n■ ' + kk + '\n';
     g[kk].forEach(r => {
-      const it = (ITEM[r.item_no] || ['점검'])[0];
+      const it = (itemOf(r) || ['점검'])[0];
       const det = rcNamed(r, id => KIDNM[id] || '다른 아동', id => THNM[id] || '').replace(/\s+/g, ' ').trim()
         .replace(Number(r.item_no) === 10 ? /\d+번 /g : /$^/, '');   // 10번 겹침 글은 아동 번호를 뺌 (2026-10-22)   // 번호가 문자에 안 남게 (2026-10-10)
       t += '· ' + (KIDNM[r.child_id] || '아동') + (r.on_date ? ' ' + md(r.on_date) : '') + ' — '
@@ -380,7 +385,7 @@ function mergeMiss(gr){
   return out;
 }
 function lineHtml(r, i){
-  const it = ITEM[r.item_no] || ['?','g0'];
+  const it = itemOf(r) || ['?','g0'];
   const st = r.item_no === 9 ? '' : rcState(r).replace(/^<div class="rcst dim">(선생님이 고치면 사라짐|센터가 장을 정리하면 사라짐)<\/div>$/, '');
   const ok = (r.item_no === 9 || isWriting(r)) ? '' : okHtml(r, i).replace(/^<div class="okline">|<\/div>$/g, '');
   // 딱지 · 글 · [확인] 세 칸으로 줄 맞춤 (2026-10-22 은정님)
