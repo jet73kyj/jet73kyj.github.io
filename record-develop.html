@@ -1731,16 +1731,16 @@ function _markManual() {
     const tr = trs[i];
     const pv = tr ? tr.querySelector('.st_provDate') : null;
     const dt = $('s1_provDate_' + (i + 1)), st = $('s1_startTime_' + (i + 1)), en = $('s1_endTime_' + (i + 1));
-    const set = (el, man) => { if (!el) return; el.classList.toggle('m1man', man); el.title = man ? '직접 고친 칸 (비우면 시간표 값)' : '처음 값은 시간표에서 옵니다'; };
+    const set = (el, man) => { if (!el) return; el.classList.toggle('m1man', man); el.title = man ? '직접 고친 칸 (비우면 시간표 값)' : '처음 값은 시간표에서 옵니다 · 비우면 시간표 값'; };
     // 일정표 제공날짜 = 서비스 제공일자 = 승인일자 이면 맞는 회차 — 시간표와 달라도 흰색 (2026-10-13 은정님)
     const apM = tr ? String((tr.querySelector('.st_apprDate') || {}).value || '').match(/(\d{4})\D(\d{2})\D(\d{2})/) : null;
     const apIso = apM ? apM[1] + '-' + apM[2] + '-' + apM[3] : '';
     const dIso = _provIso(dt && dt.value) || '', pIso = _provIso(pv && pv.value) || '';
     const okPay = (!!dIso && dIso === pIso && dIso === apIso) || _rowGiveUp(i);   // 포기 회는 노랑 안 칠함
-    set(dt, !okPay && dIso !== au.d);
-    set(pv, !okPay && pIso !== au.d);
-    set(st, !okPay && (_to24(st && st.value) || '') !== au.a);
-    set(en, !okPay && (_to24(en && en.value) || '') !== au.b);
+    // 일정표 날짜 · 시각은 시간표와 견주지 않는다 — 점검은 기록지 시각과 결제로만 (2026-12-02 은정님)
+    //   시간표는 처음 값만 채워 준다. 쪼개기 · 기록 누락이 있어 시간표와 다를 수 있음 (57번 11월 3회 노랑)
+    set(dt, false); set(pv, false); set(st, false); set(en, false);
+    void au; void okPay;
     // 승인일자 · 승인번호 (2026-10-06)
     if (tr) {
       const av = AUTOV[i] || { d: '', n: '' };
