@@ -416,8 +416,22 @@ function rcState(r){
   return '';
 }
 // [기록지 열기] — 새 탭에 그 아동 · 그 달 기록지 (2026-10-22 은정님) · 닫고 돌아오면 점검이 다시 셈
+// 시간 겹침(10번)은 서버가 종류를 늘 「발달재활」로 보낸다 — 글에서 고칠 기록지를 가린다 (2026-12-02 · 20 · 132 · 167번)
+//   「… 바꿔 주세요」 줄에 치료지원 · 방과후가 있으면 누가기록지, 발달이면 발달 기록지
+//   그 줄이 없거나 종류가 안 적혀 있으면 겹친 시각 줄이 모두 치료지원 · 방과후일 때만 누가기록지
+function linkKind(r){
+  if (Number(r.item_no) !== 10) return r.kind;
+  const ls = String(r.detail || '').split('\n');
+  const fix = ls.filter(l => l.indexOf('바꿔 주세요') >= 0).pop();
+  const isSup = l => /치료지원|방과후/.test(l);
+  if (fix && isSup(fix)) return '치료지원';
+  if (fix && /발달/.test(fix)) return '발달재활';
+  const tl = ls.filter(l => /오[전후] \d+:\d+~/.test(l));   // 겹친 수업 줄만 (「~」 있는 시각)
+  return (tl.length && tl.every(isSup)) ? '치료지원' : r.kind;
+}
 function openLink(r){
-  const f = r.kind === '치료지원' ? 'record-support.html' : r.kind === '센터' ? 'record-center.html' : 'record-develop.html';
+  const kd = linkKind(r);
+  const f = kd === '치료지원' ? 'record-support.html' : kd === '센터' ? 'record-center.html' : 'record-develop.html';
   let u = f + '?c=' + encodeURIComponent(r.child_id) + '&m=' + encodeURIComponent($('mon').value);
   if (r.kind === '치료지원' && r.support_type_id) u += '&s=' + encodeURIComponent(r.support_type_id);
   if (r.kind === '센터' && r.therapist_id) u += '&t=' + encodeURIComponent(r.therapist_id);
