@@ -7982,11 +7982,13 @@ $('edEnd').onclick = async () => {
   // ── 같은 수업에 살아 있는 다른 요일이 있으면 「이 요일만 / 수업 전체」를 묻는다 (2026-10-02) ──
   //   까닭 — 34번: 수요일 줄에서 「이 수업 종결」을 누르자 치료 전체가 끝나 금요일 줄까지 닫혔음
   let _mode = 'all';
+  let _sibIds = [];   // 같은 수업의 살아 있는 다른 요일줄 (2026-12-02 · 88번 금요일 회기가 남은 일)
   try {
     const { data: sibs } = await sb.from('nl_therapy_schedules')
       .select('id, weekday, start_time, to_date')
       .eq('therapy_id', edRow.therapy_id).neq('id', edRow.id);
     const live = (sibs || []).filter(x => !x.to_date || String(x.to_date) >= d);
+    _sibIds = live.map(x => x.id);
     if (live.length) {
       _mode = await askEndScope(edRow, live);
       if (!_mode) return;
@@ -7998,13 +8000,15 @@ $('edEnd').onclick = async () => {
   //   이미 완료 · 40분 보강을 한 결석 줄 → 그대로 남김
   //   그 밖(예정·휴무·쉼 · 아직 안 한 보강·조각) → 지움
   let _keep = [], _toDone = [], _del = [], _delMk = [];
+  // 「수업 전체 종결」이면 그 수업의 모든 요일줄 회기를 함께 가린다 · 「이 요일만」이면 누른 줄만
+  const _schIds = (_mode === 'all') ? [edRow.id].concat(_sibIds) : [edRow.id];
   try {
     const { data: after } = await sb.from('nl_sessions')
       .select('id, plan_date, start_time, status, minutes, makeup_for')
-      .eq('schedule_id', edRow.id).is('makeup_for', null).gte('plan_date', d)
+      .in('schedule_id', _schIds).is('makeup_for', null).gte('plan_date', d)
       .order('plan_date');
     const { data: allMine } = await sb.from('nl_sessions')
-      .select('id').eq('schedule_id', edRow.id).is('makeup_for', null);
+      .select('id').in('schedule_id', _schIds).is('makeup_for', null);
     const ids = (allMine || []).map(x => x.id);
     let mks = [];
     for (let i = 0; i < ids.length; i += 200) {
@@ -8092,7 +8096,7 @@ $('edEnd').onclick = async () => {
     //    수업이 사라져 납부 내역이 안 보인다. 끝난달만 넣어 다음 달부터 안 나오게 한다
     //    끝나는 날짜(to_date)도 적어, 시간표가 그 달 남은 날을 다시 깔지 않게 한다
     const { error: e2 } = await rowsOk(sb.from('nl_therapy_schedules')
-      .update({ to_month: String(_last).slice(0, 7), to_date: _last }).eq('id', edRow.id).select('id'));
+      .update({ to_month: String(_last).slice(0, 7), to_date: _last }).in('id', _schIds).select('id'));
     if (e2) throw e2;
     if (_toDone.length) {
       const { error: e4 } = await sb.from('nl_sessions')
@@ -8113,7 +8117,7 @@ $('edEnd').onclick = async () => {
       }
     }
 
-    ROWS = ROWS.filter(x => x.id !== edRow.id);
+    ROWS = ROWS.filter(x => !_schIds.includes(x.id));
     edmsg('✅ 끝냈습니다. 지난 회기와 납부 기록은 그대로 남습니다.', true);
     edRow = null;
     await loadMonth();
