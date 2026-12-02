@@ -6912,7 +6912,8 @@ async function undoRest(){
     edmsg('✅ ' + monNo(mon) + '월 수업을 다시 살렸습니다.', true);
     $('edBox').style.display = 'none';
     alert('✅ ' + monNo(mon) + '월 수업을 다시 살렸습니다.\n\n'
-      + '바로 적용되었습니다. 따로 「저장」을 누르지 않으셔도 됩니다.');
+      + '바로 적용되었습니다. 따로 「저장」을 누르지 않으셔도 됩니다.\n'
+      + '납부 계산에서 ' + monNo(mon) + '월 교육비를 다시 저장해 주세요.');
   } catch (e) {
     edmsg('❌ 되돌리지 못했습니다.\n' + (e.message || e), false);
   } finally {
@@ -6951,7 +6952,7 @@ $('edRest').onclick = async () => {
 
     // (2) 이 달 회기를 지운다 (완료·결석 등 표시한 것이 있으면 알린다)
     const { data: had } = await sb.from('nl_sessions')
-      .select('id, status')
+      .select('id, status, support_type_id')
       .eq('schedule_id', edRow.id).eq('month_key', mon);
     const done = (had || []).filter(v =>
       v.status === '완료' || v.status === '결석' || v.status === '보강');
@@ -6973,13 +6974,29 @@ $('edRest').onclick = async () => {
       .eq('schedule_id', edRow.id).eq('month_key', mon);
     if (e2) throw e2;
 
+    // (3) 그 달 납부 정리 — 서버 nl_rest_pay 한 곳 (2026-12-02 · 105번 12월 센터비용 20회가 남았던 일)
+    //   수업이 하나도 안 남은 사업의 미납 줄은 지우고, 받은 돈 · 일부 남음은 알려만 준다
+    let payMsg = '';
+    {
+      const stSet = {};
+      (had || []).forEach(v => { if (v.support_type_id) stSet[Number(v.support_type_id)] = 1; });
+      if (edRow.support_type_id) stSet[Number(edRow.support_type_id)] = 1;
+      const sts = Object.keys(stSet).map(Number);
+      if (sts.length) {
+        const { data: pr, error: eP } = await sb.rpc('nl_rest_pay',
+          { p_child: Number(edRow._cid), p_month: mon, p_sts: sts });
+        if (eP) payMsg = '⚠️ 납부 정리를 하지 못했습니다. 납부 계산에서 ' + monNo(mon) + '월 교육비를 확인해 주세요.\n(' + (eP.message || eP) + ')';
+        else if (pr) payMsg = monNo(mon) + '월 납부 정리\n' + pr;
+      }
+    }
+
     await loadMonth(); draw();
     edmsg('✅ ' + monNo(mon) + '월 한 달 쉼으로 처리했습니다.\n'
-      + monNo(nextM) + '월부터 다시 나옵니다.', true);
+      + monNo(nextM) + '월부터 다시 나옵니다.' + (payMsg ? '\n\n' + payMsg : ''), true);
     $('edBox').style.display = 'none';
     alert('✅ ' + monNo(mon) + '월 한 달 쉼으로 처리했습니다.\n\n'
       + '바로 적용되었습니다. 따로 「저장」을 누르지 않으셔도 됩니다.\n'
-      + monNo(nextM) + '월부터 다시 나옵니다.');
+      + monNo(nextM) + '월부터 다시 나옵니다.' + (payMsg ? '\n\n' + payMsg : ''));
   } catch (e) {
     edmsg('❌ 쉼 처리를 하지 못했습니다.\n' + (e.message || e), false);
   } finally {
