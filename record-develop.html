@@ -3617,6 +3617,20 @@ function rcSuggest(i) {
   if (rows.err) return { err: rows.err };
   const mk = mkNow();
   const P = x.pay, D = x.appr, md = iso => Number(iso.slice(5, 7)) + '/' + Number(iso.slice(8, 10));
+  // 승인번호 칸의 번호가 승인일자와 다른 결제면 — 시각을 옮길 일이 아니다 (2026-12-02 · 70번 11월 2 · 3회 번호가 서로 바뀌어 적힘)
+  if (/^\d+$/.test(x.no)) {
+    const vv = (VOUCHER || []).find(z => String(z.appr_no || '').trim() === x.no);
+    const vd = vv && vv.service_date ? String(vv.service_date).slice(0, 10) : '';
+    if (vd && vd !== D) {
+      return { none: true, ex: 0,
+               text: '승인번호 칸의 번호는 ' + md(vd) + ' 결제 번호입니다 — 승인일자(' + md(D) + ')와 맞지 않습니다. 승인번호 · 승인일자 칸을 비우고 저장하면 결제 자료로 다시 채워집니다' };
+    }
+  }
+  // 지금 적힌 날짜 · 시각이 이미 맞으면 대안을 내지 않는다 (2026-12-02 · 시작 6:00 · 결제 6:49 인데 5:59~6:49 를 권하던 것)
+  if (x.prov === D && x.st != null && P >= x.st + 30) {
+    return { none: true, ex: 0,
+             text: '지금 적힌 시각이 맞습니다 (결제 ' + _t12(P) + ' · 시작 ' + (P - x.st) + '분 뒤) — 「저장」하면 서버 점검이 다시 셉니다' };
+  }
   // 다른 회차가 이미 쓰는 날 · 시각
   const used = [];
   for (let k = 0; k < SESSIONS; k++) if (k !== i) {
@@ -3653,7 +3667,7 @@ function rcSuggest(i) {
   }
   const free = c => !busy.some(b => c < b[1] && c + 50 > b[0]);
   // 결제 시각 = 종료 (9:50 결제 → 9:00~9:50) 를 먼저, 겹치면 10분씩 옮겨 본다 (시작 30분 뒤 결제는 지킴)
-  const c0 = P - 50;
+  const c0 = Math.floor((P - 50) / 10) * 10;   // 대안 시각은 10분 단위 (2026-12-02 · 5:59 같은 시각이 나오던 것)
   const cand = [];
   for (let c = c0; c <= P - 30; c += 10) cand.push(c);
   for (let c = c0 - 10; c >= P - 90; c -= 10) cand.push(c);
