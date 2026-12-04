@@ -1033,6 +1033,22 @@ function countWeekday(mk, day) {
   return n;
 }
 
+// 요일줄이 살아 있는 날(시작날 ~ 끝날) 안에서 그 달 그 요일 수 (2026-12-04)
+function countWeekdayIn(mk, day, from, to) {
+  const NAMES = ['일','월','화','수','목','금','토'];
+  const [y, m] = mk.split('-').map(Number);
+  const last = new Date(y, m, 0).getDate();
+  let n = 0;
+  for (let d = 1; d <= last; d++) {
+    if (NAMES[new Date(y, m - 1, d).getDay()] !== day) continue;
+    const ds = y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+    if (from && ds < String(from)) continue;
+    if (to && ds > String(to)) continue;
+    n++;
+  }
+  return n;
+}
+
 // 여러 줄 중 from_month 가 기준달 이하인 것 중 가장 최근 것을 고른다
 function pickLatest(rows, mk, keyName) {
   const out = {};
@@ -1127,7 +1143,7 @@ async function load() {
 
     const [th, fe, ru, gr, pay, px, pv, ss] = await Promise.all([
       sb.from('nl_therapies')
-        .select('id, child_id, therapy_type_id, support_type_id, monthly_count, count_mode, memo, ended_on, group_id, nl_therapy_schedules(id, weekday, start_time, therapist_id, duration, week1, week2, week3, week4, from_month, to_month)')
+        .select('id, child_id, therapy_type_id, support_type_id, monthly_count, count_mode, memo, ended_on, group_id, nl_therapy_schedules(id, weekday, start_time, therapist_id, duration, week1, week2, week3, week4, from_month, to_month, from_date, to_date)')
         .in('child_id', ids),
       sb.from('nl_therapist_fees').select('*'),
       sb.from('nl_support_rules').select('*'),
@@ -1364,7 +1380,8 @@ async function load() {
         let n = 0;
         scs.forEach(sc => {
           if (!sc.weekday) return;
-          const wc = countWeekday(mk, sc.weekday);
+          // 요일줄이 살아 있는 날 안에서만 센다 (2026-12-04)
+          const wc = countWeekdayIn(mk, sc.weekday, sc.from_date, sc.to_date);
           let off = 0;
           for (let i = 1; i <= Math.min(wc, 4); i++) {
             if (sc['week' + i] === false) off++;
@@ -1556,6 +1573,8 @@ async function load() {
           count_mode: String(t.count_mode || '').trim(),
           wk: [s.week1 !== false, s.week2 !== false,
                s.week3 !== false, s.week4 !== false],
+          from_date: s.from_date || null,
+          to_date: s.to_date || null,
           tmemo: t.memo || ''
         });
         WKWAS[s.id] = [s.week1 !== false, s.week2 !== false,
@@ -1721,9 +1740,14 @@ function buildRows(childId, mk) {
         (groups[stid] = groups[stid] || []).push(row);
       });
     } else {
-      (groups[s.support_type_id] = groups[s.support_type_id] || []).push(
-        Object.assign({}, base, { count: countWeekday(mk, s.weekday),
-                                  row_st: s.support_type_id }));
+      // 회기가 없으면 요일 수로 센다 — 요일줄이 살아 있는 날(시작날 ~ 끝날) 안에서만 (2026-12-04)
+      //   달 중간에 사업을 바꾸면 옛 줄(12/3까지)이 그 달에 살아 있어, 그 달 금요일 4번을 모두 셈했다 (센터 → 발달 바꾼 아동)
+      //   그 달 안에 수업할 날이 하나도 없으면 줄을 그리지 않는다
+      const wc = countWeekdayIn(mk, s.weekday, s.from_date, s.to_date);
+      if (wc > 0) {
+        (groups[s.support_type_id] = groups[s.support_type_id] || []).push(
+          Object.assign({}, base, { count: wc, row_st: s.support_type_id }));
+      }
     }
   });
 
