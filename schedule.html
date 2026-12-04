@@ -6879,7 +6879,14 @@ function isRestingMonth(r){
   if (other) return false;
   // 지난 달에도 이 줄로 수업한 적이 없으면 「쉬는 중」이 아니라
   // 「아직 시작 안 한 새 수업」이다. 그 달 화면에서는 안 보여 준다
-  const ran = PREV.some(function(s){ return s.schedule_id === r.id; });
+  const ran = PREV.some(function(s){ return s.schedule_id === r.id; })
+    // 줄을 나눠 쉰 경우 (2026-12-04) — 같은 자리 옛 줄이 쉬는 달 전에 끝났으면 「쉬는 중」
+    || ROWS_ALL.some(function(o){
+      return o.id !== r.id && o.therapy_id === r.therapy_id
+          && o.weekday === r.weekday && o.start_time === r.start_time
+          && o.to_month && String(o.to_month) < String(mon)
+          && PREV.some(function(s){ return s.schedule_id === o.id; });
+    });
   return ran;
 }
 
@@ -6902,13 +6909,11 @@ async function undoRest(){
 
   $('edRest').disabled = true; $('edRest').textContent = '되돌리는 중...';
   try {
-    const { error: e1 } = await rowsOk(sb.from('nl_therapy_schedules')
-      .update({ from_month: null, from_date: null }).eq('id', edRow.id).select('id'));
+    // 서버 한 곳에서 — 나뉜 두 줄을 옛 줄 하나로 합치거나, 예전 방식이면 시작을 비움 (2026-12-04)
+    const { error: e1 } = await sb.rpc('nl_rest_undo', { p_schedule: Number(edRow.id), p_month: mon });
     if (e1) throw e1;
-    // 화면이 들고 있는 값도 함께 바꾼다 (안 그러면 「쉬는 중」 표시가 남는다)
-    edRow.from_month = null; edRow.from_date = null;
-    { const rr = ROWS.find(x => x.id === edRow.id); if (rr) { rr.from_month = null; rr.from_date = null; } }
     { const { error: eM } = await sb.rpc('nl_make_sessions', { p_month: mon }); if (eM) throw eM; }
+    try { await reloadRowsAll(); } catch (e) {}
     await loadMonth(); draw();
     edmsg('✅ ' + monNo(mon) + '월 수업을 다시 살렸습니다.', true);
     $('edBox').style.display = 'none';
@@ -6939,19 +6944,7 @@ $('edRest').onclick = async () => {
 
   $('edRest').disabled = true; $('edRest').textContent = '쉼 처리 중...';
   try {
-    // (1) 요일줄을 다음 달부터 쓰도록
-    //   시작날도 함께 다음 달 1일로 (2026-12-01 · 105번)
-    //   시작날이 남아 있으면 서버 장치(nl_sched_end_pair_trg)가 시작달을 시작날의 달로 되돌린다
-    const { data: rb, error: e1 } = await rowsOk(sb.from('nl_therapy_schedules')
-      .update({ from_month: nextM, from_date: nextM + '-01' }).eq('id', edRow.id).select('id, from_month'));
-    if (e1) throw e1;
-    if (!rb || !rb.length || String(rb[0].from_month) !== nextM)
-      throw new Error('요일줄의 시작달이 ' + nextM + ' 로 바뀌지 않았습니다. 회기는 지우지 않았습니다.');
-    // 화면이 들고 있는 값도 함께 바꾼다
-    edRow.from_month = nextM; edRow.from_date = nextM + '-01';
-    { const rr = ROWS.find(x => x.id === edRow.id); if (rr) { rr.from_month = nextM; rr.from_date = nextM + '-01'; } }
-
-    // (2) 이 달 회기를 지운다 (완료·결석 등 표시한 것이 있으면 알린다)
+    // (1) 이 달 회기를 먼저 세어 묻는다 (완료·결석 등 표시한 것이 있으면 알린다)
     const { data: had } = await sb.from('nl_sessions')
       .select('id, status, support_type_id')
       .eq('schedule_id', edRow.id).eq('month_key', mon);
@@ -6971,9 +6964,12 @@ $('edRest').onclick = async () => {
         return;
       }
     }
-    const { error: e2 } = await sb.from('nl_sessions').delete()
-      .eq('schedule_id', edRow.id).eq('month_key', mon);
-    if (e2) throw e2;
+
+    // (2) 서버 한 곳에서 — 지난 수업이 있으면 줄을 나눔(지난달 끝 / 다음 달 1일부터) · 이 달 회기 지움 (2026-12-04)
+    //   예전에는 요일줄 시작 달을 다음 달로 덮어써, 지난 달 기록지·시간표에서 이 수업이 빠졌다 (105번 11월 기록지)
+    { const { error: e1 } = await sb.rpc('nl_rest_month', { p_schedule: Number(edRow.id), p_month: mon });
+      if (e1) throw e1; }
+    try { await reloadRowsAll(); } catch (e) {}
 
     // (3) 그 달 납부 정리 — 서버 nl_rest_pay 한 곳 (2026-12-02 · 105번 12월 센터비용 20회가 남았던 일)
     //   수업이 하나도 안 남은 사업의 미납 줄은 지우고, 받은 돈 · 일부 남음은 알려만 준다
