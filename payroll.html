@@ -833,7 +833,8 @@ function calc(){
     const aFee = isGrp ? 0 : areaFeeOf(r, tt2);
     const shp  = areaShareOf(r, tt2);   // 5:5 (2026-10-28) · 그룹도 (2026-11-02 미술공개수업)
     const myA = TH_AREAS[thId] || [];
-    if (tt2 && myA.length && myA.indexOf(Number(tt2)) < 0 && AREAMISS.indexOf(Number(tt2)) < 0) AREAMISS.push(Number(tt2));
+    // 다른 선생님 수업을 보강한 줄은 영역이 달라도 알리지 않는다 (2026-12-04 은정님 · 금액은 기본 단가로 셈)
+    if (tt2 && !s.makeup_for && myA.length && myA.indexOf(Number(tt2)) < 0 && AREAMISS.indexOf(Number(tt2)) < 0) AREAMISS.push(Number(tt2));
     const isSp = !aFee && r.special_fee && String(s.memo||'').includes('심리');
     // 쪼개서 보강한 줄은 분만큼만 센다. 10분이면 0.25회 (2026-09-08)
     const rest = (HASPART[s.id] > 0 && HASPART[s.id] < 40) ? (40 - HASPART[s.id]) : 0;
