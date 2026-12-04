@@ -836,7 +836,10 @@ function calc(){
     const isSp = !aFee && r.special_fee && String(s.memo||'').includes('심리');
     // 쪼개서 보강한 줄은 분만큼만 센다. 10분이면 0.25회 (2026-09-08)
     const rest = (HASPART[s.id] > 0 && HASPART[s.id] < 40) ? (40 - HASPART[s.id]) : 0;
-    const part = s._unpaid ? 0 : (rest ? rest / 40 : Number(s.minutes || 40) / 40);
+    // 60분 수업의 쪼개기 조각은 그 수업 분으로 나눈다 (2026-12-04 은정님 · 한 만큼 지급)
+    //   30분 조각 = 60분 수업의 절반 = 0.5회 (60분 칸 · 단가 1.5배). 40으로 나누면 1.5배가 겹쳐 더 지급됐다
+    const pBase = (s.makeup_for && Number(s.minutes || 40) < 40 && dur >= 60) ? dur : 40;
+    const part = s._unpaid ? 0 : (rest ? rest / 40 : Number(s.minutes || 40) / pBase);
     let fee, unit = 0, ulab = '';
     const gFee = isGrp ? (areaGrpOf(r, tt2) || Number(r.group_fee) || 0) : 0;
     if (shp && isGrp) {
