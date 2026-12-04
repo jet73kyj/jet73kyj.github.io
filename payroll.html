@@ -785,7 +785,8 @@ function calc(){
                 schedule_id: null, memo: '', _trialDur: Number(t.duration_min) || 40, _isX: isX,
                 // 그룹 추가 수업 — 그 영역 그룹 1인당 단가 (2026-11-26)
                 _xGrp: isX && !!t.is_group, _tt: t.therapy_type_id || null,
-                _fee: isX && t.fee != null ? Number(t.fee) : null,
+                // 체험도 그 수업에 적은 학부모 금액 (5:5 미술공개수업 체험이 선생님 수업료로 셈되던 것 · 2026-12-04)
+                _fee: t.fee != null ? Number(t.fee) : null,
                 // 30분 추가 수업은 0.75회 (2026-11-26)
                 minutes: (Number(t.duration_min) || 40) < 40 ? Number(t.duration_min) : undefined });
   });
