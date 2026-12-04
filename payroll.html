@@ -878,10 +878,10 @@ function calc(){
       + (s._pre ? '(선보강 ' + Number(String(s.plan_date).slice(5, 7)) + '/' + Number(String(s.plan_date).slice(8, 10)) + ')' : '')
       + (rest ? '(완료 처리 ' + rest + '분)'
               : (part !== 1 ? '(+' + Number(s.minutes) + '분)' : ''))
-      + (s.status==='보강'
-          ? ((s.month_key && s.month_key !== mon)
-              ? '(' + monNo(s.month_key) + '월분 보강)' : '(보강)')
-          : ''));
+      // 지난달 몫이면 완료 줄에도 「(10월분)」 — 발추처럼 다음 달에 한 수업을 이 달 몫과 가르려고 (2026-12-04 은정님)
+      + ((s.month_key && String(s.month_key) < mon && !s._extra && !s._dead)
+          ? '(' + monNo(s.month_key) + '월분' + (s.status === '보강' ? ' 보강' : '') + ')'
+          : (s.status === '보강' ? '(보강)' : '')));
   });
 
   // 5:5 — 리뷰 할인(5,000원 × 건수)은 결제 금액에서 빠지므로 그 몫만큼 뺀다 (아동 · 몫인 달마다 한 번 · 2026-10-28)
