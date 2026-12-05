@@ -119,6 +119,14 @@
     flex:0 0 auto; white-space:nowrap; }
   .vacrow button:hover { background:#f4f6f2; }
   .vacnone { font-size:13px; color:#9aa294; padding:10px 4px; }
+  .vacpart { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:10px; margin:8px 0 6px; }
+  .vacpart .vp { background:#fff; border:1px solid #e3e7df; border-radius:8px; padding:10px 12px; line-height:1.7; }
+  .vacpart .vp.next { border-style:dashed; color:#5a6156; }
+  .vacpart .vp.gone { color:#9aa294; background:#fafaf8; }
+  .vacpart .vp.gone .left { color:#9aa294; }
+  .vacpart .vpt { font-weight:600; margin-bottom:2px; }
+  .vacrow .tg { min-width:96px; font-size:12px; color:#5a6156; }
+  .vacrow .tg.off { color:#b0b6aa; }
   .vacadd { display:grid; grid-template-columns:1.2fr .7fr .9fr 1.6fr auto;
             gap:8px; align-items:end; margin-top:12px; }
   .vacadd label { font-size:11.5px; margin:0 0 4px; }
@@ -480,57 +488,82 @@ function drawPaper(){
 // ── 연차 ────────────────────────────────────────
 let VACS = [];
 
-// 근로기준법 — 근속에 따라 그 해에 생기는 연차 일수
-//   1년 미만  한 달 개근마다 1일 (최대 11일)
-//   1~2년     15일
-//   3년째부터 2년마다 1일씩 더함 (최대 25일)
-function vacCalc(hired, today) {
-  if (!hired) return null;
-  const h = new Date(String(hired) + 'T00:00:00');
-  const t = today ? new Date(String(today) + 'T00:00:00') : new Date();
-  if (isNaN(h)) return null;
-
-  // 근속 햇수
-  let yrs = t.getFullYear() - h.getFullYear();
-  const before = (t.getMonth() < h.getMonth())
-    || (t.getMonth() === h.getMonth() && t.getDate() < h.getDate());
-  if (before) yrs--;
-
-  if (yrs < 1) {
-    // 한 달씩 채울 때마다 1일
-    let mons = (t.getFullYear() - h.getFullYear()) * 12 + (t.getMonth() - h.getMonth());
-    if (t.getDate() < h.getDate()) mons--;
-    if (mons < 0) mons = 0;
-    if (mons > 11) mons = 11;
-    return { yrs: 0, mons: mons, give: mons, under1: true, next: nextAnniv(h) };
-  }
-  let give = 15 + Math.floor((yrs - 1) / 2);
-  if (give > 25) give = 25;
-  return { yrs: yrs, mons: 0, give: give, under1: false, next: nextAnniv(h) };
+// 근로기준법 — 입사일 기준으로 두 몫을 나눠 센다
+//   ① 1년 미만분  한 달 개근마다 1일 (최대 11일) · 입사 1년이 지나면 남은 것은 없어짐
+//   ② 1년 이상분  입사 기념일마다 15일 · 3년째부터 2년마다 1일씩 더함 (최대 25일)
+//                 그 기념일부터 다음 기념일 전날까지 쓰는 몫
+//   쓴 연차는 쓴 날로 어느 몫인지 가른다 · 연차 · 반차만 센다 (경조사 · 병가 · 기타는 안 셈)
+//   기준 날 = 보고 있는 달의 말일 (이번 달이면 오늘까지 생긴 것만)
+function vDate(s) { const d = new Date(String(s).slice(0,10) + 'T00:00:00'); return isNaN(d) ? null : d; }
+function vAddY(h, n) { return new Date(h.getFullYear() + n, h.getMonth(), h.getDate()); }
+function vAddM(h, n) { return new Date(h.getFullYear(), h.getMonth() + n, h.getDate()); }
+function vDay(d, n) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); }
+function vDot(d) { return d.getFullYear() + '.' + String(d.getMonth()+1).padStart(2,'0') + '.' + String(d.getDate()).padStart(2,'0'); }
+function vIsLeave(v) { const k = String(v.kind || '연차'); return k === '연차' || k === '반차'; }
+function vFix(n) { return Math.round(n * 10) / 10; }
+// 보고 있는 달의 말일 · 오늘 중 이른 날 (생긴 연차 셈) / 말일 (쓴 연차 셈)
+function vBase() {
+  const y = yrNo(mon), m = monNo(mon);
+  const end = new Date(y, m, 0);
+  const t = new Date(); const today = new Date(t.getFullYear(), t.getMonth(), t.getDate());
+  return { end: end, cap: (end < today ? end : today) };
 }
-function nextAnniv(h) {
-  const t = new Date();
-  let y = t.getFullYear();
-  const a = new Date(y, h.getMonth(), h.getDate());
-  if (a < t) y++;
-  return y + '년 ' + (h.getMonth() + 1) + '월 ' + h.getDate() + '일';
+// 몇 년을 채웠는지 (기준 날까지)
+function vYrs(h, d) {
+  let y = d.getFullYear() - h.getFullYear();
+  if (vAddY(h, y) > d) y--;
+  return y < 0 ? 0 : y;
 }
-// 그 해에 쓴 연차 일수
-function vacUsed(yr) {
+// 그 기간에 쓴 연차 (연차 · 반차만 · 기준 말일까지)
+function vUsedIn(from, to, end) {
   let s = 0;
   VACS.forEach(v => {
-    if (String(v.use_date).slice(0,4) === String(yr)) s += Number(v.days || 0);
+    if (!vIsLeave(v)) return;
+    const d = vDate(v.use_date); if (!d) return;
+    if (d >= from && d <= to && d <= end) s += Number(v.days || 0);
   });
-  return s;
+  return vFix(s);
+}
+function vacCalc(hired) {
+  if (!hired) return null;
+  const h = vDate(hired); if (!h) return null;
+  const b = vBase();
+  if (b.end < h) return { notyet: true, hired: h };
+  const a1 = vAddY(h, 1);                 // 입사 1년 되는 날
+  let mons = 0;
+  for (let k = 1; k <= 11; k++) { const g = vAddM(h, k); if (g <= b.cap && g < a1) mons++; }
+  const p1 = { from: h, to: vDay(a1, -1), give: mons };
+  p1.used = vUsedIn(p1.from, p1.to, b.end);
+  p1.left = vFix(p1.give - p1.used);
+  const yrs = vYrs(h, b.cap);
+  const r = { hired: h, a1: a1, yrs: yrs, mons: mons, under1: yrs < 1, p1: p1, p2: null };
+  if (yrs >= 1) {
+    let give = 15 + Math.floor((yrs - 1) / 2); if (give > 25) give = 25;
+    const p2 = { from: vAddY(h, yrs), to: vDay(vAddY(h, yrs + 1), -1), give: give, nth: yrs + 1 };
+    p2.used = vUsedIn(p2.from, p2.to, b.end);
+    p2.left = vFix(p2.give - p2.used);
+    r.p2 = p2;
+    r.next = vAddY(h, yrs + 1);
+  } else {
+    r.next = a1;
+  }
+  return r;
+}
+// 쓴 날이 어느 몫인지 (목록 딱지)
+function vacTag(v, c) {
+  if (!vIsLeave(v)) return '연차에서 안 뺌';
+  const d = vDate(v.use_date); if (!d || !c || c.notyet) return '';
+  if (d < c.hired) return '';
+  if (d < c.a1) return '① 1년 미만분';
+  return '② ' + (vYrs(c.hired, d) + 1) + '년차 몫';
 }
 // 명세서 휴가 칸에 넣을 글
 function vacLine() {
   const p = PEOPLE.find(x => x.id === sid);
   const c = p ? vacCalc(p.hired_on) : null;
-  if (!c) return '';
-  const used = vacUsed(yrNo(mon));
-  return '연차 ' + c.give + '일 중 ' + used + '일 사용 · '
-       + (c.give - used) + '일 남음';
+  if (!c || c.notyet) return '';
+  if (c.under1) return '1년 미만 연차 ' + c.p1.give + '일 중 ' + c.p1.used + '일 사용 · ' + c.p1.left + '일 남음';
+  return '연차 ' + c.p2.give + '일 중 ' + c.p2.used + '일 사용 · ' + c.p2.left + '일 남음';
 }
 
 async function loadVacs() {
@@ -545,20 +578,40 @@ function drawVacs() {
   if (!c) {
     $('vacsum').innerHTML = '입사일이 없어 연차를 셈할 수 없습니다.<br>'
       + '<span class="sml">등록 아동 관리가 아니라 Supabase 직원 표에서 입사일을 넣어 주세요.</span>';
+  } else if (c.notyet) {
+    $('vacsum').innerHTML = '입사 ' + vDot(c.hired) + ' · 이 달에는 아직 입사 전입니다.';
   } else {
-    const used = vacUsed(yrNo(mon));
-    $('vacsum').innerHTML =
-        '입사 ' + fmtDate(p.hired_on) + ' · 근속 <b>'
-      + (c.under1 ? c.mons + '개월' : c.yrs + '년') + '</b><br>'
-      + '올해 생긴 연차 <b>' + c.give + '일</b> · 쓴 것 <b>' + used + '일</b> · '
-      + '남은 것 <b class="left">' + (c.give - used) + '일</b>'
-      + '<div class="sml">'
+    const b = vBase();
+    let h = '입사 ' + vDot(c.hired) + ' · 근속 <b>'
+      + (c.under1 ? c.mons + '개월' : c.yrs + '년') + '</b>'
+      + ' <span class="sml">· ' + monNo(mon) + '월 말일 기준</span>'
+      + '<div class="vacpart">';
+    const box1 = '<div class="vp' + (c.under1 ? '' : ' gone') + '">'
+      + '<div class="vpt">① 1년 미만분</div>'
       + (c.under1
-          ? '1년 미만은 한 달 개근마다 1일씩 생깁니다 (최대 11일).<br>'
-            + c.next + '에 15일이 한꺼번에 생깁니다.'
-          : '1년 이상은 15일이며 3년째부터 2년마다 1일씩 늘어납니다 (최대 25일).<br>'
-            + '다음 발생일은 ' + c.next + '입니다.')
+          ? '생긴 <b>' + c.p1.give + '일</b> · 쓴 <b>' + c.p1.used + '일</b> · 남은 <b class="left">' + c.p1.left + '일</b>'
+            + '<div class="sml">한 달 개근마다 1일 (최대 11일)<br>' + vDot(c.p1.to) + ' 까지 사용 · 지나면 없어짐</div>'
+          : c.p1.give + '일 중 ' + c.p1.used + '일 사용 · ' + (c.p1.left > 0 ? c.p1.left + '일 소멸' : '남은 것 없음')
+            + '<div class="sml">' + vDot(c.p1.to) + ' 에 사용 기한이 끝났습니다.</div>')
       + '</div>';
+    const box2 = c.p2
+      ? '<div class="vp">'
+        + '<div class="vpt">② 1년 이상분 · ' + c.p2.nth + '년차</div>'
+        + '생긴 <b>' + c.p2.give + '일</b> · 쓴 <b>' + c.p2.used + '일</b> · 남은 <b class="left">' + c.p2.left + '일</b>'
+        + '<div class="sml">' + vDot(c.p2.from) + ' ~ ' + vDot(c.p2.to) + ' 에 쓰는 몫<br>'
+        + '다음 ' + vDot(c.next) + ' 에 새로 생깁니다. 3년째부터 2년마다 1일 (최대 25일)</div>'
+        + '</div>'
+      : '<div class="vp next">'
+        + '<div class="vpt">② 1년 이상분</div>'
+        + vDot(c.a1) + ' 에 <b>15일</b> 생김'
+        + '<div class="sml">' + vDot(c.a1) + ' ~ ' + vDot(vDay(vAddY(c.hired, 2), -1)) + ' 에 쓰는 몫<br>'
+        + '3년째부터 2년마다 1일 (최대 25일)</div>'
+        + '</div>';
+    // 1년을 채운 뒤 ①은 1년 동안만 회색으로 보여 준다
+    const showP1 = c.under1 || c.yrs < 2;
+    h += (c.under1 ? box1 + box2 : box2 + (showP1 ? box1 : '')) + '</div>'
+      + '<div class="sml">결근이 있는 달은 화면이 따지지 않습니다. 개근하지 못한 달이 있으면 알려 주세요.</div>';
+    $('vacsum').innerHTML = h;
   }
 
   if (!VACS.length) {
@@ -569,6 +622,7 @@ function drawVacs() {
       + '<span class="d">' + fmtDate(v.use_date) + '</span>'
       + '<span class="n2">' + Number(v.days) + '일</span>'
       + '<span class="k">' + esc(v.kind || '') + '</span>'
+      + '<span class="tg' + (vIsLeave(v) ? '' : ' off') + '">' + esc(vacTag(v, c)) + '</span>'
       + '<span class="m">' + esc(v.memo || '') + '</span>'
       + '<button data-del="' + i + '">지우기</button>'
       + '</div>').join('');
