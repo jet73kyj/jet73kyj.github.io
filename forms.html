@@ -1075,7 +1075,10 @@ function gmJosa(w) {                     // 받침이 있으면 「이」, 없�
 }
 function gmKorPad(iso) { const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[1] + '년 ' + m[2] + '월 ' + m[3] + '일' : ''; }
 function gmStaffBody(nm, job, day, verb) {
-  verb = verb || (GM_SUB === 'leave' ? '퇴사 하였습니다.' : GM_SUB === 'devjoin' ? '입사 하였습니다.' : '입사하였습니다.');
+  // 입사일이 오늘보다 뒤면 「입사 예정입니다.」 (2026-12-05 은정님 — 입사 전에 등록 신고)
+  const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+  const later = GM_SUB !== 'leave' && day && String(day).slice(0, 10) > today;
+  verb = verb || (GM_SUB === 'leave' ? '퇴사 하였습니다.' : later ? '입사 예정입니다.' : GM_SUB === 'devjoin' ? '입사 하였습니다.' : '입사하였습니다.');
   return '제공인력 ' + (nm || '○○○') + '(' + (job || '치료사') + ')' + gmJosa(job || '치료사') + ' ' + (gmKorPad(day) || '○○○○년 ○○월 ○○일') + ' ' + verb;
 }
 // 직종 — 치료지원 공문은 「언어치료사」, 발달재활 공문은 면허 이름 그대로(「언어재활사」 · 급수 뺌)
@@ -1091,7 +1094,9 @@ function gmStaffDefaults(date) {
     to: GM_SUB === 'join' ? '특수교육대상자 치료지원서비스(담당자)' : '발달재활서비스(담당자)', via: '', title: '제공인력등록신고관련',
     p2: gmStaffBody('', '', ''), biz: GM_SUB === 'join' ? '특수교육대상자 치료지원서비스' : '발달재활서비스',
     name2: '○○○(치료사)', who2: ME ? ME.name || '' : '',
-    sign: GM_SUB === 'leave' ? '자라는나무' : '자라는 나무 소장', boss_lab: GM_SUB === 'leave' ? '대 표' : '소 장'
+    // 발달재활 등록 — 2026-12-05 은정님이 쓴 공문(대가 2026-032호)을 처음 글로 · 선생님만 고르면 됨
+    att: GM_SUB === 'devjoin' ? '1. 범죄경력회보서\n2. 마약검사 진단서\n3. 개인정보동의서' : '',
+    sign: GM_SUB === 'leave' ? '자라는나무' : GM_SUB === 'devjoin' ? '자라는 나무' : '자라는 나무 소장', boss_lab: GM_SUB === 'leave' ? '대 표' : '소 장'
   }, { boss: GM_BASE.boss || '', addr: GM_BASE.addr || '', tel: GM_BASE.tel || '042 488 6011', fax: GM_BASE.fax || '', mail: GM_BASE.mail || '' }, { date });
 }
 function gmStaffLetter(d) {
