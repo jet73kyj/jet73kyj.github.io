@@ -228,7 +228,12 @@
 
   .edubox { margin-top:10px; display:flex; flex-wrap:wrap; gap:6px; align-items:center; padding:8px 10px; background:#FBF5EE; border:1px solid #F0E4D6; border-radius:8px; }
   .edubox input { margin:0; padding:5px 8px; border:1px solid #E4E0DA; border-radius:6px; font-size:13.5px; }
-  .edubox #eduAmt { width:130px; text-align:right; } .edubox #eduMemo { flex:1; min-width:220px; }
+  .edubox #eduAmt { width:130px; text-align:right; } .edubox #eduMemo { flex:0 1 160px; width:160px; min-width:110px; }
+  .edubox .educhk { display:inline-flex; flex-wrap:wrap; align-items:center; gap:6px; font-size:12.5px; color:#6b6560; }
+  .edubox .educhk .ok, .edubox .educhk .ng, .edubox .educhk .na { padding:2px 9px; border-radius:6px; font-weight:600; white-space:nowrap; }
+  .edubox .educhk .ok { background:#EAF3DE; color:#27500A; }
+  .edubox .educhk .ng { background:#FCEBEB; color:#A32D2D; }
+  .edubox .educhk .na { background:#F1EFE8; color:#5F5E5A; }
 
   /* 지급 모음 보는 동안 — 선생님 한 분 화면 숨김 */
   body.summode #ctCard, body.summode #ctEdit, body.summode #payDoc, body.summode #pubSum,
@@ -1828,6 +1833,7 @@ async function buildSum(){
   { const { data: em } = await sb.from('nl_tax_month').select('edu_amount, edu_memo, memo_wage, memo_fee, memo_fuel').eq('month_key', mon).maybeSingle();
     if (em) { EDU = { amount: em.edu_amount, memo: em.edu_memo || '' };
               PAYMEMO = { wage: em.memo_wage || '', fee: em.memo_fee || '', fuel: em.memo_fuel || '' }; } }
+  await loadEduChk();
   await loadDevDays();
 
   // 프리랜서(4대보험 미가입)는 실 지급액을 「급여 실수령액」 칸에 · 「실지급액 (면세)」 칸은 근로 + 프리랜서만 (2026-10-03 은정님)
@@ -1933,7 +1939,8 @@ function drawSum(){
     + '<div class="edubox"><b>교육청 지원금액</b>'
     +   '<input id="eduAmt" data-won type="text" inputmode="numeric" placeholder="금액" value="' + (EDU.amount != null ? won(EDU.amount) : '') + '">'
     +   '<input id="eduMemo" type="text" maxlength="500" placeholder="메모 (예: 치료지원 ○명 · 방과후 ○명)" value="' + esc(EDU.memo) + '">'
-    +   '<button type="button" class="ctsm" id="eduSave">저장</button><span id="eduMsg" class="small"></span></div>'
+    +   '<button type="button" class="ctsm" id="eduSave">저장</button><span id="eduMsg" class="small"></span>'
+    +   '<span id="eduChk" class="educhk"></span></div>'
 ;
   ['pmWage', 'pmFee', 'pmFuel'].forEach(id => { $(id).oninput = () => { $('pmSave').textContent = '💾 저장 전'; }; });
   $('pmSave').onclick = savePayMemo;
@@ -2015,7 +2022,8 @@ function drawSum(){
     try { await navigator.clipboard.writeText(b.dataset.d); b.textContent = '✓ 복사됨'; } catch (e) { prompt('아래 글을 복사해 주세요', b.dataset.d); } }; });
   $('sumXls').onclick = downXls;
   $('eduSave').onclick = saveEdu;
-  ['eduAmt', 'eduMemo'].forEach(id => { $(id).oninput = () => { $('eduMsg').textContent = '저장 전'; }; });
+  ['eduAmt', 'eduMemo'].forEach(id => { $(id).oninput = () => { $('eduMsg').textContent = '저장 전'; drawEduChk(); }; });
+  drawEduChk();
 }
 // 글 칸 높이를 글 길이에 맞춤
 function wrapGrow(el){ if (!el) return; el.style.height = 'auto'; el.style.height = Math.max(28, el.scrollHeight + 2) + 'px'; }
@@ -2056,6 +2064,74 @@ async function savePayMemo(){
   if (error || !data || !data.length) { $('pmSave').textContent = '💾 저장 전'; alert('저장하지 못했습니다.' + (error ? '\n' + error.message : '')); return; }
   PAYMEMO = { wage: row.memo_wage || '', fee: row.memo_fee || '', fuel: row.memo_fuel || '' };
   $('pmSave').textContent = '✓ 저장됨';
+}
+// ── 교육청 지원금액 ↔ 카드 결제 맞추기 (2026-12-05) ──
+//   적는 금액 = 그 달 통장에 들어온 교육청 · 특수교육 돈 (카드 수수료 1% 뺀 것)
+//   들어와야 할 돈 = 지원 결제 올리기로 올린 카드 결제(nl_card_rows) 중
+//                    결제 다음 영업일(토 · 일 · 공휴일 건너뜀)이 이 달인 것 × 0.99
+//   취소 줄 · 같은 카드 · 같은 승인번호에 취소 줄이 있는 결제는 뺀다
+//   2026-11 통장 4,989,600원 = 카드 5,040,000원 × 0.99 로 맞춤을 확인함
+let EDUCHK = { err: '', n: 0, pay: 0, exp: 0, nextN: 0, prevN: 0 };
+function eduYmd(y, m, d) { const x = new Date(y, m - 1, d); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); }
+function eduNextBiz(ds, HOL) {
+  const p = String(ds).slice(0, 10).split('-').map(Number);
+  let d = new Date(p[0], p[1] - 1, p[2]);
+  for (let i = 0; i < 40; i++) {
+    d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1);
+    const s = eduYmd(d.getFullYear(), d.getMonth() + 1, d.getDate());
+    const w = d.getDay();
+    if (w !== 0 && w !== 6 && !HOL[s]) return s;
+  }
+  return '';
+}
+async function loadEduChk() {
+  EDUCHK = { err: '', n: 0, pay: 0, exp: 0, nextN: 0, prevN: 0 };
+  const y = Number(String(mon).slice(0, 4)), m = Number(String(mon).slice(5, 7));
+  if (!y || !m) { EDUCHK.err = '달을 알 수 없습니다'; return; }
+  const from = eduYmd(y, m - 1, 1), to = eduYmd(y, m + 1, 0), holTo = eduYmd(y, m + 1, 20);
+  try {
+    const rows = [];
+    for (let f = 0; ; f += 1000) {
+      const { data, error } = await sb.from('nl_card_rows').select('card_no, appr_no, paid_on, amount, canceled')
+        .gte('paid_on', from).lte('paid_on', to).order('paid_on').order('appr_no').range(f, f + 999);
+      if (error) throw error;
+      rows.push(...(data || []));
+      if (!data || data.length < 1000) break;
+    }
+    const { data: hd, error: he } = await sb.from('nl_offdays').select('off_date').eq('kind', '공휴일')
+      .gte('off_date', from).lte('off_date', holTo);
+    if (he) throw he;
+    const HOL = {}; (hd || []).forEach(x => { HOL[String(x.off_date).slice(0, 10)] = 1; });
+    const cx = {}; rows.forEach(r => { if (r.canceled) cx[r.card_no + '|' + r.appr_no] = 1; });
+    rows.forEach(r => {
+      const a = Number(r.amount) || 0;
+      if (r.canceled || a <= 0 || cx[r.card_no + '|' + r.appr_no]) return;
+      const s = eduNextBiz(r.paid_on, HOL), pm = String(r.paid_on).slice(0, 7);
+      if (s.slice(0, 7) === mon) {
+        EDUCHK.n++; EDUCHK.pay += a; EDUCHK.exp += a - Math.round(a * 0.01);
+        if (pm !== mon) EDUCHK.prevN++;
+      } else if (pm === mon) EDUCHK.nextN++;
+    });
+  } catch (e) { EDUCHK.err = (e && e.message) || String(e); }
+}
+function drawEduChk() {
+  const el = $('eduChk'); if (!el) return;
+  const v = String(($('eduAmt') || {}).value || '').replace(/[^0-9]/g, '');
+  const c = EDUCHK;
+  const extra = (c.prevN ? ' · 지난달 말 결제 ' + c.prevN + '건 포함' : '') + (c.nextN ? ' · 이 달 말 결제 ' + c.nextN + '건은 다음 달 입금' : '');
+  if (c.err) { el.innerHTML = '<span class="na">확인 못함</span><span>카드 결제를 읽지 못했습니다 · ' + esc(c.err) + '</span>'; return; }
+  if (v === '') {
+    el.innerHTML = c.n ? '<span>들어와야 할 돈 ' + won(c.exp) + '원 (카드 ' + c.n + '건 ' + won(c.pay) + '원)' + extra + '</span>' : '';
+    return;
+  }
+  if (!c.n) { el.innerHTML = '<span class="na">확인 못함</span><span>이 달에 입금될 카드 결제가 없습니다 · 지원 결제 올리기를 먼저 해 주세요</span>'; return; }
+  const diff = Number(v) - c.exp;
+  if (diff === 0) {
+    el.innerHTML = '<span class="ok">정상</span><span>카드 ' + c.n + '건 ' + won(c.pay) + '원 − 수수료 1% = ' + won(c.exp) + '원' + extra + '</span>';
+  } else {
+    el.innerHTML = '<span class="ng">오류</span><span>' + won(Math.abs(diff)) + '원 ' + (diff > 0 ? '많음' : '적음')
+      + ' · 들어와야 할 돈 ' + won(c.exp) + '원 (카드 ' + c.n + '건 ' + won(c.pay) + '원)' + extra + '</span>';
+  }
 }
 async function saveEdu(){
   const a = String($('eduAmt').value).replace(/[^0-9]/g, '');
