@@ -120,7 +120,7 @@
   /* 공문 로고는 맨 아래 (2026-11-20 은정님) */
   .gml .lgb { margin:14px 0 0; } .gml .lgb img { height:46px; }
   .gml input, .gml textarea { border:1px dashed #d8c7b3; background:#fffdf9; font-family:inherit; font-size:13px; padding:1px 4px; }
-  .gml textarea { width:100%; box-sizing:border-box; resize:vertical; }
+  .gml textarea { width:100%; box-sizing:border-box; resize:vertical; overflow:hidden; line-height:1.5; min-height:2.2em; }
   .gml .hr { border-top:1.5px solid #333; margin:6px 0 10px; width:72%; }
   .gml .hr2 { border-top:1.5px solid #333; margin:10px 0 6px; }
   .gml .sign { text-align:center; font-size:19px; letter-spacing:12px; margin:26px 0 8px; position:relative; }
@@ -1552,8 +1552,13 @@ function gmBindRefer() {
     if (f) GM_DIRTY = true;
   }));
   const L = $('gmLetter');
+  // 글 칸은 적힌 줄만큼 늘어나 글씨가 다 보이게 (2026-12-05 은정님)
+  const gmGrow = el => { if (!el || el.tagName !== 'TEXTAREA') return; if (!el.offsetParent) { el.style.height = ''; return; } el.style.height = 'auto'; el.style.height = (el.scrollHeight + 2) + 'px'; };
+  const gmGrowAll = () => L.querySelectorAll('textarea[data-g]').forEach(gmGrow);
+  gmGrowAll(); requestAnimationFrame(gmGrowAll); setTimeout(gmGrowAll, 200);
   L.addEventListener('input', e => {
     const f = e.target && e.target.dataset && e.target.dataset.g;
+    gmGrow(e.target);
     const pr = f ? L.querySelector('.gpr[data-p="' + f + '"]') : null;
     if (pr) pr.textContent = e.target.value;
     if (f === 'att') { const ar = e.target.closest('.gattrow'); if (ar) ar.classList.toggle('empty', !e.target.value.trim()); }
@@ -1596,7 +1601,7 @@ function gmBindRefer() {
       const pr = L.querySelector('.gpr[data-p="' + k + '"]'); if (pr) pr.textContent = el.value;
       if (k === 'att') { const ar = el.closest('.gattrow'); if (ar) ar.classList.toggle('empty', !el.value.trim()); }
     });
-    GM_DIRTY = true;
+    GM_DIRTY = true; gmGrowAll();
     $('dvHint').textContent = '지난 공문 내용을 채웠습니다 · 고친 뒤 용지 안 「저장」을 누르면 새 번호가 매겨집니다';
   };
   if ($('gmStaff2')) $('gmStaff2').onchange = staffFill;
@@ -1805,7 +1810,7 @@ async function ptool(a) {
   if (a === 'print') { printDoc(); return; }
   if (GM_KINDS.includes(DOC_KIND)) {
     if (a === 'save') { if (GM && GM.no) await gmUpdate(); else await gmIssue(); return; }
-    if (a === 'edit') { GM_EDIT = true; placeTools(); $('dvHint').textContent = '고친 뒤 용지 안 「저장」을 누르세요 · 번호와 작성일은 그대로입니다'; return; }
+    if (a === 'edit') { GM_EDIT = true; placeTools(); requestAnimationFrame(() => document.querySelectorAll('#gmLetter textarea[data-g]').forEach(el => { if (!el.offsetParent) return; el.style.height = 'auto'; el.style.height = (el.scrollHeight + 2) + 'px'; })); $('dvHint').textContent = '고친 뒤 용지 안 「저장」을 누르세요 · 번호와 작성일은 그대로입니다'; return; }
     if (a === 'cancel') { if (GM_DIRTY && !confirm('고친 내용을 버릴까요?')) return; GM_EDIT = false; GM_DIRTY = false; gmRender(GM.data); return; }
   } else if (DOC_KIND === 'org' || DOC_KIND === 'info') {
     if (a === 'save') { await saveOrg(); return; }
