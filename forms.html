@@ -120,7 +120,7 @@
   /* 공문 로고는 맨 아래 (2026-11-20 은정님) */
   .gml .lgb { margin:14px 0 0; } .gml .lgb img { height:46px; }
   .gml input, .gml textarea { border:1px dashed #d8c7b3; background:#fffdf9; font-family:inherit; font-size:13px; padding:1px 4px; }
-  .gml textarea { width:100%; box-sizing:border-box; resize:vertical; }
+  .gml textarea { width:100%; box-sizing:border-box; resize:vertical; overflow:hidden; line-height:1.5; min-height:2.2em; }
   .gml .hr { border-top:1.5px solid #333; margin:6px 0 10px; width:72%; }
   .gml .hr2 { border-top:1.5px solid #333; margin:10px 0 6px; }
   .gml .sign { text-align:center; font-size:19px; letter-spacing:12px; margin:26px 0 8px; position:relative; }
@@ -129,6 +129,7 @@
   .gml .ft .w { grid-column:1 / span 2; }
   .gmchk { cursor:pointer; user-select:none; }
   .gml .gpr { display:none; white-space:pre-wrap; }
+  .gml.locked .gattrow.empty { display:none !important; }
   .gfm input[data-g], .gfm input[data-x], .gfm textarea { border:1px dashed #d8c7b3; background:#fffdf9; font-family:inherit; font-size:12px; padding:1px 4px; box-sizing:border-box; }
   .gfm textarea { width:100%; resize:vertical; }
   .gfm .gpr { display:none; white-space:pre-wrap; text-align:left; }
@@ -188,6 +189,7 @@
     body.print-doc .gml input::placeholder { color:transparent !important; }
     body.print-doc .gml td input { font-size:9.5px !important; padding:0 !important; }
     body.print-doc .gml .gpr { display:block !important; }
+    body.print-doc .gml .gattrow.empty { display:none !important; }
     body.print-doc .gfm input { border:none !important; background:transparent !important; }
     body.print-doc .gfm input::placeholder { color:transparent !important; }
     body.print-doc .gfm textarea { display:none !important; }
@@ -1025,6 +1027,12 @@ function gmNoText() {
   return '';
 }
 function gmDot(iso) { const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[1] + '. ' + Number(m[2]) + '. ' + Number(m[3]) : ''; }
+// 시행일 · 접수일 직접 고치기 (2026-12-07 은정님) — 비우거나 작성일과 같으면 작성일을 따름 · data.sdate · data.rdate
+function gmFtDates(noTxt, date, d) {
+  const def = gmDot(date);
+  const inp = k => '<input type="text" data-g="' + k + '" data-def="' + esc(def) + '" value="' + esc((d && d[k]) || def) + '" placeholder="' + esc(def) + '" style="width:110px;">';
+  return '<div>시 행 &nbsp;&nbsp; <span class="gmno">' + esc(noTxt) + '</span>(' + inp('sdate') + ')</div><div>접 수 &nbsp;&nbsp; (' + inp('rdate') + ')</div>';
+}
 function gmKor(iso) { const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[1] + '년 ' + Number(m[2]) + '월 ' + Number(m[3]) + '일' : ''; }
 
 // ═════════════════════════════════════════════
@@ -1073,7 +1081,10 @@ function gmJosa(w) {                     // 받침이 있으면 「이」, 없�
 }
 function gmKorPad(iso) { const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[1] + '년 ' + m[2] + '월 ' + m[3] + '일' : ''; }
 function gmStaffBody(nm, job, day, verb) {
-  verb = verb || (GM_SUB === 'leave' ? '퇴사 하였습니다.' : GM_SUB === 'devjoin' ? '입사 하였습니다.' : '입사하였습니다.');
+  // 입사일이 오늘보다 뒤면 「입사 예정입니다.」 (2026-12-05 은정님 — 입사 전에 등록 신고)
+  const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+  const later = GM_SUB !== 'leave' && day && String(day).slice(0, 10) > today;
+  verb = verb || (GM_SUB === 'leave' ? '퇴사 하였습니다.' : later ? '입사 예정입니다.' : GM_SUB === 'devjoin' ? '입사 하였습니다.' : '입사하였습니다.');
   return '제공인력 ' + (nm || '○○○') + '(' + (job || '치료사') + ')' + gmJosa(job || '치료사') + ' ' + (gmKorPad(day) || '○○○○년 ○○월 ○○일') + ' ' + verb;
 }
 // 직종 — 치료지원 공문은 「언어치료사」, 발달재활 공문은 면허 이름 그대로(「언어재활사」 · 급수 뺌)
@@ -1089,7 +1100,9 @@ function gmStaffDefaults(date) {
     to: GM_SUB === 'join' ? '특수교육대상자 치료지원서비스(담당자)' : '발달재활서비스(담당자)', via: '', title: '제공인력등록신고관련',
     p2: gmStaffBody('', '', ''), biz: GM_SUB === 'join' ? '특수교육대상자 치료지원서비스' : '발달재활서비스',
     name2: '○○○(치료사)', who2: ME ? ME.name || '' : '',
-    sign: GM_SUB === 'leave' ? '자라는나무' : '자라는 나무 소장', boss_lab: GM_SUB === 'leave' ? '대 표' : '소 장'
+    // 발달재활 등록 — 2026-12-05 은정님이 쓴 공문(대가 2026-032호)을 처음 글로 · 선생님만 고르면 됨
+    att: GM_SUB === 'devjoin' ? '1. 범죄경력회보서\n2. 마약검사 진단서\n3. 개인정보동의서' : '',
+    sign: GM_SUB === 'leave' ? '자라는나무' : GM_SUB === 'devjoin' ? '자라는 나무' : '자라는 나무 소장', boss_lab: GM_SUB === 'leave' ? '대 표' : '소 장'
   }, { boss: GM_BASE.boss || '', addr: GM_BASE.addr || '', tel: GM_BASE.tel || '042 488 6011', fax: GM_BASE.fax || '', mail: GM_BASE.mail || '' }, { date });
 }
 function gmStaffLetter(d) {
@@ -1097,6 +1110,10 @@ function gmStaffLetter(d) {
   const i = (k, w) => '<input type="text" data-g="' + k + '" value="' + v(k) + '" style="width:' + (w || '60%') + ';">';
   const date = d.date || '';
   const noTxt = gmNoText() || '대가 ' + (date ? date.slice(0, 4) : '') + ' - ___호';
+  // 붙임 (2026-12-05 은정님) — 일반 · 등록 · 퇴사 공문 모두 · 비우면 인쇄 · 잠근 화면에 안 나옴
+  const attRow = '<br><div class="gattrow' + (String(d.att || '').trim() ? '' : ' empty') + '" style="padding-left:20px;display:flex;gap:6px;">'
+    + '<span style="white-space:nowrap;">붙임</span><textarea data-g="att" rows="2" placeholder="없으면 비워 두세요">' + v('att') + '</textarea>'
+    + '<div class="gpr" data-p="att" style="flex:1;">' + v('att') + '</div></div>';
   return '<div class="dsheet gsheet gml" id="gmLetter" data-sheet="letter">'
     + '<div>수 신 자 : ' + i('to', '60%') + '</div>'
     + '<div>(경 유) ' + i('via', '50%') + '</div>'
@@ -1104,34 +1121,43 @@ function gmStaffLetter(d) {
     + '<div class="hr" style="width:100%;"></div>'
     + (d.sub === 'free'
       ? '<div style="padding-left:20px;"><textarea data-g="p2" rows="10" placeholder="내용을 적어 주세요 (예: 1. 귀 기관의 무궁한 발전을 기원합니다. 2. …)">' + v('p2') + '</textarea><div class="gpr" data-p="p2">' + v('p2') + '</div></div>'
-        + '<br><div style="padding-left:20px;display:flex;gap:6px;"><span style="white-space:nowrap;">붙임</span><textarea data-g="att" rows="2" placeholder="없으면 비워 두세요">' + v('att') + '</textarea><div class="gpr" data-p="att" style="flex:1;">' + v('att') + '</div></div>'
+        + attRow
       : '<div style="padding-left:20px;">1. 귀 기관의 무궁한 발전을 기원합니다.</div>'
         + '<div style="padding-left:20px;display:flex;gap:4px;"><span>2.</span><textarea data-g="p2" rows="2">' + v('p2') + '</textarea><div class="gpr" data-p="p2" style="flex:1;">' + v('p2') + '</div></div>'
         + '<br><br><div style="text-align:center;">- 아래 -</div>'
-        + '<div style="text-align:center;margin-top:6px;">가. 사업명 : ' + i('biz', '45%') + '<br>나. 치료사명 : ' + i('name2', '35%') + '</div>')
+        + '<div style="text-align:center;margin-top:6px;">가. 사업명 : ' + i('biz', '45%') + '<br>나. 치료사명 : ' + i('name2', '35%') + '</div>'
+        + attRow)
     + '<div class="gsp"></div>'
     + '<br><br><br><div class="sign" style="letter-spacing:4px;font-size:22px;"><input type="text" data-g="sign" value="' + v('sign') + '" style="width:260px;text-align:center;font-size:22px;letter-spacing:4px;"><img class="gmstamp" alt="" style="left:58%;"></div><br><br>'
     + '<div class="hr2"></div>'
     + '<div class="ft">'
     +   '<div>담당자 &nbsp; ' + i('who2', '50%') + '</div><div>' + i('boss_lab', '50px') + ' &nbsp; ' + i('boss', '50%') + '</div>'
-    +   '<div>시 행 &nbsp;&nbsp; <span class="gmno">' + esc(noTxt) + '</span>(' + esc(gmDot(date)) + ')</div><div>접 수 &nbsp;&nbsp; (' + esc(gmDot(date)) + ')</div>'
+    +   gmFtDates(noTxt, date, d)
     +   '<div class="w">우) ' + i('addr', '80%') + '</div>'
     +   '<div class="w">전화 ' + i('tel', '24%') + ' &nbsp; 전송 ' + i('fax', '24%') + ' &nbsp; / E-mail: ' + i('mail', '30%') + '</div>'
     + '</div><div class="hr2" style="margin-top:14px;"></div>'
     + '<div class="lg lgb"><img src="img/nl-logo.png" alt="자라는나무" onerror="this.style.display=\'none\'"></div></div>';
 }
+// 지난 공문 불러오기 줄 (2026-12-05 은정님 — 일반 · 등록 · 퇴사 공문 모두)
+function gmPastRow(issued) {
+  if (issued) return '';
+  const note = GM_SUB === 'free' ? '고르면 수신 · 제목 · 내용 · 붙임이 채워집니다 (작성일 · 번호는 새로)'
+    : '고르면 수신 · 제목 · 내용 · 사업명 · 치료사명 · 붙임이 채워집니다 (작성일 · 번호는 새로 · 선생님을 고르면 이름 · 날짜가 다시 바뀝니다)';
+  return '<div class="r"><b>지난 공문 불러오기</b> <select id="gmPast"><option value="">' + (GM_PAST.length ? '— 고르기 —' : '— 저장한 공문 없음 —') + '</option>'
+    + GM_PAST.map(g => '<option value="' + g.id + '">대가 ' + g.year + ' - ' + String(g.no).padStart(3, '0') + '호 · ' + esc(gmDot(g.issued_on)) + ' · ' + esc(g.title || '') + ' · ' + esc(String((g.data && g.data.name2) || '').replace(/\s+/g, ' ').slice(0, 20)) + '</option>').join('')
+    + '</select> <span style="color:#888;font-size:12px;">' + note + '</span></div>';
+}
 function gmStaffCtl(d) {
   const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
   const issued = !!(GM && GM.no);
   if (GM_SUB === 'free') return '<div class="gmctl">'
-    + (issued ? '' : '<div class="r"><b>지난 공문 불러오기</b> <select id="gmPast"><option value="">— 고르기 —</option>'
-        + GM_PAST.map(g => '<option value="' + g.id + '">대가 ' + g.year + ' - ' + String(g.no).padStart(3, '0') + '호 · ' + esc(gmDot(g.issued_on)) + ' · ' + esc(g.title || '') + '</option>').join('')
-        + '</select> <span style="color:#888;font-size:12px;">고르면 수신 · 제목 · 내용 · 붙임이 채워집니다 (작성일 · 번호는 새로)</span></div>')
+    + gmPastRow(issued)
     + '<div class="r"><b>공문 작성일</b> <input type="date" id="gmDate" value="' + esc(d.date || today) + '"' + (issued ? ' disabled' : '') + '>'
     +   ' <b>번호</b> <span class="gmno" id="gmNoBox">' + (issued ? esc(gmNoText()) : '<span style="color:#9a8b7c;font-weight:400;">저장하면 자동으로 매겨집니다</span>') + '</span>'
     +   ' <button type="button" id="gmBaseBtn">기관 공문 정보 저장</button></div>'
     + '</div>';
   return '<div class="gmctl">'
+    + gmPastRow(issued)
     + '<div class="r"><b>선생님</b> <select id="gmStaff"><option value="">— 고르기 —</option>'
     +   GM_STAFF.map(t => '<option value="' + t.id + '"' + (GM && String(GM.staffId) === String(t.id) ? ' selected' : '') + '>' + t.id + '번 ' + esc(t.name || '') + (GM_SUB === 'leave' ? (t.left_on ? ' · ' + esc(String(t.left_on).slice(0, 10)) + ' 퇴사' : '') : (t.hired_on ? ' · ' + esc(String(t.hired_on).slice(0, 10)) + ' 입사' : '')) + '</option>').join('')
     +   '</select> <span style="color:#888;font-size:12px;">고르면 이름 · 직종 · ' + (GM_SUB === 'leave' ? '퇴사일' : '입사일') + '이 본문에 들어갑니다 (직종은 위탁계약 면허에서)</span></div>'
@@ -1159,10 +1185,10 @@ async function openStaffLetter(keep, sub) {
     GM_BASE = (b && b.data && b.data[0] && b.data[0].data) || {};
     const yAgo = String(Number(today0.slice(0, 4)) - 1) + today0.slice(4);
     GM_PAST = [];
-    if (GM_SUB === 'free') {   // 지난 일반 공문 (올해 · 지난해) — 불러와서 다시 쓰기
+    {   // 지난 공문 (올해 · 지난해) — 같은 갈래(일반 · 등록 · 퇴사)만 불러와서 고쳐 쓰기 (2026-12-05 은정님 · 일반 공문은 12-03부터)
       const p = await sb.from('nl_gongmun').select('id, year, no, issued_on, title, data')
         .gte('year', Number(today0.slice(0, 4)) - 1).order('year', { ascending: false }).order('no', { ascending: false });
-      GM_PAST = ((p && p.data) || []).filter(g => g.data && g.data.kind === 'staff' && g.data.sub === 'free');
+      GM_PAST = ((p && p.data) || []).filter(g => g.data && g.data.kind === 'staff' && g.data.sub === GM_SUB);
     }
     GM_STAFF = ((t && t.data) || []).filter(x => x.role !== '직원' && x.role !== '데스크'
       && (GM_SUB === 'join' ? (!x.left_on || String(x.left_on) >= today0) : (!x.left_on || String(x.left_on) >= yAgo)));
@@ -1219,7 +1245,7 @@ function gmClaimLetter(d) {
     + '<div class="hr2"></div>'
     + '<div class="ft">'
     +   '<div>담 당 자 &nbsp; ' + i('who2', '50%') + '</div><div>센 터 장 &nbsp; ' + i('boss', '50%') + '</div>'
-    +   '<div>시 행 &nbsp;&nbsp; <span class="gmno">' + esc(noTxt) + '</span>(' + esc(gmDot(date)) + ')</div><div>접 수 &nbsp;&nbsp; (' + esc(gmDot(date)) + ')</div>'
+    +   gmFtDates(noTxt, date, d)
     +   '<div class="w">우) ' + i('addr', '80%') + '</div>'
     +   '<div class="w">전화) ' + i('tel', '24%') + ' &nbsp; 전송) ' + i('fax', '24%') + ' &nbsp; E-mail) ' + i('mail', '30%') + '</div>'
     + '</div><div class="hr2" style="margin-top:14px;"></div>'
@@ -1320,7 +1346,7 @@ function gmLetter(d) {
     + '<div class="hr2"></div>'
     + '<div class="ft">'
     +   '<div>담 당 자 &nbsp; ' + i('who2', '50%') + '</div><div>센 터 장 &nbsp; ' + i('boss', '50%') + '</div>'
-    +   '<div>시 행 &nbsp;&nbsp; <span class="gmno">' + esc(noTxt) + '</span>(' + esc(gmDot(date)) + ')</div><div>접 수 &nbsp;&nbsp; (' + esc(gmDot(date)) + ')</div>'
+    +   gmFtDates(noTxt, date, d)
     +   '<div class="w">우) ' + i('addr', '80%') + '</div>'
     +   '<div class="w">전화) ' + i('tel', '24%') + ' &nbsp; 전송) ' + i('fax', '24%') + ' &nbsp; E-mail) ' + i('mail', '30%') + '</div>'
     + '</div><div class="hr2" style="margin-top:14px;"></div>'
@@ -1491,7 +1517,7 @@ function gmTab(k) {
 }
 function gmRead() {
   const d = {};
-  document.querySelectorAll('#gmLetter [data-g]').forEach(el => { d[el.dataset.g] = el.value; });
+  document.querySelectorAll('#gmLetter [data-g]').forEach(el => { d[el.dataset.g] = el.dataset.def != null ? (el.value.trim() === el.dataset.def ? '' : el.value.trim()) : el.value; });
   document.querySelectorAll('#dvBody .gfm [data-g]').forEach(el => { if (el.dataset.kid) { if (!(el.dataset.g in d)) d[el.dataset.g] = el.value; } else if (el.value.trim()) d[el.dataset.g] = el.value; });
   document.querySelectorAll('#dvBody .gfm [data-gc]').forEach(el => { if (el.textContent.startsWith('☑')) d['c_' + el.dataset.gc] = '1'; });
   d.date = $('gmDate') ? $('gmDate').value : '';
@@ -1537,10 +1563,16 @@ function gmBindRefer() {
     if (f) GM_DIRTY = true;
   }));
   const L = $('gmLetter');
+  // 글 칸은 적힌 줄만큼 늘어나 글씨가 다 보이게 (2026-12-05 은정님)
+  const gmGrow = el => { if (!el || el.tagName !== 'TEXTAREA') return; if (!el.offsetParent) { el.style.height = ''; return; } el.style.height = 'auto'; el.style.height = (el.scrollHeight + 2) + 'px'; };
+  const gmGrowAll = () => L.querySelectorAll('textarea[data-g]').forEach(gmGrow);
+  gmGrowAll(); requestAnimationFrame(gmGrowAll); setTimeout(gmGrowAll, 200);
   L.addEventListener('input', e => {
     const f = e.target && e.target.dataset && e.target.dataset.g;
+    gmGrow(e.target);
     const pr = f ? L.querySelector('.gpr[data-p="' + f + '"]') : null;
     if (pr) pr.textContent = e.target.value;
+    if (f === 'att') { const ar = e.target.closest('.gattrow'); if (ar) ar.classList.toggle('empty', !e.target.value.trim()); }
     GM_DIRTY = true;
   });
   $('gmDate').onchange = () => {
@@ -1573,12 +1605,14 @@ function gmBindRefer() {
   if ($('gmPast')) $('gmPast').onchange = () => {
     const g = GM_PAST.find(x => String(x.id) === $('gmPast').value); if (!g) return;
     const L = $('gmLetter');
-    ['to', 'via', 'title', 'p2', 'att'].forEach(k => {
+    ['to', 'via', 'title', 'p2', 'att', 'biz', 'name2', 'sign', 'boss_lab'].forEach(k => {
       const el = L && L.querySelector('[data-g="' + k + '"]'); if (!el) return;
-      el.value = (g.data && g.data[k]) || '';
+      if (!g.data || !(k in g.data)) return;   // 옛 공문에 없는 칸은 지금 값 그대로
+      el.value = g.data[k] || '';
       const pr = L.querySelector('.gpr[data-p="' + k + '"]'); if (pr) pr.textContent = el.value;
+      if (k === 'att') { const ar = el.closest('.gattrow'); if (ar) ar.classList.toggle('empty', !el.value.trim()); }
     });
-    GM_DIRTY = true;
+    GM_DIRTY = true; gmGrowAll();
     $('dvHint').textContent = '지난 공문 내용을 채웠습니다 · 고친 뒤 용지 안 「저장」을 누르면 새 번호가 매겨집니다';
   };
   if ($('gmStaff2')) $('gmStaff2').onchange = staffFill;
@@ -1787,7 +1821,7 @@ async function ptool(a) {
   if (a === 'print') { printDoc(); return; }
   if (GM_KINDS.includes(DOC_KIND)) {
     if (a === 'save') { if (GM && GM.no) await gmUpdate(); else await gmIssue(); return; }
-    if (a === 'edit') { GM_EDIT = true; placeTools(); $('dvHint').textContent = '고친 뒤 용지 안 「저장」을 누르세요 · 번호와 작성일은 그대로입니다'; return; }
+    if (a === 'edit') { GM_EDIT = true; placeTools(); requestAnimationFrame(() => document.querySelectorAll('#gmLetter textarea[data-g]').forEach(el => { if (!el.offsetParent) return; el.style.height = 'auto'; el.style.height = (el.scrollHeight + 2) + 'px'; })); $('dvHint').textContent = '고친 뒤 용지 안 「저장」을 누르세요 · 번호와 작성일은 그대로입니다'; return; }
     if (a === 'cancel') { if (GM_DIRTY && !confirm('고친 내용을 버릴까요?')) return; GM_EDIT = false; GM_DIRTY = false; gmRender(GM.data); return; }
   } else if (DOC_KIND === 'org' || DOC_KIND === 'info') {
     if (a === 'save') { await saveOrg(); return; }
