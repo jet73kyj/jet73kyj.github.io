@@ -1599,7 +1599,7 @@ const CH_LIST = ['네이버 검색','네이버 블로그','네이버 지도·플
 const CH_TEXT = { '인스타':'인스타 (광고 아님)', '기관 소개':'기관 소개 (어린이집·유치원·병원)',
                   '모름':'모름 (여쭸는데 기억 안 남)', '기타':'기타 (직접 적기)' };
 // 검색어 · 연락 방법 (2026-11-20 은정님 · 홍보 통계) — 문의 표 src_kw · contact_way
-const CW_LIST = ['전화','네이버 톡톡','방문','그 밖'];
+const CW_LIST = ['전화','네이버 톡톡','카카오채널','방문','그 밖'];   // 카카오채널 더함 (2026-12-08)
 function cwOpts(sel) {
   sel.innerHTML = '<option value="">— 연락 방법 —</option>'
     + CW_LIST.map(c => '<option value="' + esc(c) + '">' + esc(c) + '</option>').join('');
