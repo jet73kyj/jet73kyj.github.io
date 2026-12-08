@@ -3603,6 +3603,24 @@ async function saveKid(childId, btn, only) {
   if (PL.multi) { cardDay = PL.day; cardMemo = PL.memo; }
   const bankDay  = bEl ? bEl.value : '';
   const bankMemo = bMemo ? bMemo.value.trim() : '';
+  // 계좌 납부일자가 지난달 본인부담금 납부일자와 같으면 저장하지 않는다 (2026-12-08 은정님)
+  //   11월에 받은 돈을 12월 칸에도 적은 일 (113 · 114 · 186번) — 한 번 받은 돈이 두 달에 적힘
+  if ((!only || only === 'bank') && bankDay
+      && parts.some(p => p.st === 2 && p.amt > 0)) {
+    const _pm = prevMonth(LOADED_MK);
+    const { data: _pr, error: _pe } = await sb.from('nl_payments').select('paid_on')
+      .eq('child_id', childId).eq('support_type_id', 2).eq('month_key', _pm);
+    if (_pe) { alert('지난달 본인부담금 기록을 읽지 못해 저장하지 않았습니다.\n새로고침(F5) 뒤 다시 저장해 주세요.'); return; }
+    if ((_pr || []).some(r => r.paid_on === bankDay)) {
+      const _m = Number(_pm.split('-')[1]);
+      alert('지난달 기록과 동일함 — 저장하지 않았습니다.\n\n'
+        + _m + '월 본인부담금도 납부일자가 ' + bankDay + ' 입니다.\n'
+        + '한 번 받은 돈을 두 달에 적는 것이 아닌지 통장을 확인해 주세요.\n'
+        + '이번 달 몫을 아직 안 받았으면 날짜를 비우고 「확정」을 누르면 미납으로 남습니다.');
+      if (bEl) bEl.focus();
+      return;
+    }
+  }
 
   // 금액이 0이어도 남겨야 하는 것 —
   // 발달추가비용은 「적용 없음」으로 고른 것을 기억해야 다음 달에 안 되살아난다
