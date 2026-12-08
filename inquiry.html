@@ -852,7 +852,7 @@
     <div style="display:flex;align-items:center;gap:10px;">
       <div class="listT" id="mainT" style="margin:0;white-space:nowrap;">문의 중 아동 목록</div>
       <span style="flex:1 1 auto;"></span>
-      <input id="pastQ" type="text" autocomplete="off" placeholder="🔍 이름 또는 번호" style="font:inherit;font-size:14px;font-weight:normal;padding:7px 12px;border:1px solid #C9A27E;border-radius:8px;width:220px;max-width:55%;background:#fff;flex:0 0 auto;">
+      <input id="pastQ" type="text" autocomplete="off" placeholder="🔍 이름 · 번호 · 전화번호" style="font:inherit;font-size:14px;font-weight:normal;padding:7px 12px;border:1px solid #C9A27E;border-radius:8px;width:220px;max-width:55%;background:#fff;flex:0 0 auto;">
     </div>
     <div style="margin-top:6px;font-size:12.5px;line-height:1.6;color:#A39C95;">
       <span id="mainDesc"></span>
@@ -1168,7 +1168,7 @@ function draw() {
     // 이름으로 찾을 때는 끝난 문의까지 모두 (2026-10-08)
     // 찾기 — 이미 등록된 아동도 찾는다 · 종결 · 타기관이용 아동만 뺀다 (2026-10-08 은정님) · 이름 또는 번호
     if (q) return !kidEnded(r.child_id)
-      && (kidName(r.child_id).toLowerCase().includes(q) || String(r.child_id) === q);
+      && (kidName(r.child_id).toLowerCase().includes(q) || String(r.child_id) === q || kidTelHit(r.child_id, q));
     if (REPMISS) return kidRepMissN(r.child_id) > 0;
     if (stFilter === '끝남') return DONE.indexOf(r.status) >= 0;
     if (!SHOWCLASS && INCLASS[r.child_id]) return false;   // 정규 수업 중 — 숨김 (2026-11-06)
@@ -4019,7 +4019,7 @@ $('pastQ').addEventListener('input', () => {
   if (!q) { box.style.display = 'none'; return; }
 
   const lq = q.toLowerCase();
-  const hitAll = KIDS.filter(k => (k.name || '').toLowerCase().includes(lq) || String(k.id) === lq);
+  const hitAll = KIDS.filter(k => (k.name || '').toLowerCase().includes(lq) || String(k.id) === lq || kidTelHit(k.id, lq));
   const kids = hitAll.filter(k => !kidEnded(k.id));
   // 종결 · 타기관이용 아동 — 목록에는 안 나오지만 「없다」고 하지 않는다 (2026-10-08)
   //   위 등록 창은 모든 아동으로 같은 이름을 찾으므로, 여기서도 같은 아동을 알려 준다
@@ -4092,6 +4092,32 @@ async function loadKids() {
   }
   out.sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'ko'));
   KIDS = out;
+  // 아동 · 보호자 연락처 (전화번호로 찾기 · 2026-12-08 은정님) — 못 읽어도 아동 표 번호로는 찾음
+  const tel = {};
+  const put = (id, ph) => { const d = telDigits(ph); if (d.length < 4) return; (tel[id] = tel[id] || []).indexOf(d) < 0 && tel[id].push(d); };
+  out.forEach(k => put(k.id, k.phone));
+  try {
+    for (let f = 0; ; f += 1000) {
+      const { data, error } = await sb.from('nl_guardians').select('child_id, phone').order('id').range(f, f + 999);
+      if (error) break;
+      (data || []).forEach(g => put(g.child_id, g.phone));
+      if (!data || data.length < 1000) break;
+    }
+  } catch (e) {}
+  KIDTEL = tel;
+}
+// 전화번호로 찾기 — 숫자 네 자리 이상이면 번호 일부로 견줌 (뒤 네 자리도 됨 · 줄표 · 띄어쓰기 무시)
+var KIDTEL = {};
+function kidTelHit(id, q) {
+  const d = telDigits(q);
+  if (d.length < 4 || d.length !== String(q).replace(/[\s-]/g, '').length) return false;
+  return (KIDTEL[id] || []).some(t => t.indexOf(d) >= 0);
+}
+// 같은 연락처 아동 (이름이 없거나 달라도 · 형제일 수도 있음)
+function sameTel(nm, ph) {
+  const d = telDigits(ph || ''), t = normName(nm);
+  if (d.length < 9) return [];
+  return KIDS.filter(k => (!t || normName(k.name) !== t) && (KIDTEL[k.id] || []).indexOf(d) >= 0);
 }
 
 // 생년월일 → 몇 년 몇 개월 (등록 창)
@@ -4208,7 +4234,8 @@ function drawDupWarn() {
   if (pre) { box.style.display = 'none'; return; }
   const named = sameNamed(nm);
   const other = sameBirthTel(nm, $('k_birth').value, $('k_phone').value);
-  if (!named.length && !other.length) { box.style.display = 'none'; return; }
+  const telSame = sameTel(nm, $('k_phone').value).filter(k => other.indexOf(k) < 0);
+  if (!named.length && !other.length && !telSame.length) { box.style.display = 'none'; return; }
   const row = k => '　· ' + k.id + '번 ' + esc(k.name) + ' · ' + wlBirth(k) + ' · ' + esc(k.status)
         + ' <button type="button" class="tab" data-adduse="' + k.id + '"'
         + ' style="padding:3px 10px;font-size:12.5px;margin:3px 0 0 6px;">이 아동 정보 넣기</button>';
@@ -4222,6 +4249,10 @@ function drawDupWarn() {
   if (other.length) {
     h += (h ? '<br>' : '') + '⚠️ <b>이름은 다르지만 생년월일 · 연락처가 같은 아동이 있습니다.</b> 이름을 잘못 적지 않았는지 확인하세요.<br>'
       + other.map(row).join('<br>');
+  }
+  if (telSame.length) {
+    h += (h ? '<br>' : '') + '⚠️ <b>같은 연락처로 등록된 아동이 있습니다.</b> 전에 문의한 같은 아동이면 「이 아동 정보 넣기」를 누르세요. (형제 · 자매일 수도 있습니다)<br>'
+      + telSame.map(row).join('<br>');
   }
   if (!(DUP_NEW && DUP_NEW === normName(nm))) h += '<br>다른 아동이 맞으면 그대로 적어 진행하세요.';
   box.innerHTML = h;
