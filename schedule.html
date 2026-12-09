@@ -5996,6 +5996,20 @@ function drawWks(){
 }
 $('ad_cnt').onchange = drawWks;
 
+// 아동 상태를 서버에서 새로 읽는다 (2026-12-09 · 166번)
+//   시간표 탭은 처음 열 때 아동 목록을 한 번 읽어 두므로, 그 뒤 아동 목록에서 「치료중」으로 바꿔도
+//   수업 넣기 창에 옛 상태(대기중)가 보였다 → 창을 열 때마다 새로 읽는다. 못 읽으면 지금 목록 그대로
+async function refreshKids(){
+  try {
+    const { data, error } = await sb.from('nl_children')
+      .select('id, name, birth, status').in('status', ['치료중','대기중','종결']).order('name');
+    if (error || !data) return false;
+    KIDS = data;
+    data.forEach(k => { KIDNM[k.id] = k.name; KIDBD[k.id] = k.birth; });
+    return true;
+  } catch (e) { return false; }
+}
+
 function clearPick(){
   pickKid = null;
   $('ad_pick').style.display = 'none';
@@ -6073,6 +6087,7 @@ function openAdd(key){
   $('mkBox').style.display = 'none';
   $('addBox').style.display = 'block';
   floatOn('addBox', lastClick);
+  refreshKids().then(ok => { if (ok && $('ad_name').value.trim()) $('ad_name').dispatchEvent(new Event('input')); });
 }
 $('adClose').onclick = () => { $('addBox').style.display='none'; addKey=null; };
 
@@ -6165,21 +6180,24 @@ $('adSave').onclick = async () => {
     //   시작 달이 안 깔렸다 (148번 10월 시작 · 회기 없음)
     //   → 그 요일줄만 시작 달부터 석 달을 깔고, 실패하면 알린다
     // 아동이 「치료중」이 아니면 회기 깔기가 건너뛴다 → 말없이 0줄 (2026-10-16 · 58번)
+    let _stNow = '';
     try {
       const ck = await sb.from('nl_children').select('status').eq('id', cid).single();
+      if (!ck.error && ck.data) _stNow = ck.data.status;
       if (!ck.error && ck.data && ck.data.status !== '치료중') {
         if (confirm(cid + '번 아동은 지금 「' + ck.data.status + '」입니다.\n'
           + '치료중이 아니면 회기가 깔리지 않습니다.\n\n'
           + '확인 = 아동을 「치료중」으로 바꾸고 회기 깔기\n취소 = 상태 그대로 (회기 없음)')) {
           const up = await sb.from('nl_children').update({ status: '치료중' }).eq('id', cid).select('id');
           if (up.error || !(up.data || []).length) alert('❌ 아동 상태를 바꾸지 못했습니다.\n' + (up.error ? up.error.message : '권한 확인'));
-          else { const kk = KIDS.find(k => k.id === cid); if (kk) kk.status = '치료중'; }
+          else { _stNow = '치료중'; const kk = KIDS.find(k => k.id === cid); if (kk) kk.status = '치료중'; }
         }
       }
     } catch (e) {}
     const _lay = await layNewSchedule(sc.id, sc.from_date);
     admsg(_lay.ok
-      ? '✅ 넣었습니다. 회기 ' + _lay.months.join(' · ') + ' 깔았습니다. 아동 상태가 대기중이면 치료중으로 바꾸셔야 계속 보입니다.'
+      ? '✅ 넣었습니다. 회기 ' + _lay.months.join(' · ') + ' 깔았습니다.'
+        + (_stNow && _stNow !== '치료중' ? ' 아동 상태가 「' + _stNow + '」이라 회기가 계속 보이려면 아동 목록에서 「치료중」으로 바꿔 주세요.' : '')
       : '⚠️ 수업은 넣었으나 회기를 다 깔지 못했습니다 (' + _lay.bad.join(', ') + ').\n그 달로 가서 수업 「수정」 → 저장을 한 번 눌러 주세요.', _lay.ok);
     await loadMonth();
     draw();
@@ -8464,6 +8482,7 @@ function openMn(key){
   mnKid = null;
   mnEditId = null;
   PLAN_MK = null; PLAN_DEV = false;
+  refreshKids();
 
   const t = THS_ALL.find(x => x.id === thId);
   $('mnTitle').textContent = monNo(mon) + '월 ' + wdn + '요일 ' + slot.t + ' · '
