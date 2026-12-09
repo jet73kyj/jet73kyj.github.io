@@ -785,7 +785,9 @@
           </div>
           <div style="grid-column:1 / -1;">
             <label for="l_content">내용</label>
-            <input id="l_content" type="text" placeholder="예: 보호자와 통화. 9월부터 가능하다고 함">
+            <textarea id="l_content" rows="8" placeholder="예: 보호자와 통화. 9월부터 가능하다고 함 (Enter = 다음 줄)"
+              style="font:inherit; font-size:14px; padding:10px 12px; width:100%; box-sizing:border-box;
+                     min-height:200px; resize:vertical; line-height:1.7; overflow-y:hidden;"></textarea>
           </div>
         </div>
         <div class="btns">
@@ -1308,6 +1310,7 @@ async function openDetail(id) {
   $('l_date').value = today();
   $('l_content').value = '';
   $('l_content').dataset.orig = '';
+  logFit($('l_content'));
   DET_DIRTY = false;
   setDetBtn('done');
   showBox('msgL', '', true); $('msgL').className = 'out';
@@ -1677,8 +1680,8 @@ function logInlineHtml() {
                     + esc(w) + '</option>').join('')
     +   '</select></div></div>'
     + '<div style="margin-top:8px;"><label style="font-size:12px;">내용</label>'
-    +   '<textarea class="li_text" rows="3" style="width:100%; box-sizing:border-box;'
-    +   ' resize:vertical;">' + esc(d.content) + '</textarea></div>'
+    +   '<textarea class="li_text" rows="8" style="font:inherit; font-size:14px; padding:10px 12px;'
+    +   ' width:100%; box-sizing:border-box; min-height:200px; resize:vertical; line-height:1.7; overflow-y:hidden;">' + esc(d.content) + '</textarea></div>'
     + '<div style="display:flex; justify-content:flex-end; align-items:center; gap:8px; margin-top:8px;">'
     +   '<span class="li_msg" style="flex:1; font-size:12.5px; color:#c62828;"></span>'
     +   '<button type="button" class="tab li_cancel" style="width:auto; margin:0; padding:5px 14px;">나가기</button>'
@@ -1828,6 +1831,9 @@ function drawTimeline() {
     };
     li.addEventListener('input', sync);
     li.addEventListener('change', sync);
+    const lt = li.querySelector('.li_text');
+    lt.addEventListener('input', () => logFit(lt));
+    setTimeout(() => logFit(lt), 0);
     li.querySelector('.li_cancel').onclick = () => {
       if (logInlineDirty() && !confirm('고친 내용을 버리고 나갈까요?')) return;
       LOGEDIT = LOGDRAFT = LOGORIG = null;
@@ -1902,6 +1908,7 @@ function logEditClear() {
   $('addLog').textContent = '기록 추가';
   $('l_content').value = '';
   $('l_content').dataset.orig = '';
+  logFit($('l_content'));
 }
 
 $('closeDet').onclick = () => { if (!detLeaveOk()) return;
@@ -4672,6 +4679,25 @@ $('ikPreBtn').onclick = async () => {
 
 // ── 상담 내용 · 아동 메모 칸 — 글 길이에 맞춰 높이가 늘어남 (2026-10-27) ──
 // 처음 8줄 높이 · 최대 화면 높이의 70% (넘으면 칸 안 스크롤)
+// 상담 기록 칸 — 글이 늘면 칸도 끝없이 늘어 글 전체가 한눈에 보인다 (2026-12-09 은정님)
+function logFit(el) {
+  if (!el || el.offsetParent === null) return;
+  el.style.height = 'auto';
+  el.style.height = Math.max(200, el.scrollHeight + 2) + 'px';
+  el.style.overflowY = 'hidden';
+}
+(function () {
+  const lc = document.getElementById('l_content');
+  if (!lc) return;
+  lc.addEventListener('input', () => logFit(lc));
+  lc.addEventListener('focus', () => logFit(lc));
+  if ('IntersectionObserver' in window)
+    new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) logFit(e.target); })).observe(lc);
+  window.addEventListener('resize', () => {
+    logFit(lc);
+    document.querySelectorAll('.logInline .li_text').forEach(logFit);
+  });
+})();
 function memoFit(el) {
   if (!el || el.offsetParent === null) return;
   const minH = 210;
