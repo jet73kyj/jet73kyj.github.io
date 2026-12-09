@@ -190,8 +190,8 @@
   #e_cardView, #e_cards { background:#FAF9F7 !important; border-color:#ECE8E3 !important; }
   /* ===== 꾸밈 B 끝 ===== */
 /* 상담 메모 · 상담진행목록 (2026-10-30) */
-#emView{white-space:normal!important;}
-.emLine{display:flex;align-items:center;gap:8px;padding:3px 0;border-bottom:1px dashed #eef0ec;}
+#emView{white-space:pre-line!important;}
+.emLine{display:flex;align-items:flex-start;gap:8px;padding:3px 0;border-bottom:1px dashed #eef0ec;}
 .emLine.emBlank{border:none;height:6px;padding:0;}
 .emTx{flex:1;min-width:0;white-space:pre-wrap;}
 .emAct{flex:none;display:flex;gap:4px;align-items:center;}
@@ -520,10 +520,12 @@
             title="상담 메모 한 줄 더하기">＋</button>
         </div>
         <div id="cnRows" style="font-size:13.5px; color:#1c1f1a;">불러오는 중...</div>
-        <div id="cnInRow" style="display:none; gap:8px; align-items:center; margin-top:8px; flex-wrap:wrap;">
-          <input id="cn_text" type="text" maxlength="1000" style="flex:1; min-width:220px; margin:0;"
-            placeholder="상담 메모 (예: 방과후 승인여부 확인)">
-          <span class="emAct">
+        <div id="cnInRow" style="display:none; flex-direction:column; gap:8px; margin-top:8px;">
+          <textarea id="cn_text" maxlength="1000" rows="8" class="cnGrow"
+            style="font:inherit; font-size:14px; padding:10px 12px; width:100%; box-sizing:border-box; margin:0;
+                   min-height:200px; resize:vertical; line-height:1.7; overflow-y:hidden;"
+            placeholder="상담 메모 (예: 방과후 승인여부 확인) — Enter 는 다음 줄"></textarea>
+          <span class="emAct" style="align-self:flex-end;">
             <button type="button" id="cnPut">넣기</button>
             <button type="button" id="cnPutMv" class="emMv">상담목록이동</button>
           </span>
@@ -1811,6 +1813,7 @@ $('emBtn').onclick = () => {
   $('e_memo').style.display = 'block';
   $('emBtns').style.display = 'block';
   $('emMsg').textContent = '';
+  cnFit($('e_memo'));
   $('e_memo').focus();
 };
 
@@ -1894,7 +1897,7 @@ function cnSay(t, ok) { $('cnMsg').style.color = ok ? '#2e7d32' : '#c62828'; $('
 $('cnPlus').onclick = () => {
   const row = $('cnInRow');
   row.style.display = row.style.display === 'none' ? 'flex' : 'none';
-  if (row.style.display === 'flex') $('cn_text').focus();
+  if (row.style.display === 'flex') { cnFit($('cn_text')); $('cn_text').focus(); }
 };
 async function cnAppend(alsoMove) {
   const txt = $('cn_text').value.trim();
@@ -1916,7 +1919,18 @@ async function cnAppend(alsoMove) {
   } catch (e) { cnSay('❌ 저장하지 못했습니다: ' + e.message, false); }
   finally { cnAppend.busy = false; }
 }
-$('cn_text').addEventListener('keydown', ev => { if (ev.key === 'Enter' && !ev.isComposing) cnAppend(false); });
+// 상담 메모 칸 — Enter 는 다음 줄 · 글이 늘면 칸도 늘어 글 전체가 보인다 (2026-12-09 은정님)
+function cnFit(el) {
+  if (!el || el.offsetParent === null) return;
+  el.style.height = 'auto';
+  el.style.height = Math.max(200, el.scrollHeight + 2) + 'px';
+  el.style.overflowY = 'hidden';
+}
+$('cn_text').addEventListener('input', () => cnFit($('cn_text')));
+$('e_memo').addEventListener('input', () => cnFit($('e_memo')));
+window.addEventListener('resize', () => {
+  document.querySelectorAll('#cn_text, #e_memo, .emLi').forEach(cnFit);
+});
 $('cnPut').onclick   = () => cnAppend(false);
 $('cnPutMv').onclick = () => cnAppend(true);
 
@@ -1976,13 +1990,17 @@ $('cnRows').addEventListener('click', async ev => {
   }
   if (b.classList.contains('emEd')) {
     const row = b.closest('.emLine');
-    row.innerHTML = '<input type="text" class="emLi" maxlength="1000" style="flex:1;min-width:0;margin:0;" value="' + esc(n.content) + '">'
-      + '<span class="emAct"><button type="button" class="emLs">저장</button>'
+    row.style.flexWrap = 'wrap';
+    row.innerHTML = '<textarea class="emLi" maxlength="1000" rows="8" style="flex:1 1 100%;width:100%;box-sizing:border-box;margin:0;'
+      + 'font:inherit;font-size:14px;padding:10px 12px;min-height:200px;resize:vertical;line-height:1.7;overflow-y:hidden;">'
+      + esc(n.content) + '</textarea>'
+      + '<span class="emAct" style="margin-left:auto;"><button type="button" class="emLs">저장</button>'
       + '<button type="button" class="emLx">취소</button></span>';
     const inp = row.querySelector('.emLi');
+    cnFit(inp);
+    inp.addEventListener('input', () => cnFit(inp));
     inp.focus();
     inp.addEventListener('keydown', e2 => {
-      if (e2.key === 'Enter' && !e2.isComposing) row.querySelector('.emLs').click();
       if (e2.key === 'Escape') row.querySelector('.emLx').click();
     });
     return;
