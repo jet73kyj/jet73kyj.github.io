@@ -198,12 +198,17 @@
 .plsheet .pl-tbl textarea { min-height:52px; }
 .plsheet .pl-pr { display:none; white-space:pre-wrap; line-height:1.5; }
 .plsheet .pl-foot { font-size:11.5px; line-height:1.7; margin-top:6px; }
-@media print {
-  .plsheet .pl-tbl textarea { display:none !important; }
-  .plsheet .pl-pr { display:block !important; min-height:12mm; }
-  .plsheet .pl-tbl input { border:none !important; background:transparent !important; }
-  .plsheet .pl-tbl, .plsheet .pl-foot { font-size:10.5px !important; }
-}
+/* 계획서 인쇄 차림 (2026-12-10 은정님 — 2장으로 넘어가던 것)
+   인쇄할 때만 붙는 body.print-chg 로 걸어 두고, 인쇄 전에 화면에서 높이를 재어 A4 한 장에 맞춘다 (plPrint) */
+body.print-chg .plsheet .pl-tbl textarea { display:none !important; }
+body.print-chg .plsheet .pl-pr { display:block !important; min-height:9mm; line-height:1.4; }
+body.print-chg .plsheet .pl-tbl input { border:none !important; background:transparent !important; padding:0 2px; }
+body.print-chg .plsheet .pl-tbl, body.print-chg .plsheet .pl-foot { font-size:10.5px !important; }
+body.print-chg .plsheet .pl-tbl { margin-bottom:2.5mm; }
+body.print-chg .plsheet .pl-tbl th, body.print-chg .plsheet .pl-tbl td { padding:2px 5px; }
+body.print-chg .plsheet .pl-lead { padding:5px; margin:0 0 3mm; font-size:11.5px; }
+body.print-chg .plsheet h2.title { margin:0 0 3mm; }
+body.print-chg .plsheet .pl-foot { line-height:1.55; margin-top:2mm; }
 #rpBox { margin:0 0 12px; padding:10px 14px; border-radius:8px; font-size:12.5px; line-height:1.7; }
 #rpBox.need { background:#FDECEA; border-left:3px solid #D8684A; color:#7A2E1E; }
 #rpBox.ok   { background:#EAF4EC; border-left:3px solid #5E9A6E; color:#2E6B3E; }
@@ -3347,7 +3352,18 @@ function plPrint() {
   if (PL && PL.dirty && !confirm('저장하지 않은 글이 있습니다. 화면 그대로 인쇄할까요?')) return;
   document.querySelectorAll('.docwrap .chgsheet').forEach(sh => sh.classList.toggle('on', sh.id === 'pl_0'));
   document.body.classList.add('print-chg');
-  const off = () => { document.body.classList.remove('print-chg'); window.removeEventListener('afterprint', off); };
+  // A4 한 장에 맞추기 (2026-12-10) — 인쇄 폭(182mm)으로 높이를 재어 넘치면 그만큼 줄인다
+  const pl = $('pl_0');
+  pl.style.zoom = '';
+  try {
+    const keep = pl.getAttribute('style') || '';
+    pl.style.width = '182mm'; pl.style.padding = '0'; pl.style.border = '0'; pl.style.boxSizing = 'content-box';
+    const first = pl.firstElementChild, foot = pl.querySelector('.pl-foot');
+    const mm = (first && foot) ? (foot.getBoundingClientRect().bottom - first.getBoundingClientRect().top) * 25.4 / 96 : 0;
+    pl.setAttribute('style', keep);
+    if (mm > 255) pl.style.zoom = String(Math.floor(255 / mm * 1000) / 1000);
+  } catch (e) { /* 재지 못하면 그대로 인쇄 */ }
+  const off = () => { document.body.classList.remove('print-chg'); pl.style.zoom = ''; window.removeEventListener('afterprint', off); };
   window.addEventListener('afterprint', off);
   window.print();
   setTimeout(off, 1500);
