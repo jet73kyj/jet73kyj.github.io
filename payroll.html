@@ -178,6 +178,14 @@
   .ctl { font-size:13.5px; line-height:1.7; color:#3a332f; }
   .ctrate { font-size:12.5px; padding-left:10px; }
   .ctrate.old { color:#a39c95; }
+  .cthist { border-collapse:collapse; margin:6px 0 4px; font-size:12.5px; width:auto; }
+  .cthist th { background:#F8F1E8; border:1px solid #E6DED4; padding:4px 10px; font-weight:600; color:#5F5E5A; white-space:nowrap; }
+  .cthist td { border:1px solid #ECE8E3; padding:4px 10px; vertical-align:top; }
+  .cthist td.n { text-align:right; white-space:nowrap; }
+  .cthist tr.now td { font-weight:600; background:#fffdf9; }
+  .cthist tr.now td .small { font-weight:normal; }
+  .cthist tr.old td { color:#6f6863; }
+  #ctHist { margin:6px 0 10px; }
   .ctwarn { color:#c62828; }
   .ctsm { width:auto; margin:0 0 0 4px; padding:2px 10px; font-size:12px; border:1px solid #E4E0DA; border-radius:8px; background:#fff; color:#4A433F; cursor:pointer; }
   .ctedit { margin:10px 0 14px; padding:14px 16px; background:#FBF5EE; border:1px solid #F0E4D6; border-radius:10px; }
@@ -328,6 +336,7 @@
   <div id="ctCard" class="ctcard noprint"></div>
   <div id="ctEdit" class="ctedit noprint" style="display:none;">
     <div class="cthd2">위탁계약 고치기 <span class="small">— 아래 「저장」 하나로 모두 저장됩니다</span></div>
+    <div id="ctHist"></div>
     <div class="ctgrid">
       <label>입사일<input id="ct_hired" type="date"></label>
       <label title="퇴사일 다음 날부터 14일은 기록지만 쓸 수 있고, 그 뒤로는 계정이 막힙니다">퇴사일<input id="ct_left" type="date"></label>
@@ -2298,8 +2307,7 @@ function drawCard(){
       + (pv.account_no ? ' <button type="button" class="ctsm" data-show="acc">보기</button>' : '') + '</div>'
     + '<div class="ctl">면허 ' + (CT.lic.length ? CT.lic.map(l => esc(l.lic_name) + (l.lic_no ? ' ' + esc(l.lic_no) : '')).join(' · ') : '—') + '</div>'
     + '<div class="ctl">근무 ' + esc(days) + '</div>'
-    + '<div class="ctl">수당 단가 <span class="small">(적용 시작 달마다 쌓임 · 지난 기록 그대로)</span>'
-      + (rates.length ? rates.map((r, i) => '<div class="ctrate' + (i ? ' old' : '') + '">' + esc(rl(r)) + '</div>').join('') : ' —') + '</div>'
+    + contractTable(rates)
     + rateGraph(rates.slice().reverse())
     + (ct.memo ? '<div class="ctl small">메모 · ' + esc(ct.memo) + '</div>' : '');
   $('ctCard').onclick = ev => {
@@ -2315,6 +2323,46 @@ function drawCard(){
   };
 }
 // ── 재계약 단가 그래프 (2026-12-14 은정님) — 계약마다 점 하나 · 1:1 진한 선 · 그룹 점선 · 앞 계약과 차이 ──
+// ── 계약 기록 표 (2026-12-14 은정님) — 계약마다 한 줄 · 영역마다 칸 · 앞 계약과 차이 · 지난 기록 그대로 ──
+function contractTable(rs){
+  if (!rs.length) return '<div class="ctl">계약 기록 —</div>';
+  const tts = [];
+  rs.forEach(r => AREA_RATES.filter(x => x.pay_rate_id === r.id).forEach(x => { if (tts.indexOf(Number(x.therapy_type_id)) < 0) tts.push(Number(x.therapy_type_id)); }));
+  tts.sort((a, b) => a - b);
+  const per = r => String(r.started_on || '').slice(2, 7).replace('-', '.') + ' ~ ' + (r.contract_end ? String(r.contract_end).slice(2, 7).replace('-', '.') : '');
+  const f1 = (r, tt) => tt ? (areaShareOf(r, tt) ? '5:5' : (areaFeeOf(r, tt) || null)) : (r.session_fee || null);
+  const g1 = (r, tt) => tt ? (areaGrpOf(r, tt) || null) : (r.group_fee || null);
+  const cellv = (r, tt) => { const f = f1(r, tt), g = g1(r, tt);
+    return (f === '5:5' ? '5:5' : f ? won(f) : '—') + (g ? '<div class="small" style="color:#5f7a66;">그룹 ' + won(g) + '</div>' : ''); };
+  const ev = r => (r.eval1 || r.eval2 || r.eval3 || r.eval4) ? [r.eval1, r.eval2, r.eval3, r.eval4].map(v => v ? won(v) : '공통').join(' · ') : '공통';
+  const cols = tts.length ? tts : [0];
+  const head = '<tr><th>계약 기간</th>' + cols.map(t => '<th>' + (t ? esc(ttName(t)) : '회기') + '</th>').join('') + '<th>평가 1·2·3·4</th><th>앞 계약과</th></tr>';
+  const body = rs.map((r, i) => {
+    const pv = rs[i + 1] || null;
+    let dif = '<span style="color:#888;">첫 계약</span>';
+    if (pv) {
+      const parts = []; let same = true;
+      cols.forEach(t => { const a = f1(pv, t), b = f1(r, t);
+        if (a === b) return; same = false;
+        if (typeof a === 'number' && typeof b === 'number') { const d = b - a;
+          parts.push('<span style="color:' + (d > 0 ? '#C2553A' : '#3d6fb0') + ';">' + (cols.length > 1 ? esc(ttName(t)) + ' ' : '') + (d > 0 ? '▲ +' : '▼ −') + won(Math.abs(d)) + '</span>'); }
+        else parts.push((cols.length > 1 ? esc(ttName(t)) + ' ' : '') + (b ? '새로' : '뺌')); });
+      cols.forEach(t => { const a = g1(pv, t), b = g1(r, t); if (a === b) return; same = false;
+        if (a && b) { const d = b - a; parts.push('<span style="color:' + (d > 0 ? '#C2553A' : '#3d6fb0') + ';">' + (cols.length > 1 ? esc(ttName(t)) + ' ' : '') + '그룹 ' + (d > 0 ? '▲ +' : '▼ −') + won(Math.abs(d)) + '</span>'); }
+        else parts.push((cols.length > 1 ? esc(ttName(t)) + ' ' : '') + '그룹 ' + (b ? '새로' : '뺌')); });
+      if (ev(pv) !== ev(r)) same = false;
+      dif = same ? '<span style="color:#888;">─ 동결</span>' : (parts.length ? parts.join('<br>') : '<span style="color:#888;">평가 단가만 바뀜</span>');
+    }
+    const note = [];
+    if (!pv || pv.daily_fuel !== r.daily_fuel || pv.fuel_name !== r.fuel_name) if (r.daily_fuel) note.push((r.fuel_name || '주유비') + ' ' + won(r.daily_fuel) + '/일');
+    if (!pv || !!pv.insured !== !!r.insured || pv.declared_amt !== r.declared_amt) note.push('4대보험 ' + (r.insured ? '가입 (기본급 ' + won(r.declared_amt) + ')' : '미가입'));
+    if (r.special_fee) note.push('심리(메모) ' + won(r.special_fee));
+    return '<tr class="' + (i ? 'old' : 'now') + '"><td>' + esc(per(r)) + (note.length ? '<div class="small" style="color:#888;">' + esc(note.join(' · ')) + '</div>' : '') + '</td>'
+      + cols.map(t => '<td class="n">' + cellv(r, t) + '</td>').join('') + '<td class="n small">' + esc(ev(r)) + '</td><td class="small">' + dif + '</td></tr>';
+  }).join('');
+  return '<div class="ctl">계약 기록 <span class="small">(계약마다 한 줄 · 지난 기록 그대로)</span>'
+    + '<table class="cthist"><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div>';
+}
 let CT_GTT = null;
 function rateGraph(rs){
   if (!rs.length) return '';
@@ -2377,6 +2425,7 @@ function openCardEdit(){
   $('ct_areas').onchange = () => drawAreaInputs();
   $('ct_lics').innerHTML = ''; CT.lic.forEach(l => addLicRow(l.lic_name, l.lic_no || ''));
   $('ctCard').style.display = 'none'; $('ctEdit').style.display = '';
+  $('ctHist').innerHTML = contractTable(RATES_ALL.filter(x => x.therapist_id === thId).sort((p, q) => String(q.started_on).localeCompare(String(p.started_on))));
   RT_EXTRA = []; drawRateBox(); CT_RT0 = rtSnap();
   $('ctMsg').textContent = '';
 }
