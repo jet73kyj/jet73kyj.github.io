@@ -92,6 +92,9 @@
     .pp table.mt2 { width:100%; border-collapse:collapse; margin-top:4px; }
     .pp table.mt2 th, .pp table.mt2 td { border:0.8px solid #4a4a4a; padding:5px 7px; vertical-align:top; white-space:pre-wrap; font-size:10.5pt; }
     .pp table.mt2 th { background:#f2f6f0; }
+    .pp.pmeet { font-size:10pt; line-height:1.45; } .pp.pmeet h2 { margin-bottom:6px; } .pp.pmeet h3 { margin:8px 0 3px; }
+    .pp.pmeet table.mt2 th, .pp.pmeet table.mt2 td { font-size:9.5pt; padding:3px 6px; line-height:1.45; }
+    .pp.pmeet table.pat td { height:7.5mm; } .pp .pend { page-break-inside:avoid; break-inside:avoid; }
     .pp table.pat td { text-align:center; vertical-align:middle; height:9mm; padding:2px 4px; }
     .pp table.pat th { text-align:center; padding:3px 4px; }
     .pp .lg { text-align:center; margin-top:8px; } .pp .lg img { height:22px; }
@@ -125,7 +128,7 @@ const KST = new Date(Date.now() + 9 * 3600 * 1000);
 const TODAY = KST.toISOString().slice(0, 10);
 let Y = KST.getUTCFullYear(), Q = Math.floor(KST.getUTCMonth() / 3) + 1;
 (function () { const m = /^(\d{4})-(\d)$/.exec(sessionStorage.getItem('nl_qe_per') || ''); if (m) { Y = +m[1]; Q = +m[2]; } })();
-let KIDS = [], KMAP = {}, MEETS = [], OPEN = null, ITEMS = [], WNOTES = null, MFORM = null, DIRTY = new Set(), ME_ID = null;
+let KIDS = [], KMAP = {}, MEETS = [], OPEN = null, ITEMS = [], WNOTES = null, MFORM = null, DIRTY = new Set(), ME_ID = null, ME_NAME = '';
 
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function hm(t){ return t ? String(t).slice(0, 5) : ''; }
@@ -287,7 +290,8 @@ function printSheet(){
   const tm = v.start_hm ? ' ' + v.start_hm + (v.end_hm ? '~' + v.end_hm : '') : '';
   const pre = t => '<div style="white-space:pre-wrap">' + esc(t || '') + '</div>';
   const extra = Math.max(0, Math.ceil(SH.att.length / 2) - 4), hC = Math.max(34, 54 - extra * 9), hD = Math.max(20, 28 - extra * 3);
-  $('pr').innerHTML = '<div class="pp">' + kjHtml() + '<h2>정기회의 결과보고서</h2>'
+  const hgt = (t, mm) => String(t || '').split('\n').length > 6 ? '' : 'height:' + mm + 'mm';
+  $('pr').innerHTML = '<div class="pp pmeet">' + kjHtml() + '<h2>정기회의 결과보고서</h2>'
     + '<div style="font-size:10.5pt;clear:both">기관명 : ' + esc(o.org) + '　　사업명 : ' + esc(o.biz) + '</div>'
     + '<table class="mt2" style="margin-top:6px"><tr><th style="width:14%">회의명</th><td colspan="3">' + esc(v.title) + '</td></tr>'
     + '<tr><th>일시</th><td>' + (v.meet_on ? esc(v.meet_on.replace(/-/g, '. ') + '.' + tm) : '') + '</td><th style="width:10%">장소</th><td style="width:24%">' + esc(v.place) + '</td></tr>'
@@ -295,12 +299,12 @@ function printSheet(){
     + '<h3>참석자 명단 및 서명</h3>'
     + '<table class="mt2 pat">' + ATT_HEAD + attRows(SH.att, 4) + '</table>'
     + '<table class="mt2" style="margin-top:10px">'
-    + '<tr><th style="width:14%">주요 내용</th><td style="height:' + hC + 'mm">' + pre(v.content) + '</td></tr>'
-    + '<tr><th>협의 결과</th><td style="height:' + hD + 'mm">' + pre(v.decision) + '</td></tr>'
-    + '<tr><th>향후 계획</th><td style="height:16mm">' + pre(v.plan) + '</td></tr>'
+    + '<tr><th style="width:14%">주요 내용</th><td style="' + hgt(v.content, hC) + '">' + pre(v.content) + '</td></tr>'
+    + '<tr><th>협의 결과</th><td style="' + hgt(v.decision, hD) + '">' + pre(v.decision) + '</td></tr>'
+    + '<tr><th>향후 계획</th><td style="' + hgt(v.plan, 16) + '">' + pre(v.plan) + '</td></tr>'
     + '<tr><th>집행예산</th><td>' + esc(v.budget || '없음') + '</td></tr></table>'
-    + '<div style="text-align:right;margin-top:10px">작성일 : ' + TODAY.replace(/-/g, '. ') + '.　　작성자 : 　　　　　 (서명)</div>'
-    + '<div class="lg"><img src="img/nl-logo.png" alt=""></div></div>';
+    + '<div class="pend"><div style="text-align:right;margin-top:8px">작성일 : ' + TODAY.replace(/-/g, '. ') + '.　　작성자 : ' + esc(ME_NAME || '　　　　') + '　　(서명)</div>'
+    + '<div class="lg"><img src="img/nl-logo.png" alt=""></div></div></div>';
   const t = document.title; document.title = (v.meet_on || '') + ' 정기회의 결과보고서';
   setTimeout(() => { window.print(); document.title = t; }, 150);
 }
@@ -567,7 +571,7 @@ window.addEventListener('beforeunload', e => { if (DIRTY.size || mfDirty()) { e.
   if (!data || !data.session) { location.replace('index.html'); return; }
   const { data: me, error } = await sb.from('nl_therapists').select('id, name').eq('login_email', data.session.user.email.toLowerCase()).maybeSingle();
   if (error || !me) { $('body').innerHTML = '<div class="card err">직원 표에 이 이메일이 없습니다.</div>'; return; }
-  nlKeep(me.id); ME_ID = Number(me.id);
+  nlKeep(me.id); ME_ID = Number(me.id); ME_NAME = me.name || '';
   if (CAN_SEE.indexOf(ME_ID) < 0) { $('body').innerHTML = '<div class="card err">이 화면을 볼 권한이 없습니다.</div>'; return; }
   $('whoami').textContent = me.name + ' 님으로 로그인됨';
   const kr = await readAll(() => sb.from('nl_children').select('id, name, birth, gender, status').order('id'));
