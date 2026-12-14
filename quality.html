@@ -10,6 +10,8 @@
      ① 표 nl_case_meetings (회의 한 번) · nl_case_meeting_items (분류 · 공유 내용 · 협의 결과 · 사례 아동)
         「업무일지 민원 가져오기」 — nl_work_notes 학부모 · 치료사 민원 (그 분기 · 아직 안 가져온 것 · work_note_id)
         아동 이름은 화면 · 인쇄 모두 「김○○」 (성 + ○)
+     결재란 (2026-12-14) — kjHtml() 인쇄 · kjScreen() 화면 · 칸은 KJ_COLS 한 곳 (담당 · 센터장)
+       ★ 품질평가 문서를 새로 만들 때는 인쇄에 kjHtml() · 작성일을 반드시 넣는다
 -->
 <style>
   :root{ --bg:#F5F4F2; --sf:#FFFFFF; --line:#ECE8E3; --tx:#2F2926; --dim:#A39C95;
@@ -200,7 +202,7 @@ function openHtml(){
   const m = OPEN;
   let h = '<div class="row" style="justify-content:space-between;margin-bottom:6px"><button id="oback">‹ 회의 목록</button>'
     + '<div class="row"><button id="oedit">회의 정보 고치기</button><button id="oprint">인쇄 · PDF</button><button class="red" id="odel">회의 지우기</button></div></div>'
-    + '<table class="skj"><tr><td rowspan="2" class="kl">결<br>재</td><td>담 당</td><td>센터장</td></tr><tr class="s"><td></td><td></td></tr></table>'
+    + kjScreen()
     + '<div style="font-size:15px;font-weight:600;margin:8px 0 2px">' + esc(m.title) + '</div>'
     + '<div class="note">' + dlab(m.meet_on) + (m.start_hm ? ' ' + hm(m.start_hm) + (m.end_hm ? '~' + hm(m.end_hm) : '') : '') + (m.place ? ' · ' + esc(m.place) : '')
     + (m.attendees ? ' · ' + esc(m.attendees) : '') + (m.attendee_cnt ? ' (총 ' + m.attendee_cnt + '명)' : '') + '</div>'
@@ -301,6 +303,11 @@ async function takeWNote(id, b){
   if (ok) { WNOTES = WNOTES.filter(x => x.id !== id); drawMeet(); } else b.disabled = false;
 }
 
+/* ---------- 결재란 — 품질평가 모든 인쇄 문서가 이것을 씀 (평가 자료는 작성일 · 결재가 있어야 인정) ---------- */
+const KJ_COLS = ['담 당', '센터장'];
+function kjHtml(){ return '<table class="kj"><tr><td rowspan="2" class="kl">결<br><br>재</td>' + KJ_COLS.map(c => '<td>' + c + '</td>').join('') + '</tr><tr class="s">' + KJ_COLS.map(() => '<td></td>').join('') + '</tr></table>'; }
+function kjScreen(){ return '<table class="skj"><tr><td rowspan="2" class="kl">결<br>재</td>' + KJ_COLS.map(c => '<td>' + c + '</td>').join('') + '</tr><tr class="s">' + KJ_COLS.map(() => '<td></td>').join('') + '</tr></table>'; }
+
 /* ---------- 인쇄 (양식 27호 차림) ---------- */
 function printMeet(){
   const m = OPEN, d = new Date(m.meet_on + 'T00:00:00Z');
@@ -308,7 +315,7 @@ function printMeet(){
   const rows = ITEMS.map(it => '<tr><th style="width:22%">' + esc(it.category) + (it.category === '사례공유' && it.child_id != null ? '<br><span style="font-weight:400">' + esc(kidLab(it.child_id)) + '</span>' : '') + '</th>'
     + '<td style="width:42%">' + esc(it.share_text) + '</td><td>' + esc(it.result_text) + '</td></tr>').join('');
   $('pr').innerHTML = '<div class="pp">'
-    + '<table class="kj"><tr><td rowspan="2" class="kl">결<br><br>재</td><td>담 당</td><td>센터장</td></tr><tr class="s"><td></td><td></td></tr></table>'
+    + kjHtml()
     + '<h2>' + (d.getUTCMonth() + 1) + '월 정기회의 결과보고서</h2>'
     + '<h3>1. 개요</h3>'
     + '<div>○ 일시 및 장소 : ' + d.getUTCFullYear() + '년 ' + dlab(m.meet_on) + tm + (m.place ? ', ' + esc(m.place) : '') + '</div>'
