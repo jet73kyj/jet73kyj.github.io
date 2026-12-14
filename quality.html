@@ -77,6 +77,7 @@
   .sheet table.st input:focus, .sheet table.st textarea:focus { outline:2px solid var(--camB); background:#FFFBF5; }
   .sheet table.att td { text-align:center; height:34px; }
   .sheet .sh3 { font-weight:600; margin:16px 0 0; font-size:14px; }
+  .sheet table.att input { padding:3px 2px; }
   .apick { display:flex; flex-wrap:wrap; gap:6px 14px; padding:8px 10px; background:#FBF5EE; border-radius:8px; margin-top:6px; font-size:13px; }
   .stop { display:flex; gap:8px; justify-content:flex-end; align-items:center; margin-bottom:10px; }
   @media print {
@@ -206,21 +207,18 @@ function attRows(list, minRows){
 }
 const ATT_HEAD = '<tr><th style="width:6%">번호</th><th style="width:11%">직종</th><th style="width:11%">이름</th><th>서명</th><th style="width:6%">번호</th><th style="width:11%">직종</th><th style="width:11%">이름</th><th>서명</th></tr>';
 function drawSheet(){
-  const v = SH.v, names = new Set(SH.att.map(p => p.name));
-  const staffNames = new Set(STAFF.map(t => t.name));
-  const others = SH.att.filter(p => !staffNames.has(p.name));
+  const v = SH.v;
+  SH.slots = Math.max(SH.slots || 8, Math.ceil(SH.att.length / 2) * 2, 8);
   $('tb').innerHTML =
-    '<div class="stop"><span class="msg" id="smsg"></span><button id="sclose">닫기</button><button id="sprint">인쇄</button><button class="pri" id="ssave">' + (SH.dirty || !SH.id ? '저장 전' : '✓ 저장됨') + '</button></div>'
+    '<div class="stop"><span class="msg" id="smsg"></span>' + (SH.id ? '<button class="red" id="sdel">이 회의 지우기</button>' : '') + '<button id="sclose">닫기</button><button id="sprint">인쇄</button><button class="pri" id="ssave">' + (SH.dirty || !SH.id ? '저장 전' : '✓ 저장됨') + '</button></div>'
     + '<div class="sheet">' + kjScreen() + '<h2>서비스 제공 관련 정기회의 결과보고서</h2>'
     + '<table class="st">'
     + '<tr><th style="width:14%">회의명</th><td colspan="3"><input id="s_ti" maxlength="60" value="' + esc(v.title) + '"></td></tr>'
     + '<tr><th>일시</th><td><div class="row" style="flex-wrap:nowrap"><input type="date" id="s_on" value="' + esc(v.meet_on) + '" style="width:150px"><input type="time" id="s_s" value="' + esc(v.start_hm) + '" style="width:105px">~<input type="time" id="s_e" value="' + esc(v.end_hm) + '" style="width:105px"></div></td>'
     + '<th style="width:10%">장소</th><td style="width:22%"><input id="s_pl" maxlength="40" value="' + esc(v.place) + '" placeholder="상담실"></td></tr>'
-    + '<tr><th>참석 인원</th><td colspan="3" id="s_cnt">' + (SH.att.length ? '총 ' + SH.att.length + '명' : '아래에서 참석한 분을 체크해 주세요') + '</td></tr></table>'
-    + '<div class="sh3">참석자 명단 및 서명</div>'
-    + '<div class="apick">' + staffOn(v.meet_on, names).map(t => '<label><input type="checkbox" class="sat" value="' + esc(t.name) + '" data-job="' + esc(t.job) + '"' + (names.has(t.name) ? ' checked' : '') + '> ' + esc(t.job) + ' ' + esc(t.name) + '</label>').join('')
-    + '<label style="flex:1 1 220px">그 밖 <input id="s_oth" maxlength="120" style="width:75%" value="' + esc(attText(others)) + '" placeholder="외부 강사 ○○○ (쉼표로 나눔)"></label></div>'
-    + '<table class="st att">' + ATT_HEAD + attRows(SH.att, 4) + '</table>'
+    + '<tr><th>참석 인원</th><td colspan="3" id="s_cnt">' + (SH.att.length ? '총 ' + SH.att.length + '명' : '아래 표에 참석한 분을 적어 주세요') + '</td></tr></table>'
+    + '<div class="row" style="justify-content:space-between;margin-top:16px"><span class="sh3" style="margin:0">참석자 명단 및 서명</span><button id="s_addrow" style="font-size:12px;padding:3px 10px">＋ 줄 더하기</button></div>'
+    + '<table class="st att" style="margin-top:6px">' + ATT_HEAD + attEditRows() + '</table>'
     + '<table class="st">'
     + '<tr><th style="width:14%">주요 내용</th><td><textarea id="s_ct" maxlength="4000" style="min-height:120px" placeholder="이용자 만족도 · 민원사항 · 사례공유 · 서비스 운영 (아동은 김○○처럼)">' + esc(v.content) + '</textarea>'
     + '<div style="text-align:right"><button id="s_wn" style="font-size:12px;padding:3px 10px">업무일지 민원 넣기</button></div></td></tr>'
@@ -230,12 +228,19 @@ function drawSheet(){
     + '<div class="note" style="margin-top:8px">아동 · 보호자 실명은 적지 말아 주세요. 인쇄하면 서명 칸은 빈칸으로 나옵니다.</div></div>';
   bindSheet();
 }
+function attEditRows(){
+  let r = '';
+  const cell = k => { const p = SH.att[k] || { job: '', name: '' };
+    return '<td>' + (k + 1) + '</td><td><input class="aj" data-k="' + k + '" maxlength="12" value="' + esc(p.job) + '" placeholder="직종" style="text-align:center"></td>'
+      + '<td><input class="an" data-k="' + k + '" maxlength="12" value="' + esc(p.name) + '" placeholder="이름" style="text-align:center"></td><td></td>'; };
+  for (let i = 0; i < SH.slots; i += 2) r += '<tr>' + cell(i) + cell(i + 1) + '</tr>';
+  return r;
+}
 function staffOn(day, keep){
   return STAFF.filter(t => !t.left || t.left >= (day || TODAY) || (keep && keep.has(t.name)));
 }
 function writerName(){
-  const live = new Set(staffOn(SH.v.meet_on).map(t => t.name));
-  const a = SH.att.find(p => p.job === '행정' && live.has(p.name));
+  const a = SH.att.find(p => p.job.replace(/\s/g, '').indexOf('행정') >= 0);
   if (a) return a.name;
   const w = staffOn(TODAY).find(t => t.job === '행정');
   return w ? w.name : (ME_NAME || '　　　　');
@@ -244,21 +249,26 @@ function shRead(){
   const v = SH.v;
   v.title = $('s_ti').value; v.meet_on = $('s_on').value; v.start_hm = $('s_s').value; v.end_hm = $('s_e').value; v.place = $('s_pl').value;
   v.content = $('s_ct').value; v.decision = $('s_dc').value; v.plan = $('s_pn').value; v.budget = $('s_bd').value;
-  const picked = Array.from(document.querySelectorAll('.sat')).filter(c => c.checked).map(c => ({ job: c.dataset.job, name: c.value }));
-  const pickedNames = new Set(picked.map(p => p.name));
-  SH.att = picked.concat(attParse($('s_oth').value).filter(p => !pickedNames.has(p.name)));
+  const js = document.querySelectorAll('.aj'), ns = document.querySelectorAll('.an'), out = [];
+  ns.forEach((n, i) => { const nm = n.value.replace(/[,]/g, ' ').trim(), jb = (js[i] ? js[i].value : '').replace(/[,]/g, ' ').trim(); if (nm) out.push({ job: jb.replace(/\s+/g, ''), name: nm.replace(/\s+/g, '') }); });
+  SH.att = out;
 }
 function shMark(){ SH.dirty = true; const b = $('ssave'); if (b) b.textContent = '저장 전'; $('smsg').textContent = ''; }
 function bindSheet(){
   ['s_ti','s_s','s_e','s_pl','s_ct','s_dc','s_pn','s_bd'].forEach(id => $(id).oninput = shMark);
   $('s_on').onchange = () => { shRead(); shMark(); drawSheet(); SH.dirty = true; $('ssave').textContent = '저장 전'; };
-  const redrawAtt = () => { shRead(); shMark(); const st = document.querySelector('.sheet table.att'); st.innerHTML = ATT_HEAD + attRows(SH.att, 4);
-    $('s_cnt').textContent = SH.att.length ? '총 ' + SH.att.length + '명' : '아래에서 참석한 분을 체크해 주세요'; };
-  document.querySelectorAll('.sat').forEach(c => c.onchange = redrawAtt);
-  $('s_oth').oninput = redrawAtt;
+  const attIn = () => { shRead(); shMark(); $('s_cnt').textContent = SH.att.length ? '총 ' + SH.att.length + '명' : '아래 표에 참석한 분을 적어 주세요'; };
+  document.querySelectorAll('.aj, .an').forEach(x => x.oninput = attIn);
+  $('s_addrow').onclick = () => { shRead(); SH.slots = (SH.slots || 8) + 2; const d = SH.dirty; drawSheet(); SH.dirty = d; if (d) $('ssave').textContent = '저장 전'; };
   $('sclose').onclick = () => { if (!leaveOk()) return; SH = null; FORM = ''; draw(); };
   $('sprint').onclick = () => { shRead(); if (SH.dirty && !confirm('저장하지 않은 칸이 있습니다. 화면에 적힌 그대로 인쇄할까요? (인쇄 뒤 저장을 꼭 눌러 주세요)')) return; printSheet(); };
   $('ssave').onclick = saveSheet;
+  if ($('sdel')) $('sdel').onclick = async () => {
+    if (!confirm(Y + '년 ' + Q + '분기 정기회의를 지웁니다. 지운 뒤에는 되살릴 수 없습니다. 지울까요?')) return;
+    const { data, error } = await sb.from('nl_case_meetings').delete().eq('id', SH.id).select('id');
+    if (error || !data || !data.length) { alert('지우지 못했습니다.\n' + (error ? error.message : '지운 줄을 돌려받지 못했습니다')); return; }
+    MEETS = MEETS.filter(x => x.id !== SH.id); SH = null; FORM = ''; draw();
+  };
   $('s_wn').onclick = addWNotes;
 }
 async function saveSheet(){
