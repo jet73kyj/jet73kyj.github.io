@@ -234,7 +234,8 @@ function staffOn(day, keep){
   return STAFF.filter(t => !t.left || t.left >= (day || TODAY) || (keep && keep.has(t.name)));
 }
 function writerName(){
-  const a = SH.att.find(p => p.job === '행정');
+  const live = new Set(staffOn(SH.v.meet_on).map(t => t.name));
+  const a = SH.att.find(p => p.job === '행정' && live.has(p.name));
   if (a) return a.name;
   const w = staffOn(TODAY).find(t => t.job === '행정');
   return w ? w.name : (ME_NAME || '　　　　');
@@ -313,7 +314,7 @@ function printSheet(){
     + '<tr><th>협의 결과</th><td style="' + hgt(v.decision, hD) + '">' + pre(v.decision) + '</td></tr>'
     + '<tr><th>향후 계획</th><td style="' + hgt(v.plan, 16) + '">' + pre(v.plan) + '</td></tr>'
     + '<tr><th>집행예산</th><td>' + esc(v.budget || '없음') + '</td></tr></table>'
-    + '<div class="pend"><div style="text-align:right;margin-top:8px">작성일 : ' + TODAY.replace(/-/g, '. ') + '.　　작성자 : ' + esc(writerName()) + '　　(서명)</div>'
+    + '<div class="pend"><div style="text-align:right;margin-top:8px">작성자 : ' + esc(writerName()) + '　　(서명)</div>'
     + '<div class="lg"><img src="img/nl-logo.png" alt=""></div></div></div>';
   const t = document.title; document.title = (v.meet_on || '') + ' 정기회의 결과보고서';
   setTimeout(() => { window.print(); document.title = t; }, 150);
