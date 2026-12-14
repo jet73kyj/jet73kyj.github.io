@@ -428,6 +428,7 @@
       </div>
       <button id="rtSave" class="addb">저장</button>
     </div>
+    <div style="display:flex;justify-content:flex-end;margin-top:8px;"><button id="rtSave2" type="button" class="addb" style="width:auto !important;margin:0 !important;">계약 지급단가 저장</button></div>
     <div id="rtNow" style="font-size:12.5px;color:#666;margin-top:8px;"></div>
     <div id="rtMsg" class="out" style="display:none;"></div>
     <!-- 학부모 수업료 (1회) — nl_therapist_fees · 원장님만 · 지급 단가와 따로 저장 (2026-11-05) -->
@@ -440,8 +441,8 @@
         <div><label for="pf50">50분</label><input id="pf50" data-won type="text" inputmode="numeric" placeholder="비우면 ×1.25" style="width:100px;"></div>
         <div><label for="pf60">60분</label><input id="pf60" data-won type="text" inputmode="numeric" placeholder="비우면 ×1.5" style="width:100px;"></div>
         <div><label for="pfx">발추 (1회)</label><input id="pfx" data-won type="text" inputmode="numeric" placeholder="없으면 비움" style="width:100px;"></div>
-        <button id="pfSave" class="addb">학부모 수업료 저장</button>
       </div>
+      <div style="display:flex;justify-content:flex-end;margin-top:8px;"><button id="pfSave" class="addb" style="width:auto !important;margin:0 !important;">학부모 수업료 저장</button></div>
       <div id="pfNow" style="font-size:12.5px;color:#666;margin-top:8px;"></div>
       <div id="pfMsg" class="out" style="display:none;"></div>
     </div>
@@ -2254,7 +2255,7 @@ function initCard(){
   $('ct_memoClr').onclick = () => { if (!$('ct_memo').value || confirm('메모를 지울까요? (「저장」을 눌러야 지워집니다)')) $('ct_memo').value = ''; };
   $('ctSave').onclick = saveCard;
 }
-function rtSnap(){ return ['rt_fee','rt_grp','rt_fuel','rt_fname','rt_ins','rt_dec','rt_ev1','rt_ev2','rt_ev3','rt_ev4'].map(i => $(i).value).join('|')
+function rtSnap(){ return ['rt_from','rt_to','rt_fee','rt_grp','rt_fuel','rt_fname','rt_ins','rt_dec','rt_ev1','rt_ev2','rt_ev3','rt_ev4'].map(i => $(i).value).join('|')
   + '|' + areaVals().map(a => a.therapy_type_id + ':' + a.fee + '/' + a.group_fee + '/' + a.share_pct).join(','); }
 // 퇴사 뒤 상태 글 — 다음 날부터 14일은 기록지만, 그 뒤는 막힘 (서버 nl_me 와 같은 셈)
 function leftNote(d){
@@ -2429,9 +2430,22 @@ function openCardEdit(){
   $('ct_lics').innerHTML = ''; CT.lic.forEach(l => addLicRow(l.lic_name, l.lic_no || ''));
   $('ctCard').style.display = 'none'; $('ctEdit').style.display = '';
   $('ctHist').innerHTML = contractTable(RATES_ALL.filter(x => x.therapist_id === thId).sort((p, q) => String(q.started_on).localeCompare(String(p.started_on))));
-  RT_EXTRA = []; drawRateBox(); CT_RT0 = rtSnap();
+  RT_EXTRA = []; drawRateBox(); CT_RT0 = rtSnap(); rt2State();
   $('ctMsg').textContent = '';
 }
+// 계약 지급단가 단추 (2026-12-14 은정님) — 아래 「저장」과 같은 일 · 단가가 바뀌면 「저장 전」
+function rt2State(busy){
+  const b = $('rtSave2'); if (!b) return;
+  let ch = false; try { ch = rtSnap() !== CT_RT0; } catch (e) {}
+  b.textContent = busy ? '저장 중…' : ch ? '💾 계약 지급단가 저장 전' : '✓ 저장됨';
+  b.style.background = busy ? '#eee' : ch ? '#fff' : '#3c7a4a'; b.style.color = ch || busy ? '#2F2926' : '#fff';
+}
+(function(){
+  const box = $('rtBox'); if (!box) return;
+  const on = e => { if (!e.target.closest('#pfBox')) setTimeout(() => rt2State(), 0); };
+  box.addEventListener('input', on); box.addEventListener('change', on); box.addEventListener('click', on);
+  $('rtSave2').onclick = async () => { rt2State(true); await saveCard(); rt2State(); };
+})();
 async function saveCard(){
   const v = id => $(id).value.trim();
   const rrn = rrnFmt(v('ct_rrn')), acc = v('ct_acc');
