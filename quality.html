@@ -6,7 +6,7 @@
 <title>품질평가 - 나무링크</title>
 <!-- 품질평가 (2026-12-14 은정님) — 2027년도 사회서비스 품질평가 (지표 적용 2025.1.1.~2026.12.31.)
      메뉴 「일정」 묶음 · 보기 · 쓰기 = 원장님(8) · 행정(19) (서버 잠금도 같음)
-     갈래 ① 정기회의 (C3.2 · 양식 27호) ② 모니터링 (C3.3) ③ 교육 (A1.1 · A1.3 · C3.4) ④ 정서·사회성 (D4.1)
+     갈래 ⓪ 배점표 (SC 지표 표 · 상태 nl_qe_status) · ① 정기회의 (C3.2 · 양식 27호) ② 모니터링 (C3.3) ③ 교육 (A1.1 · A1.3 · C3.4) ④ 정서·사회성 (D4.1)
      ① 표 nl_case_meetings (회의 한 번) · nl_case_meeting_items (분류 · 공유 내용 · 협의 결과 · 사례 아동)
         「업무일지 민원 가져오기」 — nl_work_notes 학부모 · 치료사 민원 (그 분기 · 아직 안 가져온 것 · work_note_id)
         아동 이름은 화면 · 인쇄 모두 「김○○」 (성 + ○)
@@ -91,11 +91,11 @@ const KEY_ = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZ
 const sb = window.supabase.createClient(URL_, KEY_, { auth: { storage: nlStore, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
 const $ = id => document.getElementById(id);
 const CAN_SEE = [8, 19];
-const TABS = [['meet', '① 정기회의 (C3.2)'], ['moni', '② 모니터링 (C3.3)'], ['edu', '③ 교육 (A1 · C3.4)'], ['emo', '④ 정서·사회성 (D4.1)']];
+const TABS = [['score', '⓪ 배점표'], ['meet', '① 정기회의 (C3.2)'], ['moni', '② 모니터링 (C3.3)'], ['edu', '③ 교육 (A1 · C3.4)'], ['emo', '④ 정서·사회성 (D4.1)']];
 const CATS = ['이용자 만족도', '민원사항', '사례공유', '서비스 운영', '교육·공지', '기타'];
 const WD = ['일', '월', '화', '수', '목', '금', '토'];
-let TAB = sessionStorage.getItem('nl_qe_tab') || 'meet';
-if (!TABS.some(t => t[0] === TAB)) TAB = 'meet';
+let TAB = sessionStorage.getItem('nl_qe_tab') || 'score';
+if (!TABS.some(t => t[0] === TAB)) TAB = 'score';
 const KST = new Date(Date.now() + 9 * 3600 * 1000);
 const TODAY = KST.toISOString().slice(0, 10);
 let Y = KST.getUTCFullYear(), Q = Math.floor(KST.getUTCMonth() / 3) + 1;
@@ -125,7 +125,8 @@ function draw(){
   $('pv').onclick = () => { if (!leaveOk()) return; Q--; if (Q < 1) { Q = 4; Y--; } OPEN = null; MFORM = null; DIRTY.clear(); loadMeet(); };
   $('nx').onclick = () => { if (!leaveOk()) return; Q++; if (Q > 4) { Q = 1; Y++; } OPEN = null; MFORM = null; DIRTY.clear(); loadMeet(); };
   document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { if (!leaveOk()) return; TAB = b.dataset.t; DIRTY.clear(); MFORM = null; draw(); });
-  if (TAB === 'meet') drawMeet();
+  if (TAB === 'score') drawScore();
+  else if (TAB === 'meet') drawMeet();
   else { $('tb').innerHTML = '<div class="note" style="margin-bottom:10px">' + ({
     moni: '2026 하반기 학부모 모니터링(상·하반기 각 1회) — 설문지를 인쇄해 받고, 결과보고서에 정리합니다. 결과를 넣고 셈하는 칸은 다음 차례에 만듭니다.',
     edu: '규정 공유(해마다 1회) · 안전교육(참석 90% 이상) · 인권교육(참석 80% 이상 · 외부 교육 또는 인권위 위촉 강사) — 결과보고서와 참석자 서명 명부를 인쇄합니다.',
@@ -315,6 +316,109 @@ async function takeWNote(id, b){
     share_text: '(' + dlab(n.note_date).replace(/\(.\)/, '') + ') ' + who + ' 민원' + (n.child_id != null ? ' · ' + kidLab(n.child_id) : '') + '\n' + (n.content || ''),
     result_text: [n.result, n.improve].filter(Boolean).join('\n') || null });
   if (ok) { WNOTES = WNOTES.filter(x => x.id !== id); drawMeet(); } else b.disabled = false;
+}
+
+/* ---------- ⓪ 배점표 — 2027년도 품질평가 지표 25개 + 자율형 (편람 9~10쪽) ----------
+   per 적용 기간 · doc 필요 서류(양식) · nl 나무링크 연결 · todo 12/31 전 실제로 할 일 · kind 정량/정성/자동/별도
+   상태는 nl_qe_status (code · status · memo) — 자동 · 별도조사는 상태를 안 받음 */
+const SC = [
+  { a:'A. 기관운영', code:'A1.1', nm:'운영규정 및 지침', pt:4, per:'2025~2026', kind:'정량+정성', doc:'운영규정(01) · 윤리강령(02) · 안전관리지침(03) · 개인정보처리방침 13항목(04) · 복리후생(05) · 고충처리(06) · 문서관리(07) · 직원 공유 교육 결과보고서', nl:'서식 화면에 보관', todo:'2026 규정 공유 교육 (서명 · 사진)' },
+  { a:'A. 기관운영', code:'A1.2', nm:'회계관리', pt:2, per:'2025~2026', kind:'정량', doc:'서비스별 정부지원금 통장 · 수입·지출 장부 · 세입세출결산서 · 공개 증빙(게시 사진)', nl:'세무 (결의서 · 현금출납부 · 결산표)', todo:'2025 결산서 게시 사진 확인' },
+  { a:'A. 기관운영', code:'A1.3', nm:'시설 및 이용자 안전관리', pt:3, per:'2025~2026', kind:'정량', doc:'배상 · 산재(상해)보험 증권 · 비상연락체계(08) · 안전교육 결과보고서(09) · 참석률 90%', nl:'', todo:'2026 안전교육 (참석 90%)' },
+  { a:'B. 제공인력', code:'B1.1', nm:'노무관리', pt:2, per:'2025~2026', kind:'정량', doc:'근로(위탁)계약서 · 개인정보 동의서(10) · 급여내역 · 4대보험 · 퇴직금 · 건강검진 (프리랜서는 계약 · 서명만)', nl:'수수료 정산 위탁계약 · 급여명세서', todo:'' },
+  { a:'B. 제공인력', code:'B1.2', nm:'복리후생 및 고충처리', pt:3, per:'2025~2026', kind:'정량', doc:'포상 · 복지 지급내역 · 고충 접수·처리대장(15 · 16) · 처리결과 회신(서명) · 제공인력 인권보장(이용자 안내 · 직원 교육)', nl:'업무일지 「치료사 민원」 · 처리 결과', todo:'이용자께 제공인력 인권존중 안내문 · 문자' },
+  { a:'B. 제공인력', code:'B2.1', nm:'제공인력 근속비율', pt:3, per:'2025~2026', kind:'자동', doc:'전자바우처 자동 산출', nl:'', todo:'' },
+  { a:'B. 제공인력', code:'B2.2', nm:'제공인력 교육', pt:3, per:'2026', kind:'정량', doc:'교육수료증 (1인 10시간 이상 · 90%) — 법정의무교육은 안 셈', nl:'', todo:'선생님별 2026 수료증 모으기 · 모자란 시간 채우기' },
+  { a:'B. 제공인력', code:'B2.3', nm:'제공인력 경력', pt:2, per:'2026', kind:'정량', doc:'졸업 · 경력 · 재직증명서 · 4대보험 자격득실 (교육+현장 5년 또는 현장 3년 · 80%)', nl:'', todo:'' },
+  { a:'C. 서비스 제공', code:'C1.1', nm:'사업계획 및 평가, 환류', pt:5, per:'2025~2026', kind:'정량+정성', doc:'2025 · 2026 사업계획서(17) · 사업평가 결과보고서(18) · 2026 · 2027 계획서에 평가 반영', nl:'통계 화면 (아동 · 매출 · 선생님)', todo:'2026 사업평가는 1월에 가능' },
+  { a:'C. 서비스 제공', code:'C1.2', nm:'서비스 정보게시', pt:1, per:'2025~2026', kind:'정량', doc:'안내자료(리플릿 · 배너) · 온라인 게시 — 기관명 · 사업명 · 대상 · 내용 · 연락처 · 비용 6항목', nl:'소식(블로그)', todo:'블로그 글에 6항목 · 비용 있는지' },
+  { a:'C. 서비스 제공', code:'C2.1', nm:'초기상담 및 제공계획 수립', pt:5, per:'2025~2026', kind:'정량', doc:'초기상담 기록지(19) · 제공계획서(20)에 상담 결과 반영 · 사전검사(2026 신규 아동)', nl:'초기 상담지 · 아동 메모 · 평가 · 제공계획서', todo:'2026 신규 아동 사전검사 점검' },
+  { a:'C. 서비스 제공', code:'C2.2', nm:'서비스 제공계약', pt:3, per:'2025~2026', kind:'정량', doc:'제공(이용)계약서(22) · 이용자 개인정보 동의서(23) · 이름 + 서명/날인 · 계획서 첨부', nl:'', todo:'' },
+  { a:'C. 서비스 제공', code:'C2.3', nm:'계획적인 서비스 제공', pt:4, per:'2025~2026', kind:'정량', doc:'계약서 · 계획서 · 제공기록지 일치 (횟수 · 인력 · 내용) · 변경계약서(24)', nl:'기록지 점검 · 변경계약서 표시', todo:'' },
+  { a:'C. 서비스 제공', code:'C2.4', nm:'서비스 제공기록 관리', pt:3, per:'2025~2026', kind:'정량', doc:'제공기록지(25) — 이름 · 생년월일 · 인력 · 내용 · 일시 · 서명 + 특이사항(종합의견)', nl:'발달재활 기록지 · 특이사항', todo:'' },
+  { a:'C. 서비스 제공', code:'C3.1', nm:'이용자 불만처리', pt:2, per:'2025~2026', kind:'정량', doc:'불만 접수·처리대장 · 결과 회신(문자 · 서명) (26) — 1건도 없으면 0점', nl:'업무일지 「학부모 민원」 · 처리 결과', todo:'' },
+  { a:'C. 서비스 제공', code:'C3.2', nm:'서비스 정기회의', pt:4, per:'2026', kind:'정량+정성', doc:'분기마다 회의 결과보고서(27) · 참석자 명단(서명) · 사진', nl:'① 정기회의 (민원 · 사례 끌어오기)', todo:'4분기 정기회의 열기' },
+  { a:'C. 서비스 제공', code:'C3.3', nm:'서비스 모니터링', pt:5, per:'2025~2026', kind:'정량+정성', doc:'상 · 하반기 설문(28) · 결과보고서(29) · 결과 활용(회의 · 교육 · 계획)', nl:'② 모니터링', todo:'2026 하반기 설문 받기' },
+  { a:'C. 서비스 제공', code:'C3.4', nm:'이용자 인권보장', pt:4, per:'2026', kind:'정량', doc:'PC 비밀번호 · 보안 프로그램 · 서류함 잠금 · 자기결정권 고지(계약서) · 인권교육 80% (외부 또는 인권위 강사)', nl:'', todo:'2026 인권교육 · PC · 서류함 점검' },
+  { a:'C. 서비스 제공', code:'C3.5', nm:'서비스 종결', pt:3, per:'2026', kind:'정량', doc:'종료 안내(30) · 사후검사(만족도) · 종료 상담 · 종결 보고서(31)', nl:'중간 · 종결 보고서 · 아동 종결 사유', todo:'2026 종결 아동 서류 점검' },
+  { a:'D. 서비스 성과', code:'D1.1', nm:'이용자 유지율', pt:5, per:'2025~2026', kind:'자동', doc:'전자바우처 자동 산출', nl:'', todo:'' },
+  { a:'D. 서비스 성과', code:'D2.1', nm:'이용자 만족도', pt:20, per:'2025~2026', kind:'별도', doc:'조사 전문기관 유선조사 (보호자 15명 이내)', nl:'', todo:'' },
+  { a:'D. 서비스 성과', code:'D3.1', nm:'제공인력 및 서비스 제공환경', pt:5, per:'2025~2026', kind:'별도', doc:'조사 전문기관 유선조사 (제공인력 2명)', nl:'', todo:'' },
+  { a:'D. 서비스 성과', code:'D4.1', nm:'정서 안정 및 사회성 발달', pt:5, per:'2026', kind:'정성', doc:'측정도구 · 사전·사후 검사 결과지 (3개월 · 10회 이상 아동 10명 · 향상 50% 이상 5점) — 조작 시 F등급', nl:'④ 정서·사회성 · 평가보고서', todo:'사전 · 사후 검사 결과 모으기' },
+  { a:'E. 현장평가단', code:'E1.1', nm:'기관장의 품질향상 노력', pt:2, per:'평가 당일', kind:'정성', doc:'기관장 인터뷰 (전문성 · 적극성 · 의사소통 · 리더십 · 인력관리)', nl:'', todo:'' },
+  { a:'E. 현장평가단', code:'E1.2', nm:'평가자료 수준', pt:2, per:'평가 당일', kind:'정성', doc:'증빙자료의 질 — 지표별로 묶어 두기', nl:'이 화면 인쇄 서류', todo:'' },
+  { a:'F. 자율형(선택)', code:'F1', nm:'서비스 성과관리 우수사례', pt:0, per:'2026', kind:'정성', doc:'성과관리 계획서 · 측정도구 · 변화 기록 · 성과평가 결과보고서 (점수에 안 들어감 · 인센티브)', nl:'', todo:'' }
+];
+const SCST = ['확인 전', '있음', '일부', '없음'];
+let SCS = {}, SCDIRTY = new Set();
+function scFixed(r){ return r.kind === '자동' || r.kind === '별도' || r.a.indexOf('E.') === 0; }
+async function loadScore(){
+  const { data, error } = await sb.from('nl_qe_status').select('code, status, memo, updated_at');
+  if (error) { $('tb').innerHTML = '<div class="err">배점표 상태를 읽지 못했습니다. ' + esc(error.message) + '</div>'; return false; }
+  SCS = {}; (data || []).forEach(r => { SCS[r.code] = r; }); return true;
+}
+function scSum(){
+  let tot = 0, got = 0, half = 0, fixed = 0, unk = 0;
+  SC.forEach(r => { if (!r.pt) return; tot += r.pt; if (scFixed(r)) { fixed += r.pt; return; }
+    const st = (SCS[r.code] || {}).status || '확인 전'; if (st === '있음') got += r.pt; else if (st === '일부') half += r.pt / 2; else if (st === '확인 전') unk += r.pt; });
+  return { tot, got, half, fixed, unk };
+}
+async function drawScore(){
+  if (!SCS.__loaded) { $('tb').innerHTML = '<div class="dim">불러오는 중…</div>'; if (!(await loadScore())) return; SCS.__loaded = true; }
+  const m = scSum();
+  let h = '<div class="row" style="justify-content:space-between;margin-bottom:8px"><span class="note">지표 25개 · 100점 (+ 자율형) · 상태를 눌러 바로 저장 · 메모는 칸을 벗어나면 저장</span><button id="scprint">배점표 인쇄</button></div>'
+    + '<div class="row" style="gap:16px;margin-bottom:12px;font-size:13px">'
+    + '<span>서류 「있음」 <b>' + m.got + '점</b></span><span>「일부」 어림 <b>' + m.half + '점</b></span><span class="dim">확인 전 ' + m.unk + '점</span><span class="dim">자동 · 별도조사 · 현장 ' + m.fixed + '점 (서류로 못 정함)</span></div>'
+    + '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12.5px;min-width:980px">'
+    + '<tr style="background:var(--camL)">' + ['지표', '배점', '기간', '필요 서류 (양식)', '나무링크', '12/31 전 할 일', '상태', '메모'].map(x => '<th style="text-align:left;padding:7px 6px;border-bottom:1px solid var(--camB);white-space:nowrap">' + x + '</th>').join('') + '</tr>';
+  let lastA = '';
+  SC.forEach(r => {
+    if (r.a !== lastA) { h += '<tr><td colspan="8" style="padding:9px 6px 4px;font-weight:600;color:var(--cam)">' + esc(r.a) + '</td></tr>'; lastA = r.a; }
+    const st = (SCS[r.code] || {}).status || '확인 전', memo = (SCS[r.code] || {}).memo || '';
+    const stc = { '있음': '#2e7d32', '일부': '#B07A4A', '없음': '#c62828', '확인 전': '#A39C95' }[st];
+    h += '<tr style="border-top:1px solid #F0EEEA;vertical-align:top">'
+      + '<td style="padding:7px 6px;white-space:nowrap"><b>' + r.code + '</b> ' + esc(r.nm) + '<div class="note">' + r.kind + '</div></td>'
+      + '<td style="padding:7px 6px;text-align:center">' + (r.pt || '선택') + '</td>'
+      + '<td style="padding:7px 6px;white-space:nowrap">' + r.per + '</td>'
+      + '<td style="padding:7px 6px;line-height:1.55">' + esc(r.doc) + '</td>'
+      + '<td style="padding:7px 6px;line-height:1.55">' + esc(r.nl || '—') + '</td>'
+      + '<td style="padding:7px 6px;line-height:1.55' + (r.todo ? ';color:#c62828;font-weight:600' : '') + '">' + esc(r.todo || '—') + '</td>'
+      + '<td style="padding:7px 6px;white-space:nowrap">' + (scFixed(r) ? '<span class="note">' + (r.kind === '자동' ? '자동 산출' : r.kind === '별도' ? '별도 조사' : '평가 당일') + '</span>'
+          : SCST.map(x => '<button data-sc="' + r.code + '" data-st="' + x + '" style="padding:3px 7px;font-size:12px;margin:0 2px 3px 0;' + (x === st ? 'background:' + stc + ';color:#fff;border-color:' + stc : '') + '">' + x + '</button>').join('')) + '</td>'
+      + '<td style="padding:7px 6px"><input data-scm="' + r.code + '" maxlength="500" value="' + esc(memo) + '" style="width:170px" placeholder="빠진 것 · 보관 위치"></td></tr>';
+  });
+  h += '</table></div><div class="note" style="margin-top:8px">점수는 어림입니다 (「있음」 = 배점 그대로, 「일부」 = 절반). 정성 평가 · 표본 확인은 현장평가위원이 정합니다.</div>';
+  $('tb').innerHTML = h;
+  $('scprint').onclick = printScore;
+  document.querySelectorAll('[data-sc]').forEach(b => b.onclick = () => scSave(b.dataset.sc, { status: b.dataset.st }, b));
+  document.querySelectorAll('[data-scm]').forEach(inp => {
+    inp.oninput = () => SCDIRTY.add(inp.dataset.scm);
+    inp.onblur = () => { if (SCDIRTY.has(inp.dataset.scm)) scSave(inp.dataset.scm, { memo: inp.value.trim() || null }, inp); };
+  });
+}
+async function scSave(code, patch, el){
+  const cur = SCS[code] || {};
+  const row = Object.assign({ code: code, status: cur.status || '확인 전', memo: cur.memo || null }, patch, { updated_by: ME_ID, updated_at: new Date().toISOString() });
+  if (el) el.disabled = true;
+  const { data, error } = await sb.from('nl_qe_status').upsert(row, { onConflict: 'code' }).select('code, status, memo, updated_at');
+  if (el) el.disabled = false;
+  if (error || !data || !data.length) { alert('저장하지 못했습니다.\n' + (error ? error.message : '저장된 줄을 돌려받지 못했습니다')); return; }
+  SCS[code] = data[0]; SCDIRTY.delete(code);
+  if (patch.status) drawScore();
+}
+function printScore(){
+  const m = scSum();
+  let rows = '', lastA = '';
+  SC.forEach(r => {
+    if (r.a !== lastA) { rows += '<tr><th colspan="6" style="text-align:left">' + esc(r.a) + '</th></tr>'; lastA = r.a; }
+    const st = scFixed(r) ? (r.kind === '자동' ? '자동' : r.kind === '별도' ? '별도조사' : '평가 당일') : ((SCS[r.code] || {}).status || '확인 전');
+    rows += '<tr><td style="width:19%"><b>' + r.code + '</b> ' + esc(r.nm) + '</td><td style="width:6%;text-align:center">' + (r.pt || '선택') + '</td><td style="width:35%;font-size:9pt">' + esc(r.doc) + '</td>'
+      + '<td style="width:18%;font-size:9pt">' + esc(r.todo || '') + '</td><td style="width:9%;text-align:center">' + st + '</td><td style="font-size:9pt">' + esc((SCS[r.code] || {}).memo || '') + '</td></tr>';
+  });
+  prDoc('2027년도 사회서비스 품질평가 배점표 · 준비 현황',
+    '<div style="margin-top:6px;font-size:10pt">지표 적용 2025.1.1.~2026.12.31. · 서류 「있음」 ' + m.got + '점 · 「일부」 어림 ' + m.half + '점 · 확인 전 ' + m.unk + '점 · 자동/별도/현장 ' + m.fixed + '점</div>'
+    + '<table class="mt2" style="margin-top:6px"><tr><th>지표</th><th>배점</th><th>필요 서류 (양식)</th><th>12/31 전 할 일</th><th>상태</th><th>메모</th></tr>' + rows + '</table>',
+    { date: TODAY.replace(/-/g, '. ') + '.' });
 }
 
 /* ---------- 참석자 — 직원 표(재직)에서 고름 ---------- */
