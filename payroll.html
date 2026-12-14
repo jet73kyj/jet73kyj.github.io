@@ -376,8 +376,9 @@
     </style>
     <div class="evalrow">
       <div>
-        <label for="rt_from">적용 시작 달</label>
-        <input id="rt_from" type="month">
+        <label for="rt_from">재계약 기간 <span style="font-weight:normal;color:#888;font-size:12px;">(시작 달 ~ 끝 달)</span></label>
+        <span style="display:flex;gap:4px;align-items:center;"><input id="rt_from" type="month" style="width:150px;"> ~ <input id="rt_to" type="month" style="width:150px;"></span>
+        <button type="button" id="rtFreeze" class="ctsm" style="width:auto !important;margin:6px 0 0 !important;">지난 계약 단가 그대로 (동결)</button>
       </div>
       <div>
         <label for="rt_ins">4대보험</label>
@@ -396,11 +397,11 @@
       </div>
     </div>
     <table class="rttab">
-      <thead><tr><th>영역 <select id="rt_addArea" style="width:auto !important;margin:0 0 0 6px !important;padding:3px 6px;font-size:12.5px;border:1px solid #DDD6CE;border-radius:6px;font-weight:normal;"></select></th><th>1:1 (40분)</th><th>그룹 1인당</th></tr></thead>
+      <thead><tr><th>영역 <select id="rt_addArea" style="width:auto !important;margin:0 0 0 6px !important;padding:3px 6px;font-size:12.5px;border:1px solid #DDD6CE;border-radius:6px;font-weight:normal;"></select></th><th>1:1 (40분)</th><th>그룹 1인당</th><th>앞 계약과 견줌</th></tr></thead>
       <tbody style="display:none;">
         <tr class="rtbase"><td>기본</td>
           <td><input id="rt_fee" data-won type="text" inputmode="numeric"></td>
-          <td><input id="rt_grp" data-won type="text" inputmode="numeric"></td></tr>
+          <td><input id="rt_grp" data-won type="text" inputmode="numeric"></td><td></td></tr>
       </tbody>
       <tbody id="rt_areas"></tbody>
     </table>
@@ -1272,6 +1273,7 @@ function drawRateBox(){
     $('rt_ev1').value = ''; $('rt_ev2').value = ''; $('rt_ev3').value = ''; $('rt_ev4').value = ''; $('rt_fname').value = '주유비';
   }
   $('rt_from').value = mon;
+  $('rt_to').value = (r && r.contract_end) ? String(r.contract_end).slice(0, 7) : '';
   drawPfBox();
   drawAreaInputs();
 }
@@ -1301,13 +1303,58 @@ function drawAreaInputs(){
     const sh = (id + '|share' in keep) ? keep[id + '|share'] === '1' : !!areaShareOf(r, id);
     const feeTd = '<td><input data-won data-tt="' + id + '" data-k="fee" type="text" inputmode="numeric" placeholder="' + (sh ? '결제 금액의 50%' : ph1) + '" value="' + (sh ? '' : esc(String(v1))) + '"' + (sh ? ' disabled' : '') + '>'
       + ' <label class="small" style="white-space:nowrap;cursor:pointer;" title="학부모 결제 금액(리뷰 할인 뺀 것)의 절반을 지급"><input type="checkbox" data-tt="' + id + '" data-k="share"' + (sh ? ' checked' : '') + ' style="width:auto !important;margin:0 2px 0 4px !important;vertical-align:middle;">5:5</label></td>';
-    return '<tr><td>' + esc(ttName(id)) + ' <button type="button" class="rtx" data-x="' + id + '" title="이 영역 빼기" style="width:auto !important;margin:0 0 0 4px !important;padding:0 6px !important;font-size:12px;border:1px solid #ECE8E3;border-radius:6px;background:#fff;color:#C2553A;cursor:pointer;">✕</button></td>' + feeTd + cell(id, 'grp', v2, ph2) + '</tr>';
-  }).join('') : '<tr><td colspan="3" class="small" style="color:#888;">영역이 없습니다 — 「영역」 옆에서 골라 넣어 주세요</td></tr>';
+    return '<tr><td>' + esc(ttName(id)) + ' <button type="button" class="rtx" data-x="' + id + '" title="이 영역 빼기" style="width:auto !important;margin:0 0 0 4px !important;padding:0 6px !important;font-size:12px;border:1px solid #ECE8E3;border-radius:6px;background:#fff;color:#C2553A;cursor:pointer;">✕</button></td>' + feeTd + cell(id, 'grp', v2, ph2) + '<td class="rtdiff small" data-dtt="' + id + '"></td></tr>';
+  }).join('') : '<tr><td colspan="4" class="small" style="color:#888;">영역이 없습니다 — 「영역」 옆에서 골라 넣어 주세요</td></tr>';
   // ＋ 영역 — 아직 줄이 없는 치료 종류
   const left = (typeof TTYPES !== 'undefined' ? TTYPES : []).filter(x => ids.indexOf(Number(x.id)) < 0);
   $('rt_addArea').innerHTML = '<option value="">＋ 영역</option>' + left.map(x => '<option value="' + x.id + '">' + esc(x.name) + '</option>').join('');
   $('rt_addArea').style.display = left.length ? '' : 'none';
+  rtDiff();
 }
+// ── 재계약 동결 · 인상 (2026-12-14 은정님) — 앞 계약 = 시작 달보다 앞선 가장 늦은 단가 줄 ──
+function rtPrev(from){
+  const f = (from || '') + '-01';
+  return RATES_ALL.filter(x => x.therapist_id === thId && x.started_on && x.started_on < f)
+    .sort((p, q) => String(q.started_on).localeCompare(String(p.started_on)))[0] || null;
+}
+function rtFeeOf(r, tt){ return r ? (areaShareOf(r, tt) ? null : (areaFeeOf(r, tt) || r.session_fee || null)) : null; }
+function rtGrpOf(r, tt){ return r ? (areaGrpOf(r, tt) || r.group_fee || null) : null; }
+function rtDiffTxt(o, n, nm){
+  if (!o || !n) return '';
+  if (o === n) return '<span style="color:#888;">─ ' + nm + ' 동결 ' + won(n) + '</span>';
+  const d = n - o, pc = Math.round(Math.abs(d) / o * 1000) / 10;
+  return '<span style="color:' + (d > 0 ? '#C2553A' : '#3d6fb0') + ';">' + (d > 0 ? '▲ ' : '▼ ') + nm + ' ' + won(o) + ' → ' + won(n)
+    + ' (' + (d > 0 ? '+' : '−') + won(Math.abs(d)) + ' · ' + pc + '%)</span>';
+}
+function rtDiff(){
+  const pv = rtPrev($('rt_from').value);
+  $('rt_areas').querySelectorAll('td.rtdiff').forEach(td => {
+    const tt = Number(td.dataset.dtt);
+    if (!pv) { td.innerHTML = '<span style="color:#888;">첫 계약</span>'; return; }
+    const sh = td.parentNode.querySelector('input[data-k="share"]');
+    if (sh && sh.checked) { td.innerHTML = '<span style="color:#888;">5:5</span>'; return; }
+    const nf = numOf(td.parentNode.querySelector('input[data-k="fee"]').value);
+    const ng = numOf(td.parentNode.querySelector('input[data-k="grp"]').value);
+    const of = rtFeeOf(pv, tt), og = rtGrpOf(pv, tt);
+    const a = rtDiffTxt(of, nf, '1:1'), b = rtDiffTxt(og, ng, '그룹');
+    td.innerHTML = (a || (nf && !of ? '<span style="color:#888;">새 영역</span>' : '')) + (b ? '<br>' + b : '');
+  });
+}
+$('rt_areas').addEventListener('input', rtDiff);
+$('rt_from').addEventListener('change', rtDiff);
+$('rtFreeze').onclick = () => {
+  const pv = rtPrev($('rt_from').value);
+  if (!pv) { alert('앞 계약 단가가 없습니다. 적용 시작 달이 맞는지 확인해 주세요.'); return; }
+  $('rt_areas').querySelectorAll('input[data-k="fee"]').forEach(i => {
+    const tt = Number(i.dataset.tt); if (i.disabled) return;
+    const v = rtFeeOf(pv, tt); i.value = v ? won(v) : '';
+  });
+  $('rt_areas').querySelectorAll('input[data-k="grp"]').forEach(i => { const v = rtGrpOf(pv, Number(i.dataset.tt)); i.value = v ? won(v) : ''; });
+  $('rt_fuel').value = pv.daily_fuel ? won(pv.daily_fuel) : ''; $('rt_fname').value = pv.fuel_name || '주유비';
+  $('rt_ins').value = pv.insured ? 'yes' : 'no'; $('rt_dec').value = pv.declared_amt ? won(pv.declared_amt) : '';
+  ['eval1','eval2','eval3','eval4'].forEach((k, i) => { $('rt_ev' + (i + 1)).value = pv[k] ? won(pv[k]) : ''; });
+  rtDiff();
+};
 $('rt_areas').addEventListener('change', e => {
   const c = e.target.closest('input[type=checkbox][data-k="share"]'); if (!c) return;
   drawAreaInputs();
@@ -1367,7 +1414,9 @@ $('rtSave').onclick = async () => {
   if (bad) { rtMsg(bad, false); return; }
   const from = $('rt_from').value;
   const fee  = numOf($('rt_fee').value);
-  if (!from) { rtMsg('적용 시작 달을 고르세요.', false); return; }
+  if (!from) { rtMsg('재계약 시작 달을 고르세요.', false); return; }
+  const to = $('rt_to').value;
+  if (to && to < from) { rtMsg('재계약 끝 달이 시작 달보다 앞입니다.', false); return; }
   // 영역이 모두 5:5 이면 회기 단가는 0 으로 둔다 (2026-10-28 — 22번 미술재활)
   const allShare = areaVals().length && areaVals().every(a => a.share_pct);
   if (!fee && !allShare)  { rtMsg('회기 단가를 넣으세요.', false); return; }
@@ -1379,6 +1428,7 @@ $('rtSave').onclick = async () => {
   const row = {
     therapist_id: thId,
     started_on:   from + '-01',
+    contract_end: to ? monEnd(to) : null,
     session_fee:  fee,
     group_fee:    numOf($('rt_grp').value),
     daily_fuel:   numOf($('rt_fuel').value),
@@ -1918,7 +1968,7 @@ function drawSum(){
     +   '<td><input id="rtW" data-won class="n" type="text" inputmode="numeric" placeholder="금액" value="' + (RET.w ? won(RET.w) : '') + '"></td>'
     +   '<td><input id="rtF" data-won class="n" type="text" inputmode="numeric" placeholder="금액" value="' + (RET.f ? won(RET.f) : '') + '">' + dmIn(0, 'retire') + '</td>'
     +   '<td class="n">–</td>'
-    +   '<td class="n"><b id="rtT">' + won(RET.w + RET.f) + '</b><div><button type="button" class="ctsm" id="rtSave">✓ 저장됨</button></div></td></tr>'
+    +   '<td class="n"><b id="rtT">' + won(RET.w + RET.f) + '</b><div><button type="button" class="ctsm" id="rtRetSave">✓ 저장됨</button></div></td></tr>'
     + XF.map(xfRowHtml).join('')
     + '<tr class="xfadd"><td colspan="6"><button type="button" class="ctsm" id="xfAdd">＋ 이체 줄 더하기</button> <span class="small">이 달에만 · 적은 금액은 아래 합계에 더해짐 · 세무사 엑셀에는 안 들어감</span></td></tr>'
     + '</tbody><tfoot><tr><td>합계</td><td></td><td class="n" id="sumW"></td><td class="n" id="sumF"></td>'
@@ -1962,19 +2012,19 @@ function drawSum(){
     $('sumU').textContent = won(sum('fuel') + xu);
     $('sumT').textContent = won(sum('wageNet') + sum('netFee') + sum('fuel') + w + f + xw + xf + xu);
   };
-  const rtRedraw = () => { liveTot(); $('rtSave').textContent = '💾 저장 전'; };
+  const rtRedraw = () => { liveTot(); $('rtRetSave').textContent = '💾 저장 전'; };
   ['rtNames', 'rtAcc', 'rtW', 'rtF'].forEach(id => { $(id).oninput = () => { rtRedraw(); if ($(id).tagName === 'TEXTAREA') wrapGrow($(id)); }; });
   box.querySelectorAll('textarea.wrapt').forEach(wrapGrow);
   ['rtW', 'rtF'].forEach(id => { $(id).onblur = () => { const v = rtNum(id); $(id).value = v ? won(v) : ''; }; });
-  $('rtSave').onclick = async () => {
+  $('rtRetSave').onclick = async () => {
     const row = { from_month: mon, names: $('rtNames').value.trim() || null, account_memo: $('rtAcc').value.trim() || null,
                   amt_wage: rtNum('rtW') || null, amt_fee: rtNum('rtF') || null, updated_at: new Date().toISOString() };
-    $('rtSave').disabled = true; $('rtSave').textContent = '저장 중…';
+    $('rtRetSave').disabled = true; $('rtRetSave').textContent = '저장 중…';
     const { data, error } = await sb.from('nl_pay_retire').upsert(row, { onConflict: 'from_month' }).select('from_month');
-    $('rtSave').disabled = false;
-    if (error || !data || !data.length) { $('rtSave').textContent = '💾 저장 전'; alert('퇴직금 줄을 저장하지 못했습니다.' + (error ? '\n' + error.message : '')); return; }
+    $('rtRetSave').disabled = false;
+    if (error || !data || !data.length) { $('rtRetSave').textContent = '💾 저장 전'; alert('퇴직금 줄을 저장하지 못했습니다.' + (error ? '\n' + error.message : '')); return; }
     RET = { from: mon, names: row.names || '', acc: row.account_memo || '', w: row.amt_wage || 0, f: row.amt_fee || 0 };
-    $('rtSave').textContent = '✓ 저장됨';
+    $('rtRetSave').textContent = '✓ 저장됨';
     const lab = document.querySelector('.rtrow .rtlab'); if (lab) lab.textContent = '퇴직금';
   };
   // 이체 줄 — 「＋」로 한 줄 더함 (저장 전 줄) · 줄마다 저장 · 지우기
@@ -2230,7 +2280,7 @@ function drawCard(){
   const days = ['월','화','수','목','금','토','일'].map(w => CT.days.find(x => x.weekday === w)).filter(x => x && x.works)
     .map(x => x.weekday + (x.first_hm ? ' ' + hm(x.first_hm) + '~' + hm(x.last_hm) : '')).join(' · ') || '정하지 않음';
   const rates = RATES_ALL.filter(x => x.therapist_id === thId).sort((p, q) => String(q.started_on).localeCompare(String(p.started_on)));
-  const rl = r => String(r.started_on || '').slice(0, 7) + '~ · 회기 ' + won(r.session_fee) + ' · 60분 ' + won(Math.round((r.session_fee || 0) * 1.5))
+  const rl = r => String(r.started_on || '').slice(0, 7) + '~' + (r.contract_end ? String(r.contract_end).slice(0, 7) : '') + ' · 회기 ' + won(r.session_fee) + ' · 60분 ' + won(Math.round((r.session_fee || 0) * 1.5))
     + areaTxt(r) + (r.group_fee ? ' · 그룹 1인당 ' + won(r.group_fee) : '')
     + ((r.eval1 || r.eval2 || r.eval3 || r.eval4) ? ' · 평가 ' + [r.eval1, r.eval2, r.eval3, r.eval4].map(v => v ? won(v) : '공통').join('/') : ' · 평가 공통 단가')
     + (r.daily_fuel ? ' · ' + (r.fuel_name || '주유비') + ' ' + won(r.daily_fuel) + '/일' : '')
@@ -2250,6 +2300,7 @@ function drawCard(){
     + '<div class="ctl">근무 ' + esc(days) + '</div>'
     + '<div class="ctl">수당 단가 <span class="small">(적용 시작 달마다 쌓임 · 지난 기록 그대로)</span>'
       + (rates.length ? rates.map((r, i) => '<div class="ctrate' + (i ? ' old' : '') + '">' + esc(rl(r)) + '</div>').join('') : ' —') + '</div>'
+    + rateGraph(rates.slice().reverse())
     + (ct.memo ? '<div class="ctl small">메모 · ' + esc(ct.memo) + '</div>' : '');
   $('ctCard').onclick = ev => {
     const sb2 = ev.target.closest('[data-show]');
@@ -2258,8 +2309,50 @@ function drawCard(){
       else $('ctAcc').textContent = CT.pv.account_no || '';
       sb2.remove(); return;
     }
+    const gb = ev.target.closest('[data-gtt]');
+    if (gb) { CT_GTT = Number(gb.dataset.gtt); drawCard(); return; }
     if (ev.target.closest('#ctEditBtn')) openCardEdit();
   };
+}
+// ── 재계약 단가 그래프 (2026-12-14 은정님) — 계약마다 점 하나 · 1:1 진한 선 · 그룹 점선 · 앞 계약과 차이 ──
+let CT_GTT = null;
+function rateGraph(rs){
+  if (!rs.length) return '';
+  const tts = [];
+  rs.forEach(r => AREA_RATES.filter(x => x.pay_rate_id === r.id && !x.share_pct && x.fee).forEach(x => { if (tts.indexOf(Number(x.therapy_type_id)) < 0) tts.push(Number(x.therapy_type_id)); }));
+  tts.sort((a, b) => a - b);
+  if (tts.length && tts.indexOf(CT_GTT) < 0) CT_GTT = tts[0];
+  const tt = tts.length ? CT_GTT : 0;
+  const pts = rs.map(r => ({ r, f: tt ? (areaShareOf(r, tt) ? null : (areaFeeOf(r, tt) || r.session_fee || null)) : (r.session_fee || null),
+                              g: tt ? (areaGrpOf(r, tt) || r.group_fee || null) : (r.group_fee || null) }));
+  const vals = pts.flatMap(p => [p.f, p.g]).filter(v => v);
+  if (!vals.length) return '';
+  let lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals);
+  const span = Math.max(4000, hi - lo), stp = [1000, 2000, 5000, 10000, 20000].find(v => v * 3 >= span * 1.4) || 50000;
+  lo = Math.max(0, Math.floor((lo - stp * 0.4) / stp) * stp); hi = lo + stp * 3; while (hi < Math.max.apply(null, vals) + stp * 0.3) hi += stp;
+  const W = 640, x0 = 120, x1 = 570, yT = 40, yB = 210;
+  const X = i => pts.length === 1 ? (x0 + x1) / 2 : x0 + (x1 - x0) * i / (pts.length - 1);
+  const Y = v => yB - (yB - yT) * (v - lo) / (hi - lo || 1);
+  let g = '';
+  for (let v = lo; v <= hi; v += stp) { const y = Y(v), k = v - lo;
+    g += '<line x1="' + x0 + '" y1="' + y + '" x2="' + x1 + '" y2="' + y + '" stroke="' + (k ? '#ECE8E3' : '#c2c2c2') + '"/>'
+       + '<text x="' + (x0 - 8) + '" y="' + (y + 4) + '" text-anchor="end" font-size="11" fill="#888">' + won(v) + '</text>'; }
+  const line = (k, col, dash) => { const p = pts.map((q, i) => q[k] ? X(i) + ',' + Y(q[k]) : null).filter(Boolean);
+    return p.length > 1 ? '<polyline points="' + p.join(' ') + '" fill="none" stroke="' + col + '" stroke-width="2"' + (dash ? ' stroke-dasharray="2 4" stroke-linecap="round"' : ' stroke-linejoin="round"') + '/>' : ''; };
+  g += line('g', '#8FB39A', true) + line('f', '#B07A4A', false);
+  pts.forEach((q, i) => { const x = X(i), prv = i ? pts[i - 1] : null;
+    if (q.g) g += '<circle cx="' + x + '" cy="' + Y(q.g) + '" r="4" fill="#8FB39A" stroke="#fff" stroke-width="2"/><text x="' + x + '" y="' + (Y(q.g) + 18) + '" text-anchor="middle" font-size="11" fill="#5f7a66">' + won(q.g) + '</text>';
+    if (q.f) g += '<circle cx="' + x + '" cy="' + Y(q.f) + '" r="5" fill="#B07A4A" stroke="#fff" stroke-width="2"/><text x="' + x + '" y="' + (Y(q.f) - 10) + '" text-anchor="middle" font-size="13" font-weight="600" fill="#2F2926">' + won(q.f) + '</text>';
+    let dt = '첫 계약', dc = '#888';
+    if (prv && prv.f && q.f) { const d = q.f - prv.f; if (!d) dt = '─ 동결'; else { const pc = Math.round(Math.abs(d) / prv.f * 1000) / 10; dt = (d > 0 ? '▲ +' : '▼ −') + won(Math.abs(d)) + ' (' + pc + '%)'; dc = d > 0 ? '#C2553A' : '#3d6fb0'; } }
+    else if (prv) dt = q.f ? '새 영역' : '5:5';
+    const per = String(q.r.started_on || '').slice(2, 7).replace('-', '.') + '~' + (q.r.contract_end ? String(q.r.contract_end).slice(2, 7).replace('-', '.') : '');
+    g += '<text x="' + x + '" y="232" text-anchor="middle" font-size="13" fill="#2F2926">' + esc(String(q.r.started_on || '').slice(0, 4)) + '</text>'
+       + '<text x="' + x + '" y="250" text-anchor="middle" font-size="12" fill="' + dc + '">' + esc(dt) + '</text>'
+       + '<text x="' + x + '" y="266" text-anchor="middle" font-size="11" fill="#888">' + esc(per) + '</text>'; });
+  const btns = tts.length > 1 ? '<div style="margin:4px 0 2px;">' + tts.map(t => '<button type="button" class="ctsm" data-gtt="' + t + '" style="width:auto !important;margin:0 4px 0 0 !important;' + (t === tt ? 'border-color:#B07A4A;color:#B07A4A;font-weight:600;' : '') + '">' + esc(ttName(t)) + '</button>').join('') + '</div>' : '';
+  return '<div class="ctl">재계약 단가 그래프 <span class="small">— ' + (tt ? esc(ttName(tt)) + ' ' : '') + '1:1 (진한 선) · 그룹 1인당 (점선) · 앞 계약과 차이</span>' + btns
+    + '<svg viewBox="0 0 ' + W + ' 276" style="width:100%;max-width:680px;display:block;" role="img" aria-label="재계약 단가 그래프">' + g + '</svg></div>';
 }
 function addLicRow(nm, no){
   const d = document.createElement('div'); d.className = 'ctlic';
