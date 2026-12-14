@@ -281,6 +281,23 @@
     <div id="sendmsg" class="out"></div>
   </div>
 
+  <!-- 근로계약 (2026-12-14) — 계약 기간 · 월 임금 · 지난 계약 (nl_work_contracts) -->
+  <div class="pplbox noprint" id="wcBox" style="display:none;">
+    <div class="ptl" style="display:flex;align-items:center;gap:8px;">근로계약<span style="flex:1"></span>
+      <button id="wc_new" class="btn2 grey" type="button">＋ 재계약</button></div>
+    <div id="wcList"></div>
+    <div id="wcForm" style="display:none;border-top:1px solid #ECE8E3;margin-top:8px;padding-top:8px;">
+      <div class="pplrow">
+        <div><label for="wc_s">시작일</label><input id="wc_s" type="date"></div>
+        <div><label for="wc_e">끝나는 날</label><input id="wc_e" type="date"></div>
+        <div><label for="wc_w">월 임금</label><input id="wc_w" data-won class="n" type="text" style="width:130px"></div>
+        <div><button id="wc_save" class="btn2" type="button">저장</button></div>
+        <div><button id="wc_cancel" class="btn2 grey" type="button">그만</button></div>
+      </div>
+    </div>
+    <div id="wcmsg" class="out"></div>
+  </div>
+
   <!-- 넣기 -->
   <div class="editbox noprint">
     <div class="t">금액 넣기 <span style="font-weight:normal;font-size:12.5px;color:#7cb342;">
@@ -808,6 +825,7 @@ async function loadPeople(){
 function drawInfo(){
   const p = PEOPLE.find(x => x.id === sid);
   loadHours();
+  loadWc();
   $('pplInfo').style.display = p ? '' : 'none';
   if (!p) return;
   $('pi_hired').value = p.hired_on || ''; $('pi_left').value = p.left_on || '';
@@ -863,6 +881,60 @@ $('pa_new').onclick = async () => {
   ['pa_name', 'pa_birth', 'pa_hired'].forEach(id => { $(id).value = ''; });
   await pplAfter(data[0].id, name + ' 님을 등록했습니다 (' + data[0].id + '번)');
 };
+
+// ── 근로계약 (2026-12-14) — 계약 기간 · 월 임금 · 지난 계약 ──
+let WC = [];
+const wcTxt = c => c.start_on + ' ~ ' + (c.end_on || '') + ' · 월 ' + won(c.wage) + '원';
+function wcSay(t, ok){ $('wcmsg').textContent = t || ''; $('wcmsg').className = 'out' + (t ? (ok ? ' ok' : ' err') : ''); }
+async function loadWc(){
+  const p = PEOPLE.find(x => x.id === sid);
+  $('wcBox').style.display = p ? '' : 'none'; $('wcForm').style.display = 'none'; wcSay('');
+  if (!p) return;
+  const me = sid;
+  const { data, error } = await sb.from('nl_work_contracts').select('id, start_on, end_on, wage').eq('staff_id', sid).order('start_on', { ascending: false });
+  if (me !== sid) return;
+  if (error) { $('wcList').innerHTML = ''; wcSay('❌ 근로계약을 읽지 못했습니다 · ' + error.message); return; }
+  WC = data || [];
+  if (!WC.length) { $('wcList').innerHTML = '<div class="pplnote">계약 기록이 없습니다. 「＋ 재계약」으로 넣어 주세요.</div>'; return; }
+  const row = (c, cur) => '<div style="display:flex;align-items:center;gap:8px;padding:3px 0;' + (cur ? 'font-weight:600;' : 'color:#7a726b;') + '">'
+    + '<span>' + esc(wcTxt(c)) + '</span><span style="flex:1"></span>'
+    + '<button class="btn2 grey wcdel" data-id="' + c.id + '" type="button" style="padding:3px 9px;font-size:12px;">✕</button></div>';
+  $('wcList').innerHTML = '<div class="pplnote" style="margin:0">지금 계약</div>' + row(WC[0], true)
+    + (WC.length > 1 ? '<div class="pplnote" style="margin:6px 0 0">지난 계약</div>' + WC.slice(1).map(c => row(c, false)).join('') : '');
+  $('wcList').querySelectorAll('.wcdel').forEach(b => { b.onclick = () => wcDel(Number(b.dataset.id)); });
+}
+function wcSet(id, v){ $(id).value = v || ''; $(id).dispatchEvent(new Event('input')); }
+$('wc_new').onclick = () => {
+  const last = WC[0];
+  let s = '', w = '';
+  if (last) {
+    if (last.end_on) { const d = new Date(last.end_on + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + 1); s = d.toISOString().slice(0, 10); }
+    w = last.wage;
+  }
+  wcSet('wc_s', s); wcSet('wc_e', s ? s.slice(0, 4) + '-12-31' : ''); $('wc_w').value = w ? won(w) : '';
+  $('wcForm').style.display = ''; wcSay('');
+};
+$('wc_cancel').onclick = () => { $('wcForm').style.display = 'none'; wcSay(''); };
+$('wc_save').onclick = async () => {
+  const s = $('wc_s').value, e = $('wc_e').value || null, w = Number(String($('wc_w').value || '').replace(/[^0-9]/g, ''));
+  if (!s) { wcSay('❌ 시작일을 적어 주세요'); return; }
+  if (e && e < s) { wcSay('❌ 끝나는 날이 시작일보다 앞입니다'); return; }
+  if (!w) { wcSay('❌ 월 임금을 적어 주세요'); return; }
+  const hit = WC.find(c => s <= (c.end_on || '9999-12-31') && (e || '9999-12-31') >= c.start_on);
+  if (hit) { wcSay('❌ 기간이 겹치는 계약이 있습니다 · ' + wcTxt(hit)); return; }
+  $('wc_save').disabled = true; $('wc_save').textContent = '저장 중…';
+  const { data, error } = await sb.from('nl_work_contracts').insert({ staff_id: sid, start_on: s, end_on: e, wage: w }).select('id');
+  $('wc_save').disabled = false; $('wc_save').textContent = '저장';
+  if (error || !data || !data.length) { wcSay('❌ 저장하지 못했습니다' + (error ? ' · ' + error.message : '')); return; }
+  await loadWc(); wcSay('✅ 근로계약을 저장했습니다', true);
+};
+async function wcDel(id){
+  const c = WC.find(x => x.id === id); if (!c) return;
+  if (!confirm('이 계약을 지울까요?\n' + wcTxt(c))) return;
+  const { data, error } = await sb.from('nl_work_contracts').delete().eq('id', id).select('id');
+  if (error || !data || !data.length) { wcSay('❌ 지우지 못했습니다' + (error ? ' · ' + error.message : '')); return; }
+  await loadWc(); wcSay('✅ 지웠습니다', true);
+}
 
 // ── 근무시간 (2026-10-05) — 같은 시간대 요일을 묶어 한 줄 · 저장은 nl_staff_hours_save 한 번 ──
 const HR_DAYS = [1, 2, 3, 4, 5, 6, 0], HR_NM = ['일', '월', '화', '수', '목', '금', '토'];
