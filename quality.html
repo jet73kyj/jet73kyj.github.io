@@ -255,7 +255,10 @@ function shRead(){
 }
 function shMark(){ SH.dirty = true; const b = $('ssave'); if (b) b.textContent = '저장 전'; $('smsg').textContent = ''; }
 function bindSheet(){
-  ['s_ti','s_s','s_e','s_pl','s_ct','s_dc','s_pn','s_bd'].forEach(id => $(id).oninput = shMark);
+  ['s_ti','s_s','s_e','s_pl','s_bd'].forEach(id => $(id).oninput = shMark);
+  const grow = el => { el.style.height = 'auto'; el.style.height = (el.scrollHeight + 4) + 'px'; };
+  ['s_ct','s_dc','s_pn'].forEach(id => { const el = $(id); el.style.overflow = 'hidden'; el.style.resize = 'none'; grow(el); el.oninput = () => { grow(el); shMark(); }; });
+  SH.grow = grow;
   $('s_on').onchange = () => { shRead(); shMark(); drawSheet(); SH.dirty = true; $('ssave').textContent = '저장 전'; };
   const attIn = () => { shRead(); shMark(); $('s_cnt').textContent = SH.att.length ? '총 ' + SH.att.length + '명' : '아래 표에 참석한 분을 적어 주세요'; };
   document.querySelectorAll('.aj, .an').forEach(x => x.oninput = attIn);
@@ -304,7 +307,7 @@ async function addWNotes(){
     .filter(t => cur.indexOf(t) < 0);
   if (!add.length) { alert('이 분기 민원은 이미 다 들어 있습니다.'); return; }
   if (!confirm('이 분기 업무일지 민원 ' + add.length + '건을 주요 내용 끝에 넣을까요?\n(넣은 뒤 실명이 없는지 확인하고 저장해 주세요)')) return;
-  $('s_ct').value = cur + (cur.trim() ? '\n' : '') + add.join('\n'); shMark();
+  $('s_ct').value = cur + (cur.trim() ? '\n' : '') + add.join('\n'); if (SH.grow) SH.grow($('s_ct')); shMark();
 }
 function printSheet(){
   const v = SH.v, o = orgInfo();
