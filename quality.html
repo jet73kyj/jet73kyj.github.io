@@ -119,7 +119,7 @@ const KEY_ = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZ
 const sb = window.supabase.createClient(URL_, KEY_, { auth: { storage: nlStore, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
 const $ = id => document.getElementById(id);
 const CAN_SEE = [8, 19];
-const FORMS = [['meet', '정기회의 결과보고서', 'C3.2 · 분기 1회'], ['moni', '모니터링 결과보고서', 'C3.3 · 반기 1회'], ['edu', '교육 결과보고서', 'A1 · C3.4'], ['emo', '정서·사회성 관찰', 'D4.1']];
+const FORMS = [['meet', '정기회의 결과보고서', 'C3.2 · 분기 1회'], ['moni', '모니터링 결과보고서', 'C3.3 · 2 · 4분기', [2, 4]], ['edu', '교육 결과보고서', 'A1 · C3.4 · 1분기(2월 정리)', [1]], ['emo', '정서·사회성 정리', 'D4.1 · 4분기', [4]]];
 const CATS = ['이용자 만족도', '민원사항', '사례공유', '서비스 운영', '교육·공지', '기타'];
 const WD = ['일', '월', '화', '수', '목', '금', '토'];
 let FORM = sessionStorage.getItem('nl_qe_form') || '';
@@ -158,13 +158,15 @@ function formState(k){
 }
 function draw(){
   sessionStorage.setItem('nl_qe_form', FORM); sessionStorage.setItem('nl_qe_per', Y + '-' + Q);
-  const cards = FORMS.map(f => { const st = formState(f[0]);
+  const FS = FORMS.filter(f => !f[3] || f[3].indexOf(Q) >= 0);
+  if (FORM && FORM !== 'score' && !FS.some(f => f[0] === FORM)) { FORM = ''; SH = null; }
+  const cards = FS.map(f => { const st = formState(f[0]);
     return '<button class="fc' + (FORM === f[0] ? ' on' : '') + '" data-f="' + f[0] + '"><b>' + f[1] + '</b><span class="s">' + f[2] + '</span><span class="st' + (st.ok ? ' ok' : '') + '">' + st.t + '</span></button>'; }).join('');
   $('body').innerHTML =
     '<div class="card"><div class="row" style="justify-content:space-between">'
     + '<div class="row"><button id="pv">‹</button><span class="per">' + Y + '년 ' + Q + '분기</span><button id="nx">›</button></div>'
     + '<div class="row"><span class="note">아동 이름은 모두 「김○○」로 나옵니다</span><button id="fscore"' + (FORM === 'score' ? ' class="pri"' : '') + '>배점표</button></div></div></div>'
-    + '<div class="fgrid">' + cards + '</div>'
+    + '<div class="fgrid" style="grid-template-columns:repeat(' + FS.length + ', minmax(0,1fr))">' + cards + '</div>'
     + (FORM ? '<div class="card"><div id="tb"></div></div>' : '<div class="note" style="text-align:center">작성할 서식을 눌러 주세요.</div>');
   $('pv').onclick = () => { if (!leaveOk()) return; Q--; if (Q < 1) { Q = 4; Y--; } SH = null; DIRTY.clear(); loadMeet(); };
   $('nx').onclick = () => { if (!leaveOk()) return; Q++; if (Q > 4) { Q = 1; Y++; } SH = null; DIRTY.clear(); loadMeet(); };
