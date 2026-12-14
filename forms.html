@@ -277,6 +277,7 @@
     <!-- 2026-10-10 은정님 — 발달재활 · 치료지원 · 방과후를 「지원금서식」 하나로 · 세무 · 인사 · 그 밖 단추 지움 · 「신청서(학생용)」 새로 -->
     <button type="button" data-cat="support" onclick="openCat('support')">지원금서식</button>
     <button type="button" data-cat="신청서" onclick="openCat('신청서')">신청서(학생용)</button>
+    <button type="button" data-cat="도서논문" onclick="openCat('도서논문')">도서 · 논문</button>
   </div>
   </div>
   <div id="docView">
@@ -321,16 +322,20 @@
         <option value="치료지원">치료지원</option>
         <option value="방과후">방과후</option>
         <option value="신청서">신청서(학생용)</option>
+        <option value="도서" class="libopt">도서</option>
+        <option value="논문" class="libopt">논문</option>
       </select>
       <input id="u_title" type="text" placeholder="서식 이름 (예: 제공기록지 서식)" style="width:320px;">
+      <input id="u_author" type="text" placeholder="저자 (예: 홍길동 외)" style="width:180px;display:none;">
+      <input id="u_pyear" type="text" inputmode="numeric" maxlength="4" placeholder="연도 (예: 2024)" style="width:120px;display:none;">
     </div>
-    <div class="row" style="margin-bottom:8px;">
+    <div class="row" style="margin-bottom:8px;" id="u_blankRow">
       <span style="width:110px;font-size:13px;color:#555;">빈 서식</span>
       <input id="u_blank" type="file" multiple>
       <span style="font-size:12px;color:#999;">내려받아 쓰는 파일. 여러 개 골라도 됩니다</span>
     </div>
     <div class="row" style="margin-bottom:10px;">
-      <span style="width:110px;font-size:13px;color:#555;">작성 견본</span>
+      <span style="width:110px;font-size:13px;color:#555;" id="u_sampleLbl">작성 견본</span>
       <input id="u_sample" type="file" multiple>
       <span style="font-size:12px;color:#999;">눌러서 보기만 합니다. PDF·사진이 잘 열립니다</span>
     </div>
@@ -343,6 +348,7 @@
   <!-- 걸러보기 -->
   <div class="row" style="margin-bottom:12px;">
     <select id="f_year"></select>
+    <input id="f_q" type="text" placeholder="제목 · 저자 찾기" style="width:220px;display:none;">
     <select id="f_cat" style="display:none;">
       <option value="">-- 갈래 전체 --</option>
       <option value="발달재활서비스">발달재활서비스</option>
@@ -357,11 +363,18 @@
 
   <table>
     <thead>
-      <tr>
+      <tr id="thForm">
         <th style="width:70px;">연도</th>
         <th style="width:130px;">갈래</th>
         <th>서식 이름 · 딸린 파일</th>
         <th style="width:110px;">올린 날</th>
+        <th style="width:90px;"></th>
+      </tr>
+      <tr id="thLib" style="display:none;">
+        <th style="width:70px;">종류</th>
+        <th>제목 · 파일</th>
+        <th style="width:160px;">저자</th>
+        <th style="width:70px;">연도</th>
         <th style="width:90px;"></th>
       </tr>
     </thead>
@@ -426,7 +439,37 @@ function fileLine(f) {
     + '</div>';
 }
 
+// ── 도서 · 논문 (2026-12-14 은정님) — 보기 전용 · 파일은 「작성 견본」(새 탭에서 보기만) · 올리기 8 · 19 · 11번 ──
+const CAT_LIB = ['도서', '논문'];
+function isLib() { return CUR_CAT === '도서논문'; }
+function drawLib() {
+  const q = $('f_q').value.trim().replace(/\s/g, '').toLowerCase();
+  const list = ALL.filter(x => CAT_LIB.includes(x.category)
+    && (!q || (String(x.title || '') + String(x.author || '')).replace(/\s/g, '').toLowerCase().indexOf(q) >= 0))
+    .sort((a, b) => (Number(b.year) || 0) - (Number(a.year) || 0) || String(a.title).localeCompare(String(b.title)));
+  $('cnt').textContent = list.length + '개';
+  $('empty').style.display = list.length ? 'none' : 'block';
+  $('empty').textContent = '담긴 도서 · 논문이 없습니다.';
+  $('rows').innerHTML = list.map(x => {
+    const fs = (FILES[x.id] || []);
+    const inner = fs.length ? fs.map(f => '<div style="padding:2px 0;font-size:13px;">' + esc(f.file_name)
+        + ' <button class="btn-sm" data-see="' + f.id + '">보기</button>'
+        + (CAN_EDIT ? ' <button class="btn-del" data-fdel="' + f.id + '">×</button>' : '') + '</div>').join('')
+      : '<div style="font-size:12.5px;color:#bbb;">딸린 파일이 없습니다</div>';
+    return '<tr>'
+      + '<td><span class="cat">' + esc(x.category) + '</span></td>'
+      + '<td><div style="font-weight:bold;margin-bottom:4px;">' + esc(x.title) + '</div>' + inner
+      +   (CAN_EDIT ? '<div style="margin-top:6px;"><button class="btn-sm" data-add="' + x.id + '">＋ 파일 더하기</button></div>' : '')
+      + '</td>'
+      + '<td style="font-size:13px;">' + esc(x.author || '') + '</td>'
+      + '<td class="yr">' + (x.year ? esc(x.year) : '') + '</td>'
+      + '<td style="text-align:right;">' + (CAN_EDIT ? '<button class="btn-del" data-del="' + x.id + '">지우기</button>' : '') + '</td>'
+      + '</tr>';
+  }).join('');
+}
 function draw() {
+  if (isLib()) { drawLib(); bindRows(); return; }
+  $('empty').textContent = '담긴 서식이 없습니다.';
   const fy = $('f_year').value;
   const fc = $('f_cat').value;
   const list = ALL.filter(x =>
@@ -462,7 +505,9 @@ function draw() {
       + '</td>'
       + '</tr>';
   }).join('');
-
+  bindRows();
+}
+function bindRows() {
   document.querySelectorAll('[data-dl]').forEach(b => {
     b.onclick = () => openFile(Number(b.dataset.dl), true);
   });
@@ -483,7 +528,7 @@ function draw() {
 async function loadList() {
   const [a, b] = await Promise.all([
     sb.from('nl_forms')
-      .select('id, year, title, category, uploaded_at')
+      .select('id, year, title, category, author, uploaded_at')
       .order('year', { ascending: false })
       .order('uploaded_at', { ascending: false }),
     sb.from('nl_form_files')
@@ -552,7 +597,8 @@ async function putFile(formId, year, file, kind) {
 function addFiles(formId) {
   const it = ALL.find(x => x.id === formId);
   if (!it) return;
-  const kind = confirm('\u300c' + it.title + '\u300d 에 파일을 더합니다.\n\n'
+  const kind = CAT_LIB.includes(it.category) ? '작성 견본'
+    : confirm('\u300c' + it.title + '\u300d 에 파일을 더합니다.\n\n'
     + '확인 = 빈 서식 (내려받는 것)\n취소 = 작성 견본 (보기만 하는 것)')
     ? '빈 서식' : '작성 견본';
   const inp = document.createElement('input');
@@ -576,26 +622,32 @@ $('u_go').onclick = async () => {
   const title = $('u_title').value.trim();
   const blanks  = Array.from($('u_blank').files || []);
   const samples = Array.from($('u_sample').files || []);
-  if (!title) { show($('msg2'), '서식 이름을 적으세요.', false); return; }
+  const lib = isLib();
+  if (!title) { show($('msg2'), lib ? '제목을 적으세요.' : '서식 이름을 적으세요.', false); return; }
+  if (lib && blanks.length) { show($('msg2'), '도서 · 논문은 보기 전용 파일만 올립니다.', false); return; }
   if (!blanks.length && !samples.length) {
     show($('msg2'), '파일을 하나 이상 고르세요.', false); return;
   }
-  const year = Number($('u_year').value);
+  const py = $('u_pyear').value.trim();
+  if (lib && py && !/^(19|20)\d{2}$/.test(py)) { show($('msg2'), '연도는 숫자 4자리로 적으세요 (예: 2024).', false); return; }
+  const year = lib ? (py ? Number(py) : new Date().getFullYear()) : Number($('u_year').value);
 
   $('u_go').disabled = true; $('u_go').textContent = '올리는 중...';
   try {
     const ins = await sb.from('nl_forms').insert({
       year: year, title: title, category: $('u_cat').value,
+      author: lib ? ($('u_author').value.trim() || null) : null,
       uploaded_by: ME ? ME.id : null
     }).select('id').single();
     if (ins.error) throw ins.error;
     const fid = ins.data.id;
     for (const f of blanks)  await putFile(fid, year, f, '빈 서식');
     for (const f of samples) await putFile(fid, year, f, '작성 견본');
-    show($('msg2'), '\u2705 올렸습니다. 빈 서식 ' + blanks.length
+    show($('msg2'), lib ? '\u2705 올렸습니다. 파일 ' + samples.length + '개' : '\u2705 올렸습니다. 빈 서식 ' + blanks.length
       + '개 · 작성 견본 ' + samples.length + '개', true);
     $('u_title').value = ''; $('u_blank').value = ''; $('u_sample').value = '';
-    { const uc = $('u_cat').value; setCat(CAT_SUP.includes(uc) ? 'support' : uc); }
+    $('u_author').value = ''; $('u_pyear').value = '';
+    { const uc = $('u_cat').value; setCat(CAT_SUP.includes(uc) ? 'support' : CAT_LIB.includes(uc) ? '도서논문' : uc); }
     await loadList();
   } catch (e) {
     show($('msg2'), '\u274c 올리지 못했습니다.\n' + e.message, false);
@@ -605,15 +657,25 @@ $('u_go').onclick = async () => {
 };
 
 $('f_year').onchange = draw;
+$('f_q').oninput = draw;
 // 갈래 단추 (2026-10-09 은정님) — 누르면 그 갈래에 올려 둔 서식만 · 바로 쓰는 서식 창은 닫힘
 let CUR_CAT = '';
 const CAT_SUP = ['발달재활서비스', '치료지원', '방과후'];   // 「지원금서식」 단추 하나에 셋 (2026-10-10)
-function catTitle(c) { return c === 'support' ? '지원금서식 — 발달재활 · 치료지원 · 방과후' : c === '신청서' ? '신청서 (학생용)' : c + ' 서식'; }
+function catTitle(c) { return c === 'support' ? '지원금서식 — 발달재활 · 치료지원 · 방과후' : c === '신청서' ? '신청서 (학생용)' : c === '도서논문' ? '도서 · 논문 (보기 전용)' : c + ' 서식'; }
 function setCat(c) {
   CUR_CAT = c || '';
   $('listWrap').style.display = CUR_CAT ? '' : 'none';
   $('listTitle').textContent = CUR_CAT ? catTitle(CUR_CAT) : '';
-  if (CUR_CAT && $('u_cat')) $('u_cat').value = CUR_CAT === 'support' ? '발달재활서비스' : CUR_CAT;
+  const lib = CUR_CAT === '도서논문';
+  if (CUR_CAT && $('u_cat')) $('u_cat').value = CUR_CAT === 'support' ? '발달재활서비스' : lib ? '논문' : CUR_CAT;
+  Array.from($('u_cat').options).forEach(o => { o.hidden = lib ? !CAT_LIB.includes(o.value) : CAT_LIB.includes(o.value); });
+  $('u_year').style.display = lib ? 'none' : ''; $('u_author').style.display = lib ? '' : 'none'; $('u_pyear').style.display = lib ? '' : 'none';
+  $('u_title').placeholder = lib ? '제목 (도서 · 논문 이름)' : '서식 이름 (예: 제공기록지 서식)';
+  $('u_blankRow').style.display = lib ? 'none' : '';
+  $('u_sampleLbl').textContent = lib ? 'PDF 파일' : '작성 견본';
+  if ($('upCard')) $('upCard').querySelector('h3').textContent = lib ? '＋ 도서 · 논문 올리기' : '＋ 서식 올리기';
+  $('f_year').style.display = lib ? 'none' : ''; $('f_q').style.display = lib ? '' : 'none';
+  $('thForm').style.display = lib ? 'none' : ''; $('thLib').style.display = lib ? '' : 'none';
   if ($('signCard')) $('signCard').style.display = (CUR_CAT === '신청서' && CAN_EDIT) ? '' : 'none';
   markBtns();
 }
