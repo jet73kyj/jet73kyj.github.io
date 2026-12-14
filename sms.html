@@ -75,6 +75,7 @@
   .tpl-on { font-size:11.5px; padding:1px 8px; border-radius:9px; background:#FBEAF0; color:#993556; margin-left:6px; }
   .done-btn { background:#EAF3DE !important; border-color:#97C459 !important; color:#27500A !important; }
   .k-공휴수업 { background:#FBE4DE; color:#993C1D; }
+  .k-기록지 { background:#EFF5F0; color:#3d6b49; }
   .reel { display:flex; gap:8px; align-items:center; flex-wrap:wrap;
           font-size:12.5px; color:#5F5E5A; margin-top:7px; }
   .reel b { font-weight:500; color:#993556; }
@@ -217,6 +218,7 @@ function kindLabel(it) {
   if (it.kind === '공휴수업') return '공휴일 수업';
   if (it.kind === '발달안내') return '발달재활 첫 안내';
   if (it.kind === '클린센터') return '클린센터 안내 (1월)';
+  if (it.kind === '기록지') return '기록지 확인 안내 (' + Number(String(it.on_date).slice(5, 7)) + '월분)';
   if (it.kind === '5주쉼') return '5주차 쉼 안내';
   if (it.kind === '휴무전날') return '선생님 휴무 · 전날 안내';
   if (it.kind === '상담후') return '상담 뒤 안부 1/4';
@@ -302,6 +304,13 @@ function smsText(it) {
     if (!body) return '(보관 문자에 제목에 「클린센터」가 든 문자를 먼저 적어 주세요)';
     return '안녕하세요\n자라는나무입니다. ^^\n\n' + it.name + ' 보호자님께 안내드립니다.\n\n'
       + String(body).replace(/\s+$/, '') + THANKS;
+  }
+  // 기록지 확인 안내 (2026-12-14 은정님) — 지난달 받은 기록지만 · 교육 자료 안 붙임
+  if (it.kind === '기록지') {
+    return '안녕하세요~\n자라는나무 입니다\n\n' + it.name + ' 아동 ' + Number(String(it.on_date).slice(5, 7)) + '월 기록지 확인 안내 문자 입니다.\n'
+      + it.lines.map(l => '* ' + l).join('\n')
+      + '\n\n나무링크 기록지에서 확인 부탁드려요.\n(필요시 파일 다운로드 가능합니다)\n\n'
+      + '궁금한 점이 있으시면 언제든 문의 부탁드려요~\nT 042-488-6011';
   }
   // 선생님 휴무 전날 다시 알림 (2026-10-23 은정님) — 일주일 전 안내와 따로 보낸다 · 교육 자료 안 붙임
   if (it.kind === '휴무전날') {
@@ -752,6 +761,43 @@ async function loadAll() {
     });
   }
 
+  // ⑭ 기록지 확인 안내 (2026-12-14 은정님) — 매달 15일 ~ 말일 · 지난달 완료 수업이 있는 아동
+  //   발달재활(2) → 발달재활서비스 제공 기록지 / 치료지원 · 방과후 치료지원(3·4·6·7) → 치료지원 누가기록지 /
+  //   센터비용 · 방과후활동(1·5) → 센터 기록지 · 형제는 한 장 (집 묶기 FAM) · 보낸 날은 지난달 1일로 적음
+  if (t0.getDate() >= 15) {
+    const pd = new Date(t0.getFullYear(), t0.getMonth() - 1, 1);
+    const pm = pd.getFullYear() + '-' + String(pd.getMonth() + 1).padStart(2, '0'), d1 = pm + '-01';
+    const LOGS = [['발달재활서비스 제공 기록지', [2]], ['치료지원 누가기록지', [3, 4, 6, 7]], ['센터 기록지', [1, 5]]];
+    const has = {};   // 아동 → 사업 번호 모음
+    for (let f = 0; ; f += 1000) {
+      const { data: lv, error: lvE } = await sb.from('nl_sessions').select('child_id, support_type_id')
+        .eq('month_key', pm).eq('status', '완료').in('support_type_id', [1, 2, 3, 4, 5, 6, 7])
+        .order('id').range(f, f + 999);
+      if (lvE) throw lvE;
+      (lv || []).forEach(x => { const c = Number(x.child_id); (has[c] = has[c] || new Set()).add(Number(x.support_type_id)); });
+      if (!lv || lv.length < 1000) break;
+    }
+    const ls = await sb.from('nl_sms_sent').select('child_id').eq('kind', '기록지').eq('on_date', d1);
+    if (ls.error) throw ls.error;
+    (ls.data || []).forEach(x => { SENT['기록지|' + x.child_id + '|' + d1 + '|'] = true; });
+    const fam = {};
+    Object.keys(has).map(Number).sort((a, b) => a - b).forEach(cid => {
+      if (!KID[cid]) return;
+      const fk = FAM[cid] || ('c' + cid);
+      (fam[fk] = fam[fk] || []).push(cid);
+    });
+    Object.keys(fam).forEach(fk => {
+      const cids = fam[fk], k = KID[cids[0]];
+      const lines = LOGS.filter(L => cids.some(c => L[1].some(st => has[c].has(st)))).map(L => L[0]);
+      if (!lines.length) return;
+      out.push({
+        kind: '기록지', cid: cids[0], name: cids.map(c => KID[c].name || ('아동 ' + c)).join(' · '),
+        on_date: d1, on_time: '', ther: '', phone: k.phone || '', gds: GD[cids[0]] || [],
+        extra: '', mins: 0, meet: '', parking: false, lines: lines
+      });
+    });
+  }
+
   // ⑮ 상담 뒤 안부 · 교육 자료 (2026-11-20 은정님) — 대상은 서버 nl_consult_only() 셈 그대로
   //   아동 메모(초기 상담) 있음 · 같은 집 형제가 센터와 이어져 있으면 뺌 · 같은 집은 한 장
   //   1회 = 문의 7일 뒤 (상담후) · 2~4회 = 앞 문자 「보냄」 30일 뒤 (상담후2 · 3 · 4)
@@ -886,7 +932,7 @@ function assignReels() {
   HIST.forEach(h => add(h.cid, h.news));
   ITEMS.forEach(it => {
     it.cands = 0;
-    if (it.kind === '휴무전날' || it.kind === '클린센터') { it.news = null; return; }
+    if (it.kind === '휴무전날' || it.kind === '클린센터' || it.kind === '기록지') { it.news = null; return; }
     if (isSent(it)) {
       const ks = it.kind === '휴무' ? it.dates.map(d => dayKey(it.cid, d)) : [sentKey(it)];
       it.news = ks.map(k => SENTNEWS[k]).find(Boolean) || null; return;
@@ -923,7 +969,7 @@ function showLines(it) {
 
 // ── 그리기 ───────────────────────────────────────
 function reelLine(it, i, done) {
-  if (!REELS.length || it.kind === '휴무전날' || it.kind === '클린센터') return '';
+  if (!REELS.length || it.kind === '휴무전날' || it.kind === '클린센터' || it.kind === '기록지') return '';
   const r = it.news ? REEL[it.news] : null;
   if (!r) return '<div class="reel">' + (done ? '교육 자료 없이 보냄' : '보낼 교육 자료 없음 (이 집은 릴스 · 블로그를 모두 받았습니다)') + '</div>';
   return '<div class="reel">' + reelName(r) + ': <b>「' + esc(r.title || '') + '」</b>'
@@ -948,7 +994,7 @@ function draw() {
   let html = '', lastD = '';
   rows.forEach((it, i) => {
     if (it.on_date !== lastD) {
-      html += '<div class="dayt">' + dayKo(it.on_date) + '</div>';
+      html += '<div class="dayt">' + (it.kind === '기록지' ? Number(String(it.on_date).slice(5, 7)) + '월 기록지 확인 안내 (15일 ~ 말일)' : dayKo(it.on_date)) + '</div>';
       lastD = it.on_date;
     }
     const done = isSent(it);
