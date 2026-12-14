@@ -186,6 +186,9 @@
   .cthist tr.now td .small { font-weight:normal; }
   .cthist tr.old td { color:#6f6863; }
   #ctHist { margin:6px 0 10px; }
+  #rtBox { background:#EFF5F0 !important; border:1px solid #BFD6C4 !important; border-left:4px solid #5E9A6E !important; border-radius:0 !important; }
+  #rtBox .rttab th { background:#E2EEE4; border-color:#BFD6C4; color:#3d6b49; }
+  #rtBox input, #rtBox select { background:#fff; }
   .ctwarn { color:#c62828; }
   .ctsm { width:auto; margin:0 0 0 4px; padding:2px 10px; font-size:12px; border:1px solid #E4E0DA; border-radius:8px; background:#fff; color:#4A433F; cursor:pointer; }
   .ctedit { margin:10px 0 14px; padding:14px 16px; background:#FBF5EE; border:1px solid #F0E4D6; border-radius:10px; }
@@ -368,10 +371,10 @@
   <div id="warnBox" class="warn" style="display:none;"></div>
   <div id="unconfBox" class="unconf noprint" style="display:none;"></div>
 
-  <!-- 지급 단가 넣기 -->
-  <div class="evalbox noprint">
-    <div class="sec-t" style="border:none;padding:0;margin-bottom:8px;">
-      지급 단가 넣기 <span style="font-weight:normal;font-size:12px;color:#888;">
+  <!-- 계약 지급단가 (2026-12-14 이름 · 세이지 바탕) -->
+  <div class="evalbox noprint" id="rtBox">
+    <div class="sec-t" style="border:none;padding:0;margin-bottom:8px;color:#3d6b49;">
+      계약 지급단가 <span style="font-weight:normal;font-size:12px;color:#888;">
       — 넣은 달부터 계속 적용됩니다. 바뀌면 그 달에 새로 넣으세요.</span>
     </div>
     <!-- 지급 단가 — 사람마다 값은 위 한 줄 · 영역 × 1:1 · 그룹 표 · 평가는 아래 (2026-10-08 은정님) -->
