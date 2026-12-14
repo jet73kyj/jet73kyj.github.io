@@ -4,10 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>품질평가 - 나무링크</title>
-<!-- 품질평가 (2026-12-14 은정님) — 2년에 한 번 받는 품질평가 서류를 나무링크 자료로 모아 봄
-     메뉴 「일정」 묶음 · 보기 = 원장님(8) · 행정(19)
-     갈래 ① 사례회의록 ② 아동별 진행 ③ 정서·사회성 관찰 — 지금은 빈 화면 (1단계)
-     다음: ① 사례회의록 표(nl_case_meetings · nl_case_meeting_items) · ②③ 서버 창구 하나 (이름은 이니셜로 돌려줌)
+<!-- 품질평가 (2026-12-14 은정님) — 2027년도 사회서비스 품질평가 (지표 적용 2025.1.1.~2026.12.31.)
+     메뉴 「일정」 묶음 · 보기 · 쓰기 = 원장님(8) · 행정(19) (서버 잠금도 같음)
+     갈래 ① 정기회의 (C3.2 · 양식 27호) ② 모니터링 (C3.3) ③ 교육 (A1.1 · A1.3 · C3.4) ④ 정서·사회성 (D4.1)
+     ① 표 nl_case_meetings (회의 한 번) · nl_case_meeting_items (분류 · 공유 내용 · 협의 결과 · 사례 아동)
+        「업무일지 민원 가져오기」 — nl_work_notes 학부모 · 치료사 민원 (그 분기 · 아직 안 가져온 것 · work_note_id)
+        아동 이름은 화면 · 인쇄 모두 「김○○」 (성 + ○)
 -->
 <style>
   :root{ --bg:#F5F4F2; --sf:#FFFFFF; --line:#ECE8E3; --tx:#2F2926; --dim:#A39C95;
@@ -16,10 +18,13 @@
   .hd { background:var(--sf); border-bottom:1px solid var(--line); display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:10px 16px; }
   .hd img.lg { height:22px; } .hd .bar { width:1px; height:16px; background:var(--line); }
   .hd h1 { font-size:15px; font-weight:600; margin:0; } .hd .who { font-size:12px; color:var(--dim); } .hd .sp { flex:1 1 auto; }
-  .wrap { max-width:1000px; margin:0 auto; padding:16px; }
+  .wrap { max-width:1060px; margin:0 auto; padding:16px; }
   button { font:inherit; border-radius:8px; padding:6px 12px; font-size:13px; background:var(--sf); color:var(--tx); border:1px solid #CFC8C0; cursor:pointer; }
-  button:hover { background:var(--camL); }
-  button.grey { border-color:var(--line); color:var(--cam); }
+  button:hover { background:var(--camL); } button.pri { background:var(--cam); color:#fff; border-color:var(--cam); }
+  button.grey { border-color:var(--line); color:var(--cam); } button.red { color:#c62828; border-color:#efc9c9; }
+  button:disabled { opacity:.55; cursor:default; }
+  input, select, textarea { font:inherit; font-size:13px; padding:6px 8px; border-radius:8px; border:1px solid #DDD6CE; background:#fff; box-sizing:border-box; }
+  textarea { width:100%; min-height:64px; resize:vertical; line-height:1.6; }
   .card { background:var(--sf); border:1px solid var(--line); border-radius:12px; padding:16px 18px; margin-bottom:14px; }
   .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
   .tabs { display:flex; gap:18px; border-bottom:1px solid var(--line); margin-bottom:12px; flex-wrap:wrap; }
@@ -27,8 +32,36 @@
   .tabs button.on { color:var(--tx); border-bottom-color:var(--cam); font-weight:600; }
   .tabs button:hover { background:none; color:var(--tx); }
   .per { font-weight:600; font-size:14px; min-width:120px; text-align:center; }
-  .dim { color:var(--dim); } .err { color:#c62828; }
-  .note { font-size:13px; color:var(--dim); line-height:1.8; }
+  .dim { color:var(--dim); } .err { color:#c62828; } .ok { color:#2e7d32; }
+  .note { font-size:12.5px; color:var(--dim); line-height:1.8; }
+  .mt { border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin-bottom:8px; display:flex; gap:10px; align-items:center; }
+  .mt:hover { background:#FBF5EE; } .mt .t { flex:1 1 auto; } .mt .t b { font-size:14px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:10px; }
+  .grid label, .it label { font-size:12px; color:var(--dim); display:block; margin-bottom:3px; }
+  .grid input, .grid select { width:100%; }
+  .it { border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin-bottom:10px; }
+  .it .top { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:8px; }
+  .it .two { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  @media (max-width:700px){ .it .two { grid-template-columns:1fr; } }
+  .bdg { display:inline-block; border-radius:6px; padding:1px 8px; font-size:12px; background:#F1EFE8; color:#444441; }
+  .wn { border-top:1px solid #F0EEEA; padding:8px 0; display:flex; gap:10px; align-items:flex-start; font-size:13px; }
+  .wn .c { flex:1 1 auto; white-space:pre-wrap; line-height:1.6; }
+  .msg { font-size:13px; font-weight:600; }
+  #pr { display:none; }
+  @media print {
+    @page { size:A4; margin:14mm; }
+    body { background:#fff; } .hd, .wrap { display:none !important; } #pr { display:block; }
+    .pp { font-family:"Malgun Gothic",sans-serif; font-size:11.5pt; color:#000; line-height:1.7; }
+    .pp h2 { text-align:center; font-size:17pt; margin:0 0 10px; letter-spacing:2px; }
+    .pp .kj { float:right; border-collapse:collapse; margin:0 0 8px 10px; }
+    .pp .kj td { border:0.8px solid #4a4a4a; width:22mm; text-align:center; font-size:10pt; padding:2px; }
+    .pp .kj tr.s td { height:14mm; }
+    .pp h3 { font-size:12pt; margin:14px 0 4px; clear:both; }
+    .pp table.mt2 { width:100%; border-collapse:collapse; margin-top:4px; }
+    .pp table.mt2 th, .pp table.mt2 td { border:0.8px solid #4a4a4a; padding:5px 7px; vertical-align:top; white-space:pre-wrap; font-size:10.5pt; }
+    .pp table.mt2 th { background:#f2f6f0; }
+    .pp .lg { text-align:center; margin-top:16px; } .pp .lg img { height:26px; }
+  }
 </style>
 </head>
 <body>
@@ -38,6 +71,7 @@
   <button id="home" class="grey">처음으로</button>
 </div>
 <div class="wrap" id="body"><div class="dim">불러오는 중…</div></div>
+<div id="pr"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="nl-login.js"></script>
@@ -47,41 +81,276 @@ const KEY_ = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZ
 const sb = window.supabase.createClient(URL_, KEY_, { auth: { storage: nlStore, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
 const $ = id => document.getElementById(id);
 const CAN_SEE = [8, 19];
-const TABS = [['meet', '① 사례회의록'], ['prog', '② 아동별 진행'], ['emo', '③ 정서·사회성 관찰']];
+const TABS = [['meet', '① 정기회의 (C3.2)'], ['moni', '② 모니터링 (C3.3)'], ['edu', '③ 교육 (A1 · C3.4)'], ['emo', '④ 정서·사회성 (D4.1)']];
+const CATS = ['이용자 만족도', '민원사항', '사례공유', '서비스 운영', '교육·공지', '기타'];
+const WD = ['일', '월', '화', '수', '목', '금', '토'];
 let TAB = sessionStorage.getItem('nl_qe_tab') || 'meet';
-// 분기 — 한국 날짜 기준 이번 분기에서 시작
+if (!TABS.some(t => t[0] === TAB)) TAB = 'meet';
 const KST = new Date(Date.now() + 9 * 3600 * 1000);
+const TODAY = KST.toISOString().slice(0, 10);
 let Y = KST.getUTCFullYear(), Q = Math.floor(KST.getUTCMonth() / 3) + 1;
-(function () { const s = sessionStorage.getItem('nl_qe_per'); const m = /^(\d{4})-(\d)$/.exec(s || ''); if (m) { Y = +m[1]; Q = +m[2]; } })();
+(function () { const m = /^(\d{4})-(\d)$/.exec(sessionStorage.getItem('nl_qe_per') || ''); if (m) { Y = +m[1]; Q = +m[2]; } })();
+let KIDS = [], KMAP = {}, MEETS = [], OPEN = null, ITEMS = [], WNOTES = null, MFORM = null, DIRTY = new Set(), ME_ID = null;
 
-function draw() {
+function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function hm(t){ return t ? String(t).slice(0, 5) : ''; }
+function qRange(){ const m1 = (Q - 1) * 3 + 1, m3 = m1 + 2, last = new Date(Date.UTC(Y, m3, 0)).getUTCDate(); return [Y + '-' + String(m1).padStart(2, '0') + '-01', Y + '-' + String(m3).padStart(2, '0') + '-' + String(last).padStart(2, '0')]; }
+function dlab(d){ if (!d) return ''; const x = new Date(d + 'T00:00:00Z'); return (x.getUTCMonth() + 1) + '월 ' + x.getUTCDate() + '일(' + WD[x.getUTCDay()] + ')'; }
+function initial(n){ n = String(n || '').trim(); if (!n) return '○○'; return n[0] + '○'.repeat(Math.max(1, Math.min(2, n.length - 1))); }
+function ageOf(b){ if (!b) return null; const d = new Date(b + 'T00:00:00Z'), t = new Date(TODAY + 'T00:00:00Z'); let a = t.getUTCFullYear() - d.getUTCFullYear(); if (t.getUTCMonth() < d.getUTCMonth() || (t.getUTCMonth() === d.getUTCMonth() && t.getUTCDate() < d.getUTCDate())) a--; return a; }
+function kidLab(id){ const k = KMAP[id]; if (!k) return id == null ? '' : id + '번'; const a = ageOf(k.birth), g = k.gender ? String(k.gender).slice(0, 1) : ''; return initial(k.name) + (g || a != null ? ' (' + [g, a != null ? '만 ' + a + '세' : ''].filter(Boolean).join(' · ') + ')' : ''); }
+async function readAll(mk){ let out = [], f = 0; for (;;) { const { data, error } = await mk().range(f, f + 999); if (error) return { error }; out = out.concat(data || []); if (!data || data.length < 1000) break; f += 1000; } return { data: out }; }
+function leaveOk(){ if (!DIRTY.size && !mfDirty()) return true; return confirm('저장하지 않은 칸이 있습니다. 그래도 나갈까요?'); }
+function mfDirty(){ return !!(MFORM && MFORM.dirty); }
+
+/* ---------- 그리기 ---------- */
+function draw(){
   sessionStorage.setItem('nl_qe_tab', TAB); sessionStorage.setItem('nl_qe_per', Y + '-' + Q);
   const tabs = TABS.map(t => '<button data-t="' + t[0] + '" class="' + (t[0] === TAB ? 'on' : '') + '">' + t[1] + '</button>').join('');
-  const msg = {
-    meet: '사례회의 날짜 · 참석자 · 아동별 영역 · 논의 · 결정 · 담당 · 기한을 적는 곳입니다.<br>다음 단계에서 만듭니다.',
-    prog: '이 분기 아동별 수업 · 회기 · 기록지 목표와 총평 · 평가 요약 · 재평가를 모아 보여 줍니다.<br>다음 단계에서 만듭니다.',
-    emo: '기록지 「아동 반응」 · 초기 상담지 사회정서 문항 · 벅스 행동평가 · 상담 메모를 모아 보여 줍니다.<br>다음 단계에서 만듭니다.'
-  }[TAB];
   $('body').innerHTML =
-    '<div class="card"><div class="row" style="justify-content:space-between">' +
-      '<div class="row"><button id="pv">‹</button><span class="per">' + Y + '년 ' + Q + '분기</span><button id="nx">›</button></div>' +
-      '<span class="note">품질평가는 2년에 한 번 · 이름은 모두 이니셜로 나옵니다</span></div></div>' +
-    '<div class="card"><div class="tabs">' + tabs + '</div><div class="note">' + msg + '</div></div>';
-  $('pv').onclick = () => { Q--; if (Q < 1) { Q = 4; Y--; } draw(); };
-  $('nx').onclick = () => { Q++; if (Q > 4) { Q = 1; Y++; } draw(); };
-  document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { TAB = b.dataset.t; draw(); });
+    '<div class="card"><div class="row" style="justify-content:space-between">'
+    + '<div class="row"><button id="pv">‹</button><span class="per">' + Y + '년 ' + Q + '분기</span><button id="nx">›</button></div>'
+    + '<span class="note">지표 적용 2025.1.1.~2026.12.31. · 아동 이름은 모두 「김○○」로 나옵니다</span></div></div>'
+    + '<div class="card"><div class="tabs">' + tabs + '</div><div id="tb"></div></div>';
+  $('pv').onclick = () => { if (!leaveOk()) return; Q--; if (Q < 1) { Q = 4; Y--; } OPEN = null; MFORM = null; DIRTY.clear(); loadMeet(); };
+  $('nx').onclick = () => { if (!leaveOk()) return; Q++; if (Q > 4) { Q = 1; Y++; } OPEN = null; MFORM = null; DIRTY.clear(); loadMeet(); };
+  document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { if (!leaveOk()) return; TAB = b.dataset.t; DIRTY.clear(); MFORM = null; draw(); });
+  if (TAB === 'meet') drawMeet();
+  else $('tb').innerHTML = '<div class="note">' + ({
+    moni: '2026 하반기 학부모 모니터링 설문(양식 28호) 결과를 넣고, 결과보고서(29호)를 뽑는 곳입니다. 다음 차례에 만듭니다.',
+    edu: '규정 공유 · 안전교육(참석 90%) · 인권교육(참석 80%) 결과보고서와 참석자 서명 명부를 만드는 곳입니다. 다음 차례에 만듭니다.',
+    emo: '3개월 넘게 다닌 아동의 정서 안정 · 사회성 사전 · 사후 검사 결과를 넣는 곳입니다. 결과는 실제 검사 결과지대로만 적습니다.'
+  })[TAB] + '</div>';
 }
 
-$('home').onclick = () => { location.href = 'index.html'; };
+function drawMeet(){
+  let h = '';
+  if (MFORM) h += meetFormHtml();
+  else if (OPEN) h += openHtml();
+  else {
+    h += '<div class="row" style="justify-content:space-between;margin-bottom:10px"><span class="note">이 분기 정기회의 ' + MEETS.length + '번 · 분기마다 한 번 이상 있어야 2점 (반기마다면 1점)</span>'
+      + '<button class="pri" id="mnew">＋ 회의 넣기</button></div>';
+    if (!MEETS.length) h += '<div class="note">이 분기에 적힌 정기회의가 없습니다.</div>';
+    MEETS.forEach(m => {
+      h += '<div class="mt"><div class="t"><b>' + esc(m.title) + '</b><div class="note">' + dlab(m.meet_on) + (m.start_hm ? ' ' + hm(m.start_hm) + (m.end_hm ? '~' + hm(m.end_hm) : '') : '')
+        + (m.place ? ' · ' + esc(m.place) : '') + (m.attendee_cnt ? ' · 참석 ' + m.attendee_cnt + '명' : '') + ' · 주요 내용 ' + (m._n || 0) + '줄</div></div>'
+        + '<button data-open="' + m.id + '">열기</button></div>';
+    });
+  }
+  $('tb').innerHTML = h;
+  if (MFORM) bindMeetForm();
+  else if (OPEN) bindOpen();
+  else {
+    $('mnew').onclick = () => {
+      const [a] = qRange();
+      MFORM = { id: null, dirty: false, v: { meet_on: TODAY >= a && TODAY <= qRange()[1] ? TODAY : a, start_hm: '', end_hm: '', place: '', title: Y + '년 ' + Q + '분기 서비스 제공 관련 정기회의', attendees: '', attendee_cnt: '', plan: '', budget: '' } };
+      drawMeet();
+    };
+    document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openMeet(Number(b.dataset.open)));
+  }
+}
+
+function meetFormHtml(){
+  const v = MFORM.v;
+  return '<div style="font-weight:600;margin-bottom:10px">' + (MFORM.id ? '회의 정보 고치기' : '새 정기회의') + '</div>'
+    + '<div class="grid">'
+    + '<div><label>날짜</label><input type="date" id="f_on" value="' + esc(v.meet_on) + '"></div>'
+    + '<div><label>시작</label><input type="time" id="f_s" value="' + esc(hm(v.start_hm)) + '"></div>'
+    + '<div><label>끝</label><input type="time" id="f_e" value="' + esc(hm(v.end_hm)) + '"></div>'
+    + '<div><label>장소</label><input id="f_pl" maxlength="40" value="' + esc(v.place) + '" placeholder="상담실"></div>'
+    + '</div>'
+    + '<div style="margin-top:10px"><label class="note">회의명</label><input id="f_ti" maxlength="60" style="width:100%" value="' + esc(v.title) + '"></div>'
+    + '<div class="grid" style="margin-top:10px;grid-template-columns:3fr 1fr">'
+    + '<div><label>참석자 (직함 · 이름)</label><input id="f_at" maxlength="300" value="' + esc(v.attendees) + '" placeholder="센터장 ○○○, 행정 ○○○, 치료사 5명"></div>'
+    + '<div><label>참석 인원</label><input id="f_cnt" type="number" min="0" max="50" value="' + esc(v.attendee_cnt) + '"></div></div>'
+    + '<div style="margin-top:10px"><label class="note">향후 계획</label><textarea id="f_plan" maxlength="2000">' + esc(v.plan) + '</textarea></div>'
+    + '<div style="margin-top:10px"><label class="note">집행예산 (없으면 비움)</label><input id="f_bud" maxlength="200" style="width:100%" value="' + esc(v.budget) + '" placeholder="(다과비) 7,000원 × 6명 = 42,000원"></div>'
+    + '<div class="row" style="justify-content:flex-end;margin-top:12px"><span class="msg" id="fmsg"></span><button id="fx">나가기</button><button class="pri" id="fs">저장</button></div>';
+}
+function bindMeetForm(){
+  ['f_on','f_s','f_e','f_pl','f_ti','f_at','f_cnt','f_plan','f_bud'].forEach(id => $(id).oninput = () => { MFORM.dirty = true; });
+  $('fx').onclick = () => { if (MFORM.dirty && !confirm('저장하지 않은 칸이 있습니다. 나갈까요?')) return; MFORM = null; drawMeet(); };
+  $('fs').onclick = async () => {
+    const b = $('fs'); if (b.disabled) return;
+    const on = $('f_on').value, ti = $('f_ti').value.trim(), cnt = $('f_cnt').value.trim();
+    const say = (t, ok) => { $('fmsg').textContent = t; $('fmsg').className = 'msg ' + (ok ? 'ok' : 'err'); };
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(on)) return say('⚠ 날짜를 넣어 주세요');
+    if (!ti) return say('⚠ 회의명을 적어 주세요');
+    if ($('f_s').value && $('f_e').value && $('f_e').value <= $('f_s').value) return say('⚠ 끝 시각이 시작보다 늦어야 합니다');
+    const row = { meet_on: on, start_hm: $('f_s').value || null, end_hm: $('f_e').value || null, place: $('f_pl').value.trim() || null, title: ti,
+      attendees: $('f_at').value.trim() || null, attendee_cnt: cnt === '' ? null : Number(cnt), plan: $('f_plan').value.trim() || null, budget: $('f_bud').value.trim() || null, updated_at: new Date().toISOString() };
+    b.disabled = true; b.textContent = '저장 중…';
+    const q = MFORM.id ? sb.from('nl_case_meetings').update(row).eq('id', MFORM.id).select('id') : sb.from('nl_case_meetings').insert(row).select('id');
+    const { data, error } = await q;
+    b.disabled = false; b.textContent = '저장';
+    if (error || !data || !data.length) { say('❌ 저장하지 못했습니다'); alert('회의를 저장하지 못했습니다.\n' + (error ? error.message : '저장된 줄을 돌려받지 못했습니다')); return; }
+    const id = data[0].id; MFORM = null;
+    const [a, z] = qRange();
+    if (on < a || on > z) { const d = new Date(on + 'T00:00:00Z'); Y = d.getUTCFullYear(); Q = Math.floor(d.getUTCMonth() / 3) + 1; }
+    await loadMeet(); openMeet(id);
+  };
+}
+
+function openHtml(){
+  const m = OPEN;
+  let h = '<div class="row" style="justify-content:space-between;margin-bottom:6px"><button id="oback">‹ 회의 목록</button>'
+    + '<div class="row"><button id="oedit">회의 정보 고치기</button><button id="oprint">인쇄 · PDF</button><button class="red" id="odel">회의 지우기</button></div></div>'
+    + '<div style="font-size:15px;font-weight:600;margin:8px 0 2px">' + esc(m.title) + '</div>'
+    + '<div class="note">' + dlab(m.meet_on) + (m.start_hm ? ' ' + hm(m.start_hm) + (m.end_hm ? '~' + hm(m.end_hm) : '') : '') + (m.place ? ' · ' + esc(m.place) : '')
+    + (m.attendees ? ' · ' + esc(m.attendees) : '') + (m.attendee_cnt ? ' (총 ' + m.attendee_cnt + '명)' : '') + '</div>'
+    + '<div style="font-weight:600;margin:14px 0 8px">주요 내용</div>';
+  if (!ITEMS.length) h += '<div class="note" style="margin-bottom:10px">아직 줄이 없습니다. 「＋ 줄 넣기」나 「업무일지 민원 가져오기」로 채워 주세요.</div>';
+  ITEMS.forEach(it => { h += itemHtml(it); });
+  h += '<div class="row" style="margin:6px 0 4px"><button id="iadd">＋ 줄 넣기</button><button id="wload">업무일지 민원 가져오기</button></div>'
+    + '<div class="note">사례공유 줄은 아동을 고르면 「김○○ (남 · 만 8세)」로 나옵니다. 공유 내용 · 협의 결과 칸에는 아동 · 보호자 실명을 적지 말아 주세요.</div>';
+  if (WNOTES) {
+    h += '<div style="font-weight:600;margin:14px 0 4px">이 분기 업무일지 민원 (' + WNOTES.length + '건 · 아직 안 가져온 것)</div>';
+    if (!WNOTES.length) h += '<div class="note">가져올 민원이 없습니다.</div>';
+    WNOTES.forEach(n => {
+      h += '<div class="wn"><span class="bdg">' + esc(n.kind) + '</span><div class="c"><b>' + dlab(n.note_date) + '</b>' + (n.child_id != null ? ' · ' + esc(kidLab(n.child_id)) : '')
+        + '\n' + esc(n.content) + (n.result ? '\n→ 처리 결과: ' + esc(n.result) : '') + '</div><button data-wn="' + n.id + '">가져오기</button></div>';
+    });
+  }
+  return h;
+}
+function kidOpts(sel){
+  return '<option value="">— 아동 (사례공유만) —</option>' + KIDS.map(k => '<option value="' + k.id + '"' + (String(sel) === String(k.id) ? ' selected' : '') + '>' + k.id + '번 ' + esc(kidLab(k.id)) + '</option>').join('');
+}
+function itemHtml(it){
+  const k = it.id;
+  return '<div class="it" data-it="' + k + '"><div class="top">'
+    + '<select class="ic">' + CATS.map(c => '<option' + (c === it.category ? ' selected' : '') + '>' + c + '</option>').join('') + '</select>'
+    + '<select class="ik" style="min-width:210px' + (it.category === '사례공유' ? '' : ';display:none') + '">' + kidOpts(it.child_id) + '</select>'
+    + '<span style="flex:1 1 auto"></span><span class="msg im"></span>'
+    + '<button class="is" ' + (DIRTY.has(String(k)) ? '' : 'disabled') + '>' + (DIRTY.has(String(k)) ? '저장 전' : '저장됨') + '</button><button class="red ix">✕</button></div>'
+    + '<div class="two"><div><label>공유 내용</label><textarea class="ish" maxlength="2000">' + esc(it.share_text) + '</textarea></div>'
+    + '<div><label>협의 결과</label><textarea class="irs" maxlength="2000">' + esc(it.result_text) + '</textarea></div></div></div>';
+}
+function bindOpen(){
+  $('oback').onclick = () => { if (!leaveOk()) return; OPEN = null; WNOTES = null; DIRTY.clear(); loadMeet(); };
+  $('oedit').onclick = () => { if (!leaveOk()) return; DIRTY.clear(); MFORM = { id: OPEN.id, dirty: false, v: Object.assign({}, OPEN, { attendee_cnt: OPEN.attendee_cnt == null ? '' : OPEN.attendee_cnt }) }; drawMeet(); };
+  $('oprint').onclick = () => { if (DIRTY.size && !confirm('저장하지 않은 줄이 있습니다. 저장된 내용으로 인쇄할까요?')) return; printMeet(); };
+  $('odel').onclick = async () => {
+    if (!confirm('이 회의와 주요 내용 ' + ITEMS.length + '줄을 지웁니다. 지운 뒤에는 되살릴 수 없습니다. 지울까요?')) return;
+    const { data, error } = await sb.from('nl_case_meetings').delete().eq('id', OPEN.id).select('id');
+    if (error || !data || !data.length) { alert('지우지 못했습니다.\n' + (error ? error.message : '지운 줄을 돌려받지 못했습니다')); return; }
+    OPEN = null; WNOTES = null; DIRTY.clear(); loadMeet();
+  };
+  $('iadd').onclick = () => addItem({ category: '기타' });
+  $('wload').onclick = loadWNotes;
+  document.querySelectorAll('[data-wn]').forEach(b => b.onclick = () => takeWNote(Number(b.dataset.wn), b));
+  document.querySelectorAll('.it').forEach(el => {
+    const id = el.dataset.it, sbtn = el.querySelector('.is');
+    const mark = () => { DIRTY.add(id); sbtn.disabled = false; sbtn.textContent = '저장 전'; el.querySelector('.im').textContent = ''; };
+    el.querySelector('.ic').onchange = e => { el.querySelector('.ik').style.display = e.target.value === '사례공유' ? '' : 'none'; mark(); };
+    el.querySelector('.ik').onchange = mark;
+    el.querySelector('.ish').oninput = mark; el.querySelector('.irs').oninput = mark;
+    sbtn.onclick = () => saveItem(el);
+    el.querySelector('.ix').onclick = () => delItem(Number(id));
+  });
+}
+async function addItem(row){
+  if (DIRTY.size && !confirm('저장하지 않은 줄이 있습니다. 화면을 다시 그리면 그 칸이 지워집니다. 계속할까요?')) return false;
+  const r = Object.assign({ meeting_id: OPEN.id, sort_no: ITEMS.length ? Math.max.apply(null, ITEMS.map(i => i.sort_no || 0)) + 1 : 1 }, row);
+  const { data, error } = await sb.from('nl_case_meeting_items').insert(r).select('*');
+  if (error || !data || !data.length) { alert('줄을 넣지 못했습니다.\n' + (error ? error.message : '넣은 줄을 돌려받지 못했습니다')); return false; }
+  DIRTY.clear(); ITEMS.push(data[0]); drawMeet(); return true;
+}
+async function saveItem(el){
+  const id = Number(el.dataset.it), b = el.querySelector('.is'), msg = el.querySelector('.im');
+  const cat = el.querySelector('.ic').value, kid = el.querySelector('.ik').value;
+  if (cat === '사례공유' && !kid) { msg.textContent = '⚠ 아동을 골라 주세요'; msg.className = 'msg im err'; return; }
+  const row = { category: cat, child_id: cat === '사례공유' && kid ? Number(kid) : null,
+    share_text: el.querySelector('.ish').value.trim() || null, result_text: el.querySelector('.irs').value.trim() || null };
+  b.disabled = true; b.textContent = '저장 중…';
+  const { data, error } = await sb.from('nl_case_meeting_items').update(row).eq('id', id).select('*');
+  if (error || !data || !data.length) { b.disabled = false; b.textContent = '저장 전'; msg.textContent = '❌ 저장하지 못했습니다'; msg.className = 'msg im err'; alert('저장하지 못했습니다.\n' + (error ? error.message : '저장된 줄을 돌려받지 못했습니다')); return; }
+  const i = ITEMS.findIndex(x => x.id === id); if (i >= 0) ITEMS[i] = data[0];
+  DIRTY.delete(String(id)); b.textContent = '✓ 저장됨'; msg.textContent = '';
+}
+async function delItem(id){
+  if (!confirm('이 줄을 지울까요?')) return;
+  const { data, error } = await sb.from('nl_case_meeting_items').delete().eq('id', id).select('id');
+  if (error || !data || !data.length) { alert('지우지 못했습니다.\n' + (error ? error.message : '지운 줄을 돌려받지 못했습니다')); return; }
+  ITEMS = ITEMS.filter(x => x.id !== id); DIRTY.delete(String(id));
+  if (WNOTES) await loadWNotes(); else drawMeet();
+}
+async function loadWNotes(){
+  const [a, z] = qRange();
+  const r = await readAll(() => sb.from('nl_work_notes').select('id, note_date, kind, child_id, content, improve, result').in('kind', ['학부모 민원', '치료사 민원']).gte('note_date', a).lte('note_date', z).order('note_date').order('id'));
+  if (r.error) { alert('업무일지를 읽지 못했습니다.\n' + r.error.message); return; }
+  const { data: used, error } = await sb.from('nl_case_meeting_items').select('work_note_id').not('work_note_id', 'is', null).limit(5000);
+  if (error) { alert('가져온 민원 목록을 읽지 못했습니다.\n' + error.message); return; }
+  const u = new Set((used || []).map(x => x.work_note_id));
+  WNOTES = r.data.filter(n => !u.has(n.id));
+  drawMeet();
+}
+async function takeWNote(id, b){
+  const n = (WNOTES || []).find(x => x.id === id); if (!n) return;
+  b.disabled = true;
+  const who = n.kind === '치료사 민원' ? '제공인력' : '이용자(보호자)';
+  const ok = await addItem({ category: '민원사항', work_note_id: n.id,
+    share_text: '(' + dlab(n.note_date).replace(/\(.\)/, '') + ') ' + who + ' 민원' + (n.child_id != null ? ' · ' + kidLab(n.child_id) : '') + '\n' + (n.content || ''),
+    result_text: [n.result, n.improve].filter(Boolean).join('\n') || null });
+  if (ok) { WNOTES = WNOTES.filter(x => x.id !== id); drawMeet(); } else b.disabled = false;
+}
+
+/* ---------- 인쇄 (양식 27호 차림) ---------- */
+function printMeet(){
+  const m = OPEN, d = new Date(m.meet_on + 'T00:00:00Z');
+  const tm = m.start_hm ? ' ' + hm(m.start_hm) + (m.end_hm ? '~' + hm(m.end_hm) : '') : '';
+  const rows = ITEMS.map(it => '<tr><th style="width:22%">' + esc(it.category) + (it.category === '사례공유' && it.child_id != null ? '<br><span style="font-weight:400">' + esc(kidLab(it.child_id)) + '</span>' : '') + '</th>'
+    + '<td style="width:42%">' + esc(it.share_text) + '</td><td>' + esc(it.result_text) + '</td></tr>').join('');
+  $('pr').innerHTML = '<div class="pp">'
+    + '<table class="kj"><tr><td>담 당</td><td>센터장</td></tr><tr class="s"><td></td><td></td></tr></table>'
+    + '<h2>' + (d.getUTCMonth() + 1) + '월 정기회의 결과보고서</h2>'
+    + '<h3>1. 개요</h3>'
+    + '<div>○ 일시 및 장소 : ' + d.getUTCFullYear() + '년 ' + dlab(m.meet_on) + tm + (m.place ? ', ' + esc(m.place) : '') + '</div>'
+    + '<div>○ 회의명 : ' + esc(m.title) + '</div>'
+    + '<div>○ 참석자 : ' + (m.attendee_cnt ? '총 ' + m.attendee_cnt + '명' : '') + (m.attendees ? (m.attendee_cnt ? '(' : '') + esc(m.attendees) + (m.attendee_cnt ? ')' : '') : '') + '</div>'
+    + '<h3>2. 주요 내용</h3>'
+    + '<table class="mt2"><tr><th>분류</th><th>공유 내용</th><th>협의 결과</th></tr>' + (rows || '<tr><td colspan="3">　</td></tr>') + '</table>'
+    + '<h3>3. 향후 계획</h3><div style="white-space:pre-wrap">' + esc(m.plan || '') + '</div>'
+    + '<h3>4. 집행예산</h3><div>' + esc(m.budget || '없음') + '</div>'
+    + '<div style="margin-top:14px">[붙임] 참석자 명단(서명) 및 사진자료</div>'
+    + '<div style="text-align:right;margin-top:10px">작성일 : ' + TODAY.replace(/-/g, '. ') + '.</div>'
+    + '<div class="lg"><img src="img/nl-logo.png" alt=""></div></div>';
+  const t = document.title; document.title = m.meet_on + ' 정기회의 결과보고서';
+  setTimeout(() => { window.print(); document.title = t; }, 150);
+}
+
+/* ---------- 읽기 ---------- */
+async function loadMeet(){
+  const [a, z] = qRange();
+  const { data, error } = await sb.from('nl_case_meetings').select('*').gte('meet_on', a).lte('meet_on', z).order('meet_on').order('id');
+  if (error) { draw(); $('tb').innerHTML = '<div class="err">회의를 읽지 못했습니다. ' + esc(error.message) + '</div>'; return; }
+  MEETS = data || [];
+  if (MEETS.length) {
+    const { data: its } = await sb.from('nl_case_meeting_items').select('meeting_id').in('meeting_id', MEETS.map(m => m.id)).limit(5000);
+    const c = {}; (its || []).forEach(i => { c[i.meeting_id] = (c[i.meeting_id] || 0) + 1; }); MEETS.forEach(m => { m._n = c[m.id] || 0; });
+  }
+  draw();
+}
+async function openMeet(id){
+  const m = MEETS.find(x => x.id === id); if (!m) { OPEN = null; drawMeet(); return; }
+  const { data, error } = await sb.from('nl_case_meeting_items').select('*').eq('meeting_id', id).order('sort_no').order('id');
+  if (error) { alert('주요 내용을 읽지 못했습니다.\n' + error.message); return; }
+  OPEN = m; ITEMS = data || []; WNOTES = null; DIRTY.clear(); drawMeet();
+}
+
+$('home').onclick = () => { if (!leaveOk()) return; location.href = 'index.html'; };
+window.addEventListener('beforeunload', e => { if (DIRTY.size || mfDirty()) { e.preventDefault(); e.returnValue = ''; } });
 (async () => {
   const { data } = await sb.auth.getSession();
   if (!data || !data.session) { location.replace('index.html'); return; }
   const { data: me, error } = await sb.from('nl_therapists').select('id, name').eq('login_email', data.session.user.email.toLowerCase()).maybeSingle();
   if (error || !me) { $('body').innerHTML = '<div class="card err">직원 표에 이 이메일이 없습니다.</div>'; return; }
-  nlKeep(me.id);
-  if (CAN_SEE.indexOf(Number(me.id)) < 0) { $('body').innerHTML = '<div class="card err">이 화면을 볼 권한이 없습니다.</div>'; return; }
+  nlKeep(me.id); ME_ID = Number(me.id);
+  if (CAN_SEE.indexOf(ME_ID) < 0) { $('body').innerHTML = '<div class="card err">이 화면을 볼 권한이 없습니다.</div>'; return; }
   $('whoami').textContent = me.name + ' 님으로 로그인됨';
-  draw();
+  const kr = await readAll(() => sb.from('nl_children').select('id, name, birth, gender, status').order('id'));
+  KIDS = kr.data || []; KIDS.forEach(k => { KMAP[k.id] = k; });
+  await loadMeet();
 })();
 </script>
 </body>
