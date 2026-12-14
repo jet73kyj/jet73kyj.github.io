@@ -11,6 +11,8 @@
         「업무일지 민원 가져오기」 — nl_work_notes 학부모 · 치료사 민원 (그 분기 · 아직 안 가져온 것 · work_note_id)
         아동 이름은 화면 · 인쇄 모두 「김○○」 (성 + ○)
      인쇄할 서류 (2026-12-14) — 갈래마다 printBox() · PRFN · 공용 prDoc(제목, 본문) — 결재란 · 기관명 · 사업명 · 작성일 · 로고
+     참석자 (2026-12-14) — 회의 창에서 재직 직원 체크(8번 센터장 · 치료사 · 행정 · 홍보 / 데스크 · 업무 계정 뺌) → attendees 「직위 이름, …」
+       결과보고서 인쇄 둘째 장 = 참석자 명단(서명) — 이름이 미리 찍히고 서명 칸 · 회의 사진 칸 (signPage)
      결재란 (2026-12-14) — kjHtml() 인쇄 · kjScreen() 화면 · 칸은 KJ_COLS 한 곳 (담당 · 센터장)
        ★ 품질평가 문서를 새로 만들 때는 인쇄에 kjHtml() · 작성일을 반드시 넣는다
 -->
@@ -170,8 +172,9 @@ function meetFormHtml(){
     + '<div><label>장소</label><input id="f_pl" maxlength="40" value="' + esc(v.place) + '" placeholder="상담실"></div>'
     + '</div>'
     + '<div style="margin-top:10px"><label class="note">회의명</label><input id="f_ti" maxlength="60" style="width:100%" value="' + esc(v.title) + '"></div>'
+    + attPickHtml(v.attendees)
     + '<div class="grid" style="margin-top:10px;grid-template-columns:3fr 1fr">'
-    + '<div><label>참석자 (직함 · 이름)</label><input id="f_at" maxlength="300" value="' + esc(v.attendees) + '" placeholder="센터장 ○○○, 행정 ○○○, 치료사 5명"></div>'
+    + '<div><label>참석자 (직위 이름 · 쉼표로 나눔 — 위 체크가 저절로 채움, 직원 아닌 분은 직접 적기)</label><input id="f_at" maxlength="300" value="' + esc(v.attendees) + '" placeholder="센터장 ○○○, 치료사 ○○○"></div>'
     + '<div><label>참석 인원</label><input id="f_cnt" type="number" min="0" max="50" value="' + esc(v.attendee_cnt) + '"></div></div>'
     + '<div style="margin-top:10px"><label class="note">향후 계획</label><textarea id="f_plan" maxlength="2000">' + esc(v.plan) + '</textarea></div>'
     + '<div style="margin-top:10px"><label class="note">집행예산 (없으면 비움)</label><input id="f_bud" maxlength="200" style="width:100%" value="' + esc(v.budget) + '" placeholder="(다과비) 7,000원 × 6명 = 42,000원"></div>'
@@ -179,6 +182,13 @@ function meetFormHtml(){
 }
 function bindMeetForm(){
   ['f_on','f_s','f_e','f_pl','f_ti','f_at','f_cnt','f_plan','f_bud'].forEach(id => $(id).oninput = () => { MFORM.dirty = true; });
+  document.querySelectorAll('.attck').forEach(c => c.onchange = () => {
+    const picked = Array.from(document.querySelectorAll('.attck')).filter(x => x.checked).map(x => x.value);
+    const staffSet = new Set(STAFF.map(t => t.lab));
+    const others = attSplit($('f_at').value).filter(x => !staffSet.has(x));
+    const all = picked.concat(others);
+    $('f_at').value = all.join(', '); $('f_cnt').value = all.length || ''; MFORM.dirty = true;
+  });
   $('fx').onclick = () => { if (MFORM.dirty && !confirm('저장하지 않은 칸이 있습니다. 나갈까요?')) return; MFORM = null; drawMeet(); };
   $('fs').onclick = async () => {
     const b = $('fs'); if (b.disabled) return;
@@ -188,7 +198,7 @@ function bindMeetForm(){
     if (!ti) return say('⚠ 회의명을 적어 주세요');
     if ($('f_s').value && $('f_e').value && $('f_e').value <= $('f_s').value) return say('⚠ 끝 시각이 시작보다 늦어야 합니다');
     const row = { meet_on: on, start_hm: $('f_s').value || null, end_hm: $('f_e').value || null, place: $('f_pl').value.trim() || null, title: ti,
-      attendees: $('f_at').value.trim() || null, attendee_cnt: cnt === '' ? null : Number(cnt), plan: $('f_plan').value.trim() || null, budget: $('f_bud').value.trim() || null, updated_at: new Date().toISOString() };
+      attendees: $('f_at').value.trim() || null, attendee_cnt: cnt === '' ? (attSplit($('f_at').value).length || null) : Number(cnt), plan: $('f_plan').value.trim() || null, budget: $('f_bud').value.trim() || null, updated_at: new Date().toISOString() };
     b.disabled = true; b.textContent = '저장 중…';
     const q = MFORM.id ? sb.from('nl_case_meetings').update(row).eq('id', MFORM.id).select('id') : sb.from('nl_case_meetings').insert(row).select('id');
     const { data, error } = await q;
@@ -240,7 +250,7 @@ function itemHtml(it){
 function bindOpen(){
   $('oback').onclick = () => { if (!leaveOk()) return; OPEN = null; WNOTES = null; DIRTY.clear(); loadMeet(); };
   $('oedit').onclick = () => { if (!leaveOk()) return; DIRTY.clear(); MFORM = { id: OPEN.id, dirty: false, v: Object.assign({}, OPEN, { attendee_cnt: OPEN.attendee_cnt == null ? '' : OPEN.attendee_cnt }) }; drawMeet(); };
-  $('osign').onclick = () => printSign({ title: OPEN.title, date: OPEN.meet_on, time: OPEN.start_hm ? hm(OPEN.start_hm) + (OPEN.end_hm ? '~' + hm(OPEN.end_hm) : '') : '', place: OPEN.place || '' });
+  $('osign').onclick = () => printSign({ title: OPEN.title, date: OPEN.meet_on, time: OPEN.start_hm ? hm(OPEN.start_hm) + (OPEN.end_hm ? '~' + hm(OPEN.end_hm) : '') : '', place: OPEN.place || '', people: attSplit(OPEN.attendees), photo: true });
   $('oprint').onclick = () => { if (DIRTY.size && !confirm('저장하지 않은 줄이 있습니다. 저장된 내용으로 인쇄할까요?')) return; printMeet(); };
   $('odel').onclick = async () => {
     if (!confirm('이 회의와 주요 내용 ' + ITEMS.length + '줄을 지웁니다. 지운 뒤에는 되살릴 수 없습니다. 지울까요?')) return;
@@ -307,6 +317,16 @@ async function takeWNote(id, b){
   if (ok) { WNOTES = WNOTES.filter(x => x.id !== id); drawMeet(); } else b.disabled = false;
 }
 
+/* ---------- 참석자 — 직원 표(재직)에서 고름 ---------- */
+let STAFF = [];
+function attSplit(t){ return String(t || '').split(/[,\n]/).map(x => x.trim()).filter(Boolean); }
+function attPickHtml(cur){
+  if (!STAFF.length) return '';
+  const have = new Set(attSplit(cur));
+  return '<div style="margin-top:10px"><label class="note">직원 중 참석자 체크</label><div class="row" style="gap:6px 14px;margin-top:4px">'
+    + STAFF.map(t => '<label style="font-size:13px;color:var(--tx)"><input type="checkbox" class="attck" value="' + esc(t.lab) + '"' + (have.has(t.lab) ? ' checked' : '') + '> ' + esc(t.lab) + '</label>').join('') + '</div></div>';
+}
+
 /* ---------- 결재란 — 품질평가 모든 인쇄 문서가 이것을 씀 (평가 자료는 작성일 · 결재가 있어야 인정) ---------- */
 const KJ_COLS = ['담 당', '센터장'];
 function kjHtml(){ return '<table class="kj"><tr><td rowspan="2" class="kl">결<br><br>재</td>' + KJ_COLS.map(c => '<td>' + c + '</td>').join('') + '</tr><tr class="s">' + KJ_COLS.map(() => '<td></td>').join('') + '</tr></table>'; }
@@ -346,13 +366,28 @@ function bindPrintBox(){
   document.querySelectorAll('[data-pr]').forEach(b => b.onclick = () => (PRFN[b.dataset.pr] || (() => {}))());
 }
 function lines(n, h){ return ('<div style="border-bottom:0.8px solid #999;height:' + (h || 9) + 'mm"></div>').repeat(n); }
-function printSign(info){
+function signPage(info){
   info = info || {};
-  let r = ''; for (let i = 1; i <= 15; i++) r += '<tr><td style="text-align:center">' + i + '</td><td></td><td></td><td></td><td></td></tr>';
-  prDoc('참석자 서명 명부',
-    '<table class="mt2" style="margin-top:8px"><tr><th style="width:18%">회의 · 교육명</th><td colspan="3">' + esc(info.title || '') + '</td></tr>'
+  const people = info.people || [], o = orgInfo();
+  const n = Math.min(info.photo ? 12 : 16, Math.max(info.photo ? 8 : 15, people.length + 2));
+  let r = '';
+  for (let i = 0; i < n; i++) {
+    const p = people[i] || '', sp = p.lastIndexOf(' ');
+    const pos = p && sp > 0 ? p.slice(0, sp) : '', nm = p ? (sp > 0 ? p.slice(sp + 1) : p) : '';
+    r += '<tr><td style="text-align:center;height:' + (info.photo ? 8 : 8.3) + 'mm">' + (i + 1) + '</td><td>' + esc(pos) + '</td><td>' + esc(nm) + '</td><td></td><td></td></tr>';
+  }
+  return '<div class="pp" style="page-break-before:always">' + kjHtml() + '<h2>참석자 명단 (서명)</h2>'
+    + '<div style="font-size:10.5pt;clear:both">기관명 : ' + esc(o.org) + '　　사업명 : ' + esc(o.biz) + '</div>'
+    + '<table class="mt2" style="margin-top:8px"><tr><th style="width:18%">회의 · 교육명</th><td colspan="3">' + esc(info.title || '') + '</td></tr>'
     + '<tr><th>일시</th><td>' + (info.date ? esc(info.date.replace(/-/g, '. ') + '. ' + (info.time || '')) : '20　　.　　.　　.　　　:　　~　　:') + '</td><th style="width:12%">장소</th><td>' + esc(info.place || '') + '</td></tr></table>'
-    + '<table class="mt2" style="margin-top:10px"><tr><th style="width:8%">연번</th><th style="width:22%">소속 · 직위</th><th style="width:20%">성명</th><th style="width:25%">서명</th><th>비고</th></tr>' + r.replace(/<td><\/td>/g, '<td style="height:8.3mm"></td>') + '</table>', { kj: true });
+    + '<table class="mt2" style="margin-top:10px"><tr><th style="width:8%">연번</th><th style="width:20%">소속 · 직위</th><th style="width:20%">성명</th><th style="width:27%">서명</th><th>비고</th></tr>' + r + '</table>'
+    + (info.photo ? '<table class="mt2" style="margin-top:10px"><tr><th style="width:18%">회의 사진</th><td style="height:62mm"></td></tr></table>' : '')
+    + '<div class="lg"><img src="img/nl-logo.png" alt=""></div></div>';
+}
+function printSign(info){
+  $('pr').innerHTML = signPage(info).replace('page-break-before:always', '');
+  const t = document.title; document.title = '참석자 명단 (서명)';
+  setTimeout(() => { window.print(); document.title = t; }, 150);
 }
 const LIK = '①매우 그렇다　②약간 그렇다　③보통이다　④거의 그렇지 않다　⑤전혀 그렇지 않다';
 const SURVEY = [
@@ -440,8 +475,9 @@ function printMeet(){
     + '<h3>3. 향후 계획</h3><div style="white-space:pre-wrap">' + esc(m.plan || '') + '</div>'
     + '<h3>4. 집행예산</h3><div>' + esc(m.budget || '없음') + '</div>'
     + '<div style="margin-top:14px">[붙임] 참석자 명단(서명) 및 사진자료</div>'
-    + '<div style="text-align:right;margin-top:10px">작성일 : ' + TODAY.replace(/-/g, '. ') + '.</div>'
-    + '<div class="lg"><img src="img/nl-logo.png" alt=""></div></div>';
+    + '<div style="text-align:right;margin-top:10px">작성일 : ' + TODAY.replace(/-/g, '. ') + '.　　작성자 : 　　　　　 (서명)</div>'
+    + '<div class="lg"><img src="img/nl-logo.png" alt=""></div></div>'
+    + signPage({ title: m.title, date: m.meet_on, time: tm.trim(), place: m.place || '', people: attSplit(m.attendees), photo: true });
   const t = document.title; document.title = m.meet_on + ' 정기회의 결과보고서';
   setTimeout(() => { window.print(); document.title = t; }, 150);
 }
@@ -477,6 +513,9 @@ window.addEventListener('beforeunload', e => { if (DIRTY.size || mfDirty()) { e.
   $('whoami').textContent = me.name + ' 님으로 로그인됨';
   const kr = await readAll(() => sb.from('nl_children').select('id, name, birth, gender, status').order('id'));
   KIDS = kr.data || []; KIDS.forEach(k => { KMAP[k.id] = k; });
+  const { data: th } = await sb.from('nl_therapists').select('id, name, role, active').eq('active', true).order('id');
+  const RL = { '치료사': '치료사', '행정': '행정', '직원': '행정', '홍보': '홍보' };
+  STAFF = (th || []).filter(t => [11, 19].indexOf(Number(t.id)) < 0 && (Number(t.id) === 8 || RL[t.role])).map(t => ({ id: t.id, lab: (Number(t.id) === 8 ? '센터장' : RL[t.role]) + ' ' + t.name }));
   await loadMeet();
 })();
 </script>
