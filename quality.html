@@ -218,7 +218,7 @@ function drawSheet(){
     + '<th style="width:10%">장소</th><td style="width:22%"><input id="s_pl" maxlength="40" value="' + esc(v.place) + '" placeholder="상담실"></td></tr>'
     + '<tr><th>참석 인원</th><td colspan="3" id="s_cnt">' + (SH.att.length ? '총 ' + SH.att.length + '명' : '아래에서 참석한 분을 체크해 주세요') + '</td></tr></table>'
     + '<div class="sh3">참석자 명단 및 서명</div>'
-    + '<div class="apick">' + STAFF.map(t => '<label><input type="checkbox" class="sat" value="' + esc(t.name) + '" data-job="' + esc(t.job) + '"' + (names.has(t.name) ? ' checked' : '') + '> ' + esc(t.job) + ' ' + esc(t.name) + '</label>').join('')
+    + '<div class="apick">' + staffOn(v.meet_on, names).map(t => '<label><input type="checkbox" class="sat" value="' + esc(t.name) + '" data-job="' + esc(t.job) + '"' + (names.has(t.name) ? ' checked' : '') + '> ' + esc(t.job) + ' ' + esc(t.name) + '</label>').join('')
     + '<label style="flex:1 1 220px">그 밖 <input id="s_oth" maxlength="120" style="width:75%" value="' + esc(attText(others)) + '" placeholder="외부 강사 ○○○ (쉼표로 나눔)"></label></div>'
     + '<table class="st att">' + ATT_HEAD + attRows(SH.att, 4) + '</table>'
     + '<table class="st">'
@@ -230,6 +230,15 @@ function drawSheet(){
     + '<div class="note" style="margin-top:8px">아동 · 보호자 실명은 적지 말아 주세요. 인쇄하면 서명 칸은 빈칸으로 나옵니다.</div></div>';
   bindSheet();
 }
+function staffOn(day, keep){
+  return STAFF.filter(t => !t.left || t.left >= (day || TODAY) || (keep && keep.has(t.name)));
+}
+function writerName(){
+  const a = SH.att.find(p => p.job === '행정');
+  if (a) return a.name;
+  const w = staffOn(TODAY).find(t => t.job === '행정');
+  return w ? w.name : (ME_NAME || '　　　　');
+}
 function shRead(){
   const v = SH.v;
   v.title = $('s_ti').value; v.meet_on = $('s_on').value; v.start_hm = $('s_s').value; v.end_hm = $('s_e').value; v.place = $('s_pl').value;
@@ -240,7 +249,8 @@ function shRead(){
 }
 function shMark(){ SH.dirty = true; const b = $('ssave'); if (b) b.textContent = '저장 전'; $('smsg').textContent = ''; }
 function bindSheet(){
-  ['s_ti','s_on','s_s','s_e','s_pl','s_ct','s_dc','s_pn','s_bd'].forEach(id => $(id).oninput = shMark);
+  ['s_ti','s_s','s_e','s_pl','s_ct','s_dc','s_pn','s_bd'].forEach(id => $(id).oninput = shMark);
+  $('s_on').onchange = () => { shRead(); shMark(); drawSheet(); SH.dirty = true; $('ssave').textContent = '저장 전'; };
   const redrawAtt = () => { shRead(); shMark(); const st = document.querySelector('.sheet table.att'); st.innerHTML = ATT_HEAD + attRows(SH.att, 4);
     $('s_cnt').textContent = SH.att.length ? '총 ' + SH.att.length + '명' : '아래에서 참석한 분을 체크해 주세요'; };
   document.querySelectorAll('.sat').forEach(c => c.onchange = redrawAtt);
@@ -303,7 +313,7 @@ function printSheet(){
     + '<tr><th>협의 결과</th><td style="' + hgt(v.decision, hD) + '">' + pre(v.decision) + '</td></tr>'
     + '<tr><th>향후 계획</th><td style="' + hgt(v.plan, 16) + '">' + pre(v.plan) + '</td></tr>'
     + '<tr><th>집행예산</th><td>' + esc(v.budget || '없음') + '</td></tr></table>'
-    + '<div class="pend"><div style="text-align:right;margin-top:8px">작성일 : ' + TODAY.replace(/-/g, '. ') + '.　　작성자 : ' + esc(((STAFF.find(t => t.job === '행정') || {}).name) || ME_NAME || '　　　　') + '　　(서명)</div>'
+    + '<div class="pend"><div style="text-align:right;margin-top:8px">작성일 : ' + TODAY.replace(/-/g, '. ') + '.　　작성자 : ' + esc(writerName()) + '　　(서명)</div>'
     + '<div class="lg"><img src="img/nl-logo.png" alt=""></div></div></div>';
   const t = document.title; document.title = (v.meet_on || '') + ' 정기회의 결과보고서';
   setTimeout(() => { window.print(); document.title = t; }, 150);
@@ -576,7 +586,7 @@ window.addEventListener('beforeunload', e => { if (DIRTY.size || mfDirty()) { e.
   $('whoami').textContent = me.name + ' 님으로 로그인됨';
   const kr = await readAll(() => sb.from('nl_children').select('id, name, birth, gender, status').order('id'));
   KIDS = kr.data || []; KIDS.forEach(k => { KMAP[k.id] = k; });
-  const { data: th } = await sb.from('nl_therapists').select('id, name, role, active').eq('active', true).order('id');
+  const { data: th } = await sb.from('nl_therapists').select('id, name, role, active, left_on').eq('active', true).order('id');
   const { data: ar } = await sb.from('nl_th_areas').select('therapist_id, therapy_type_id').order('therapy_type_id');
   const { data: tt } = await sb.from('nl_therapy_types').select('id, name');
   const TT = {}; (tt || []).forEach(x => { TT[x.id] = x.name; });
@@ -584,7 +594,7 @@ window.addEventListener('beforeunload', e => { if (DIRTY.size || mfDirty()) { e.
   const RL = { '치료사': '치료사', '행정': '행정', '직원': '행정', '홍보': '홍보' };
   STAFF = (th || []).filter(t => [11, 19].indexOf(Number(t.id)) < 0 && (Number(t.id) === 8 || RL[t.role])).map(t => {
     const job = Number(t.id) === 8 ? '센터장' : (t.role === '치료사' && AR[t.id] ? jobShort(AR[t.id]) : RL[t.role]);
-    return { id: t.id, name: t.name, job: job, lab: job + ' ' + t.name };
+    return { id: t.id, name: t.name, job: job, left: t.left_on || null, lab: job + ' ' + t.name };
   });
   await loadMeet();
 })();
