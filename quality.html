@@ -185,8 +185,8 @@ function draw(){
 async function startSheet(){
   const m = MEETS[0] || null;
   const [a, z] = qRange();
-  const v = m ? { meet_on: m.meet_on, start_hm: hm(m.start_hm), end_hm: hm(m.end_hm), place: m.place || '', title: m.title || '', content: m.content || '', decision: m.decision || '', plan: m.plan || '', budget: m.budget || '' }
-    : { meet_on: TODAY >= a && TODAY <= z ? TODAY : a, start_hm: '', end_hm: '', place: '', title: Y + '년 ' + Q + '분기 서비스 제공 관련 정기회의', content: '', decision: '', plan: '', budget: '' };
+  const v = m ? { meet_on: m.meet_on, start_hm: hm(m.start_hm), end_hm: hm(m.end_hm), place: m.place || '', title: m.title || '', content: m.content || '', decision: m.decision || '', plan: m.plan || '', budget: m.budget || '', writer: m.writer || '' }
+    : { meet_on: TODAY >= a && TODAY <= z ? TODAY : a, start_hm: '', end_hm: '', place: '', title: Y + '년 ' + Q + '분기 서비스 제공 관련 정기회의', content: '', decision: '', plan: '', budget: '', writer: '' };
   if (m && !v.content && !v.decision) {
     const { data } = await sb.from('nl_case_meeting_items').select('category, child_id, share_text, result_text').eq('meeting_id', m.id).order('sort_no').order('id');
     (data || []).forEach(it => {
@@ -218,7 +218,8 @@ function drawSheet(){
     + '<tr><th style="width:14%">회의명</th><td colspan="3"><input id="s_ti" maxlength="60" value="' + esc(v.title) + '"></td></tr>'
     + '<tr><th>일시</th><td><div class="row" style="flex-wrap:nowrap"><input type="date" id="s_on" value="' + esc(v.meet_on) + '" style="width:150px"><input type="time" id="s_s" value="' + esc(v.start_hm) + '" style="width:105px">~<input type="time" id="s_e" value="' + esc(v.end_hm) + '" style="width:105px"></div></td>'
     + '<th style="width:10%">장소</th><td style="width:22%"><input id="s_pl" maxlength="40" value="' + esc(v.place) + '" placeholder="상담실"></td></tr>'
-    + '<tr><th>참석 인원</th><td colspan="3" id="s_cnt">' + (SH.att.length ? '총 ' + SH.att.length + '명' : '아래 표에 참석한 분을 적어 주세요') + '</td></tr></table>'
+    + '<tr><th>참석 인원</th><td id="s_cnt">' + (SH.att.length ? '총 ' + SH.att.length + '명' : '아래 표에 참석한 분을 적어 주세요') + '</td>'
+    + '<th>작성자</th><td><input id="s_wr" maxlength="12" value="' + esc(v.writer) + '" placeholder="' + esc(writerName().trim() || '이름') + '"></td></tr></table>'
     + '<div class="row" style="justify-content:space-between;margin-top:16px"><span class="sh3" style="margin:0">참석자 명단 및 서명</span><button id="s_addrow" style="font-size:12px;padding:3px 10px">＋ 줄 더하기</button></div>'
     + '<table class="st att" style="margin-top:6px">' + ATT_HEAD + attEditRows() + '</table>'
     + '<table class="st">'
@@ -243,6 +244,7 @@ function staffOn(day, keep){
 }
 function writerName(){
   const a = SH.att.find(p => p.job.replace(/\s/g, '').indexOf('행정') >= 0);
+  if (SH.v && SH.v.writer && SH.v.writer.trim()) return SH.v.writer.trim();
   if (a) return a.name;
   const w = staffOn(TODAY).find(t => t.job === '행정');
   return w ? w.name : (ME_NAME || '　　　　');
@@ -250,14 +252,14 @@ function writerName(){
 function shRead(){
   const v = SH.v;
   v.title = $('s_ti').value; v.meet_on = $('s_on').value; v.start_hm = $('s_s').value; v.end_hm = $('s_e').value; v.place = $('s_pl').value;
-  v.content = $('s_ct').value; v.decision = $('s_dc').value; v.plan = $('s_pn').value; v.budget = $('s_bd').value;
+  v.content = $('s_ct').value; v.decision = $('s_dc').value; v.plan = $('s_pn').value; v.budget = $('s_bd').value; v.writer = $('s_wr').value;
   const js = document.querySelectorAll('.aj'), ns = document.querySelectorAll('.an'), out = [];
   ns.forEach((n, i) => { const nm = n.value.replace(/[,]/g, ' ').trim(), jb = (js[i] ? js[i].value : '').replace(/[,]/g, ' ').trim(); if (nm) out.push({ job: jb.replace(/\s+/g, ''), name: nm.replace(/\s+/g, '') }); });
   SH.att = out;
 }
 function shMark(){ SH.dirty = true; const b = $('ssave'); if (b) b.textContent = '저장 전'; $('smsg').textContent = ''; }
 function bindSheet(){
-  ['s_ti','s_s','s_e','s_pl','s_bd'].forEach(id => $(id).oninput = shMark);
+  ['s_ti','s_s','s_e','s_pl','s_bd','s_wr'].forEach(id => $(id).oninput = shMark);
   const grow = el => { el.style.height = 'auto'; el.style.height = (el.scrollHeight + 4) + 'px'; };
   ['s_ct','s_dc','s_pn'].forEach(id => { const el = $(id); el.style.overflow = 'hidden'; el.style.resize = 'none'; grow(el); el.oninput = () => { grow(el); shMark(); }; });
   SH.grow = grow;
@@ -287,7 +289,7 @@ async function saveSheet(){
   if (v.meet_on < a || v.meet_on > z) return say('⚠ ' + Y + '년 ' + Q + '분기 안의 날짜를 넣어 주세요');
   const row = { meet_on: v.meet_on, start_hm: v.start_hm || null, end_hm: v.end_hm || null, place: v.place.trim() || null, title: v.title.trim(),
     attendees: attText(SH.att) || null, attendee_cnt: SH.att.length || null, content: v.content.trim() || null, decision: v.decision.trim() || null,
-    plan: v.plan.trim() || null, budget: v.budget.trim() || null, updated_at: new Date().toISOString() };
+    plan: v.plan.trim() || null, budget: v.budget.trim() || null, writer: v.writer.trim() || null, updated_at: new Date().toISOString() };
   b.disabled = true; b.textContent = '저장 중…';
   const q = SH.id ? sb.from('nl_case_meetings').update(row).eq('id', SH.id).select('*') : sb.from('nl_case_meetings').insert(row).select('*');
   const { data, error } = await q;
