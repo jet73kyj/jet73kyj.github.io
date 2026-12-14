@@ -10,6 +10,7 @@
      ① 표 nl_case_meetings (회의 한 번) · nl_case_meeting_items (분류 · 공유 내용 · 협의 결과 · 사례 아동)
         「업무일지 민원 가져오기」 — nl_work_notes 학부모 · 치료사 민원 (그 분기 · 아직 안 가져온 것 · work_note_id)
         아동 이름은 화면 · 인쇄 모두 「김○○」 (성 + ○)
+     인쇄할 서류 (2026-12-14) — 갈래마다 printBox() · PRFN · 공용 prDoc(제목, 본문) — 결재란 · 기관명 · 사업명 · 작성일 · 로고
      결재란 (2026-12-14) — kjHtml() 인쇄 · kjScreen() 화면 · 칸은 KJ_COLS 한 곳 (담당 · 센터장)
        ★ 품질평가 문서를 새로 만들 때는 인쇄에 kjHtml() · 작성일을 반드시 넣는다
 -->
@@ -67,7 +68,7 @@
     .pp table.mt2 { width:100%; border-collapse:collapse; margin-top:4px; }
     .pp table.mt2 th, .pp table.mt2 td { border:0.8px solid #4a4a4a; padding:5px 7px; vertical-align:top; white-space:pre-wrap; font-size:10.5pt; }
     .pp table.mt2 th { background:#f2f6f0; }
-    .pp .lg { text-align:center; margin-top:16px; } .pp .lg img { height:26px; }
+    .pp .lg { text-align:center; margin-top:8px; } .pp .lg img { height:22px; }
   }
 </style>
 </head>
@@ -123,11 +124,11 @@ function draw(){
   $('nx').onclick = () => { if (!leaveOk()) return; Q++; if (Q > 4) { Q = 1; Y++; } OPEN = null; MFORM = null; DIRTY.clear(); loadMeet(); };
   document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { if (!leaveOk()) return; TAB = b.dataset.t; DIRTY.clear(); MFORM = null; draw(); });
   if (TAB === 'meet') drawMeet();
-  else $('tb').innerHTML = '<div class="note">' + ({
-    moni: '2026 하반기 학부모 모니터링 설문(양식 28호) 결과를 넣고, 결과보고서(29호)를 뽑는 곳입니다. 다음 차례에 만듭니다.',
-    edu: '규정 공유 · 안전교육(참석 90%) · 인권교육(참석 80%) 결과보고서와 참석자 서명 명부를 만드는 곳입니다. 다음 차례에 만듭니다.',
-    emo: '3개월 넘게 다닌 아동의 정서 안정 · 사회성 사전 · 사후 검사 결과를 넣는 곳입니다. 결과는 실제 검사 결과지대로만 적습니다.'
-  })[TAB] + '</div>';
+  else { $('tb').innerHTML = '<div class="note" style="margin-bottom:10px">' + ({
+    moni: '2026 하반기 학부모 모니터링(상·하반기 각 1회) — 설문지를 인쇄해 받고, 결과보고서에 정리합니다. 결과를 넣고 셈하는 칸은 다음 차례에 만듭니다.',
+    edu: '규정 공유(해마다 1회) · 안전교육(참석 90% 이상) · 인권교육(참석 80% 이상 · 외부 교육 또는 인권위 위촉 강사) — 결과보고서와 참석자 서명 명부를 인쇄합니다.',
+    emo: '3개월(또는 10회) 넘게 다닌 아동의 정서 안정 · 사회성 사전 · 사후 검사 결과를 정리합니다. 결과는 실제 검사 결과지대로만 적습니다 (조작이 확인되면 F등급).'
+  })[TAB] + '</div>' + printBox(); bindPrintBox(); }
 }
 
 function drawMeet(){
@@ -138,6 +139,7 @@ function drawMeet(){
     h += '<div class="row" style="justify-content:space-between;margin-bottom:10px"><span class="note">이 분기 정기회의 ' + MEETS.length + '번 · 분기마다 한 번 이상 있어야 2점 (반기마다면 1점)</span>'
       + '<button class="pri" id="mnew">＋ 회의 넣기</button></div>';
     if (!MEETS.length) h += '<div class="note">이 분기에 적힌 정기회의가 없습니다.</div>';
+    h += '<div style="height:10px"></div>' + printBox();
     MEETS.forEach(m => {
       h += '<div class="mt"><div class="t"><b>' + esc(m.title) + '</b><div class="note">' + dlab(m.meet_on) + (m.start_hm ? ' ' + hm(m.start_hm) + (m.end_hm ? '~' + hm(m.end_hm) : '') : '')
         + (m.place ? ' · ' + esc(m.place) : '') + (m.attendee_cnt ? ' · 참석 ' + m.attendee_cnt + '명' : '') + ' · 주요 내용 ' + (m._n || 0) + '줄</div></div>'
@@ -154,6 +156,7 @@ function drawMeet(){
       drawMeet();
     };
     document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openMeet(Number(b.dataset.open)));
+    bindPrintBox();
   }
 }
 
@@ -201,7 +204,7 @@ function bindMeetForm(){
 function openHtml(){
   const m = OPEN;
   let h = '<div class="row" style="justify-content:space-between;margin-bottom:6px"><button id="oback">‹ 회의 목록</button>'
-    + '<div class="row"><button id="oedit">회의 정보 고치기</button><button id="oprint">인쇄 · PDF</button><button class="red" id="odel">회의 지우기</button></div></div>'
+    + '<div class="row"><button id="oedit">회의 정보 고치기</button><button id="oprint">결과보고서 인쇄</button><button id="osign">참석자 서명 명부 인쇄</button><button class="red" id="odel">회의 지우기</button></div></div>'
     + kjScreen()
     + '<div style="font-size:15px;font-weight:600;margin:8px 0 2px">' + esc(m.title) + '</div>'
     + '<div class="note">' + dlab(m.meet_on) + (m.start_hm ? ' ' + hm(m.start_hm) + (m.end_hm ? '~' + hm(m.end_hm) : '') : '') + (m.place ? ' · ' + esc(m.place) : '')
@@ -237,6 +240,7 @@ function itemHtml(it){
 function bindOpen(){
   $('oback').onclick = () => { if (!leaveOk()) return; OPEN = null; WNOTES = null; DIRTY.clear(); loadMeet(); };
   $('oedit').onclick = () => { if (!leaveOk()) return; DIRTY.clear(); MFORM = { id: OPEN.id, dirty: false, v: Object.assign({}, OPEN, { attendee_cnt: OPEN.attendee_cnt == null ? '' : OPEN.attendee_cnt }) }; drawMeet(); };
+  $('osign').onclick = () => printSign({ title: OPEN.title, date: OPEN.meet_on, time: OPEN.start_hm ? hm(OPEN.start_hm) + (OPEN.end_hm ? '~' + hm(OPEN.end_hm) : '') : '', place: OPEN.place || '' });
   $('oprint').onclick = () => { if (DIRTY.size && !confirm('저장하지 않은 줄이 있습니다. 저장된 내용으로 인쇄할까요?')) return; printMeet(); };
   $('odel').onclick = async () => {
     if (!confirm('이 회의와 주요 내용 ' + ITEMS.length + '줄을 지웁니다. 지운 뒤에는 되살릴 수 없습니다. 지울까요?')) return;
@@ -307,6 +311,116 @@ async function takeWNote(id, b){
 const KJ_COLS = ['담 당', '센터장'];
 function kjHtml(){ return '<table class="kj"><tr><td rowspan="2" class="kl">결<br><br>재</td>' + KJ_COLS.map(c => '<td>' + c + '</td>').join('') + '</tr><tr class="s">' + KJ_COLS.map(() => '<td></td>').join('') + '</tr></table>'; }
 function kjScreen(){ return '<table class="skj"><tr><td rowspan="2" class="kl">결<br>재</td>' + KJ_COLS.map(c => '<td>' + c + '</td>').join('') + '</tr><tr class="s">' + KJ_COLS.map(() => '<td></td>').join('') + '</tr></table>'; }
+
+/* ---------- 기관명 · 사업명 (인쇄 머리 · 이 컴퓨터에 기억) ---------- */
+function orgInfo(){ try { const o = JSON.parse(localStorage.getItem('nl_qe_org') || '{}'); return { org: o.org || '자라는나무 아동발달센터', biz: o.biz || '발달재활서비스' }; } catch (e) { return { org: '자라는나무 아동발달센터', biz: '발달재활서비스' }; } }
+function blankDate(){ return '20　　.　　.　　.'; }
+function prDoc(title, body, opt){
+  opt = opt || {};
+  const o = orgInfo();
+  $('pr').innerHTML = '<div class="pp">' + (opt.kj === false ? '' : kjHtml()) + '<h2>' + esc(title) + '</h2>'
+    + '<div style="font-size:10.5pt;clear:both">기관명 : ' + esc(o.org) + '　　사업명 : ' + esc(o.biz) + '</div>'
+    + body + '<div style="text-align:right;margin-top:12px">작성일 : ' + (opt.date || blankDate()) + '　　작성자 : ' + (opt.writer || '　　　　　') + ' (서명)</div>'
+    + '<div class="lg"><img src="img/nl-logo.png" alt=""></div></div>';
+  const t = document.title; document.title = title;
+  setTimeout(() => { window.print(); document.title = t; }, 150);
+}
+const PRINTS = {
+  meet:  [['meetBlank', '정기회의 결과보고서 (빈 양식 · 27호)'], ['sign', '참석자 서명 명부 (빈 양식)']],
+  moni:  [['survey', '모니터링 설문지 (28호)'], ['moniRep', '모니터링 결과보고서 (빈 양식 · 29호)']],
+  edu:   [['eduRule', '규정 공유 교육 결과보고서'], ['eduSafe', '안전교육 결과보고서'], ['eduHr', '인권교육 결과보고서'], ['sign', '참석자 서명 명부 (빈 양식)']],
+  emo:   [['emoSheet', '정서·사회성 사전·사후 검사 정리표 (빈 양식)']]
+};
+function printBox(){
+  const o = orgInfo();
+  return '<div style="border:1px dashed var(--camB);border-radius:10px;padding:12px">'
+    + '<div style="font-weight:600;margin-bottom:8px">인쇄할 서류</div>'
+    + '<div class="row" style="margin-bottom:10px"><label class="note">기관명</label><input id="po_org" style="width:220px" value="' + esc(o.org) + '">'
+    + '<label class="note">사업명</label><input id="po_biz" style="width:220px" value="' + esc(o.biz) + '"><span class="note">인쇄 머리에 들어갑니다 · 이 컴퓨터에 기억</span></div>'
+    + '<div class="row">' + (PRINTS[TAB] || []).map(p => '<button data-pr="' + p[0] + '">' + p[1] + '</button>').join('') + '</div>'
+    + '<div class="note" style="margin-top:8px">모든 서류에 결재란(담당 · 센터장)과 작성일이 들어갑니다. 지침 예시 양식을 그대로 쓰면 인정되지 않아 기관명 · 사업명을 넣었습니다.</div></div>';
+}
+function bindPrintBox(){
+  const sv = () => { try { localStorage.setItem('nl_qe_org', JSON.stringify({ org: $('po_org').value.trim(), biz: $('po_biz').value.trim() })); } catch (e) {} };
+  if ($('po_org')) { $('po_org').oninput = sv; $('po_biz').oninput = sv; }
+  document.querySelectorAll('[data-pr]').forEach(b => b.onclick = () => (PRFN[b.dataset.pr] || (() => {}))());
+}
+function lines(n, h){ return ('<div style="border-bottom:0.8px solid #999;height:' + (h || 9) + 'mm"></div>').repeat(n); }
+function printSign(info){
+  info = info || {};
+  let r = ''; for (let i = 1; i <= 15; i++) r += '<tr><td style="text-align:center">' + i + '</td><td></td><td></td><td></td><td></td></tr>';
+  prDoc('참석자 서명 명부',
+    '<table class="mt2" style="margin-top:8px"><tr><th style="width:18%">회의 · 교육명</th><td colspan="3">' + esc(info.title || '') + '</td></tr>'
+    + '<tr><th>일시</th><td>' + (info.date ? esc(info.date.replace(/-/g, '. ') + '. ' + (info.time || '')) : '20　　.　　.　　.　　　:　　~　　:') + '</td><th style="width:12%">장소</th><td>' + esc(info.place || '') + '</td></tr></table>'
+    + '<table class="mt2" style="margin-top:10px"><tr><th style="width:8%">연번</th><th style="width:22%">소속 · 직위</th><th style="width:20%">성명</th><th style="width:25%">서명</th><th>비고</th></tr>' + r.replace(/<td><\/td>/g, '<td style="height:8.3mm"></td>') + '</table>', { kj: true });
+}
+const LIK = '①매우 그렇다　②약간 그렇다　③보통이다　④거의 그렇지 않다　⑤전혀 그렇지 않다';
+const SURVEY = [
+  ['서비스 안내', '서비스를 시작할 때 서비스 내용 · 일정 · 본인부담금 · 계약에 대해 충분한 설명을 들으셨습니까?'],
+  ['서비스 안내', '서비스 시작 전에 초기 상담과 아동 발달 검사(사전검사)를 받으셨습니까?', '①그렇다　②그렇지 않다'],
+  ['서비스 안내', '서비스 제공계획서(목표 · 내용)를 받고 설명을 들으셨습니까?', '①그렇다　②그렇지 않다'],
+  ['서비스 제공', '담당 선생님은 아동에게 필요한 치료를 알맞게 제공하였습니까?'],
+  ['서비스 제공', '담당 선생님은 치료에 필요한 지식과 전문성을 갖추고 있었습니까?'],
+  ['서비스 제공', '담당 선생님은 아동과 보호자를 친절하게 대하였습니까?'],
+  ['서비스 제공', '수업은 약속한 요일과 시간에 맞추어 진행되었습니까?'],
+  ['서비스 제공', '수업 뒤 상담(아동의 변화 · 가정 연계 방법)이 충분하였습니까?'],
+  ['서비스 제공', '서비스가 계약 내용과 같게 제공되었습니까?'],
+  ['시설 · 교구', '치료실 등 시설 환경에 만족하십니까?'],
+  ['시설 · 교구', '치료에 쓰는 교재 · 교구에 만족하십니까?'],
+  ['불편 처리', '센터는 불편 사항을 해결하려고 노력하였다고 생각하십니까?', LIK + '　⑥불편한 점 없었음'],
+  ['성과', '서비스가 아동의 발달(정서 · 사회성 포함)에 도움이 되었습니까?'],
+  ['성과', '이 센터를 다른 보호자에게 추천하실 의향이 있으십니까?'],
+  ['전반', '센터와 담당 선생님에 대해 전반적으로 만족하십니까?']
+];
+const PRFN = {
+  sign: () => printSign({}),
+  meetBlank: () => prDoc('정기회의 결과보고서',
+    '<h3>1. 개요</h3><div>○ 일시 및 장소 : 20　　년　　월　　일(　)　　:　　~　　:　　,</div><div>○ 회의명 : 　　년　　분기 서비스 제공 관련 정기회의</div><div>○ 참석자 : 총　　명 (　　　　　　　　　　　　　　　　　　)</div>'
+    + '<h3>2. 주요 내용</h3><table class="mt2"><tr><th style="width:18%">분류</th><th style="width:42%">공유 내용</th><th>협의 결과</th></tr>'
+    + ['이용자 만족도', '민원사항', '사례공유', '서비스 운영'].map(c => '<tr><th>' + c + '</th><td style="height:20mm"></td><td></td></tr>').join('') + '</table>'
+    + '<h3>3. 향후 계획</h3>' + lines(2) + '<h3>4. 집행예산</h3>' + lines(1) + '<div style="margin-top:10px">[붙임] 참석자 명단(서명) 및 사진자료</div>'),
+  survey: () => {
+    const o = orgInfo();
+    let q = SURVEY.map((x, i) => '<tr><td style="width:7%;text-align:center">' + (i + 1) + '</td><td style="width:14%">' + x[0] + '</td><td>' + x[1] + '<br><span style="font-size:9.5pt">' + (x[2] || LIK) + '</span></td></tr>').join('');
+    prDoc(o.biz + ' 이용자 모니터링 설문지',
+      '<table class="mt2" style="margin-top:8px"><tr><th style="width:16%">설문일자</th><td>20　　.　　.　　.</td><th style="width:16%">조사방법</th><td>□ 대면　□ 전화　□ 문자 · 온라인</td></tr>'
+      + '<tr><th>조사자</th><td></td><th>아동(이니셜)</th><td>　　　　(남 · 여 / 만　　세)</td></tr>'
+      + '<tr><th>응답자</th><td colspan="3">□ 부　□ 모　□ 조부모　□ 그 밖(　　　)　　/ 이용 기간 : □ 6개월 미만　□ 6개월~1년　□ 1~2년　□ 2년 이상</td></tr>'
+      + '<tr><th>알게 된 경로</th><td colspan="3">□ 인터넷 · SNS　□ 지인 소개　□ 기관 · 병원 소개　□ 지자체 안내　□ 그 밖(　　　)</td></tr></table>'
+      + '<table class="mt2" style="margin-top:10px"><tr><th>번호</th><th>구분</th><th>문항 (해당 번호에 ○)</th></tr>' + q + '</table>'
+      + '<table class="mt2" style="margin-top:10px"><tr><th style="width:21%">가장 만족한 점 · 아쉬운 점</th><td style="height:22mm"></td></tr><tr><th>센터에 바라는 점</th><td style="height:22mm"></td></tr></table>'
+      + '<div style="text-align:center;margin-top:8px">▣ 끝까지 응답해 주셔서 감사합니다 ▣</div>', { kj: false });
+  },
+  moniRep: () => prDoc('모니터링 결과보고서',
+    '<h3>□ 조사 개요</h3><div>○ 조사대상 : 20　　년도　　반기 ' + esc(orgInfo().biz) + ' 이용자 총　　명 (응답　　명)</div><div>○ 조사기간 : 20　　.　　.　　. ~ 　　.　　.　　.</div><div>○ 조사방법 : □ 대면　□ 전화　□ 문자 · 온라인</div>'
+    + '<h3>□ 조사 결과 (요약)</h3><table class="mt2"><tr><th style="width:18%">구분</th><th style="width:30%">내용</th><th>응답 결과</th></tr>'
+    + [['공통', '이용 기간'], ['공통', '알게 된 경로'], ['만족도 (5점)', '서비스 만족도'], ['만족도 (5점)', '선생님 태도 · 전문성'], ['만족도 (5점)', '전반적 만족도'], ['적정성', '욕구 파악 · 사전검사'], ['적정성', '제공계획서 제공'], ['적정성', '불편 처리'], ['의견', '만족한 점 · 바라는 점']]
+      .map(r => '<tr><th>' + r[0] + '</th><td>' + r[1] + '</td><td style="height:8mm"></td></tr>').join('') + '</table>'
+    + '<h3>□ 분석 (잘된 점 · 미흡한 점 · 개선할 점)</h3>' + lines(2, 8) + '<h3>□ 결과 활용 (직원 회의 공유 · 교육 · 차년도 계획 반영)</h3>' + lines(2, 8)),
+  emoSheet: () => {
+    let r = ''; for (let i = 1; i <= 10; i++) r += '<tr><td style="text-align:center">' + i + '</td><td></td><td></td><td></td><td></td><td></td><td></td><td style="text-align:center;font-size:9pt">□향상 □유지 □저하</td></tr>';
+    prDoc('정서 안정 및 사회성 발달 사전·사후 검사 결과 정리표',
+      '<div style="margin-top:6px">○ 대상 : 2026년 3개월(또는 10회) 이상 서비스를 이용한 아동　○ 검사 도구 : 　　　　　　　　　　</div>'
+      + '<table class="mt2" style="margin-top:8px"><tr><th style="width:6%">연번</th><th style="width:12%">아동(이니셜)</th><th style="width:12%">이용 시작</th><th style="width:13%">검사 도구</th><th style="width:11%">사전 (날짜 · 점수)</th><th style="width:11%">사후 (날짜 · 점수)</th><th>변화 내용</th><th style="width:15%">판정</th></tr>'
+      + r.replace(/<td><\/td>/g, '<td style="height:12mm"></td>') + '</table>'
+      + '<div style="margin-top:8px">○ 향상 아동 비율 : 　　명 / 　　명 = 　　%　　(50% 이상 5점 · 30~50% 3점 · 30% 미만 1점)</div>'
+      + '<div style="font-size:9.5pt;margin-top:4px">※ 검사 결과지 원본을 함께 보관합니다. 결과는 실제 검사 결과지대로만 적습니다.</div>');
+  }
+};
+function eduRep(kind, need){
+  prDoc(kind + ' 결과보고서',
+    '<table class="mt2" style="margin-top:8px"><tr><th style="width:18%">교육명</th><td colspan="3">' + kind + '</td></tr>'
+    + '<tr><th>일시</th><td>20　　.　　.　　.　　:　　~　　:　(　시간)</td><th style="width:14%">장소</th><td></td></tr>'
+    + '<tr><th>강사</th><td colspan="3">□ 내부　□ 외부 (소속 · 성명 : 　　　　　　　　　　)</td></tr>'
+    + '<tr><th>대상 · 참석</th><td colspan="3">교육일 재직 제공인력　　명 중 참석　　명 → 참석률　　%　(' + need + ')</td></tr>'
+    + '<tr><th>교육 내용</th><td colspan="3" style="height:55mm"></td></tr>'
+    + '<tr><th>교육 사진</th><td colspan="3" style="height:55mm"></td></tr>'
+    + '<tr><th>평가 · 향후 계획</th><td colspan="3" style="height:22mm"></td></tr></table>'
+    + '<div style="margin-top:8px">[붙임] 참석자 서명 명부, 교육 자료' + (kind.indexOf('규정') < 0 ? ', 외부 교육은 교육수료증' : '') + '</div>');
+}
+PRFN.eduRule = () => eduRep('운영규정 및 지침 공유 교육', '해마다 1회 이상');
+PRFN.eduSafe = () => eduRep('제공인력 안전교육', '참석률 90% 이상');
+PRFN.eduHr = () => eduRep('이용자 인권보장 교육', '참석률 80% 이상 · 자체교육은 국가인권위원회 위촉 인권 강사만 인정');
 
 /* ---------- 인쇄 (양식 27호 차림) ---------- */
 function printMeet(){
