@@ -936,8 +936,10 @@ function printEmer(){
 const EDK = { safe: '안전', shr: '인권', srule: '규정', sjob: '직무', ssup: '치료지원', sdev: '발달재활', slaw: '법정' };   // 직무는 명단만 · 매일 점검 없음 (2026-12-15 은정님)
 const EDU = {
   '안전': { t: '안전교육', doc: '안전교육 이수 명단', rule: 'A1.3 · 직원 90% 이상 참석 · 결과보고서(9호) · 서명 · 사진', pct: 90 },
-  '직무': { t: '직무교육', doc: '직무교육 이수 명단', rule: 'B2.2 · 1인 10시간 이상인 직원이 90% 이상(3점) · 80%(2점) · 70%(1점) · 법정의무교육은 시간에 넣지 않음 · 수료증에 시간 · 수료일', pct: 90, hours: 10 },
-  '인권': { t: '인권교육', doc: '인권교육 이수 명단', rule: 'C3.4 · 직원 80% 이상 참석 · 외부 교육 또는 인권위 위촉 강사 · 결과보고서 · 서명 · 사진', pct: 80 },
+  '직무': { t: '직무교육', doc: '직무교육 이수 명단', rule: 'B2.2 · 1인 10시간 이상인 직원이 90% 이상(3점) · 80%(2점) · 70%(1점) · 법정의무교육은 시간에 넣지 않음 · 수료증에 시간 · 수료일', pct: 90, hours: 10,
+    who: '그해에 근무한 직원 (업무 계정 뺌)', subj: ['아동상담의 첫걸음', '청년 신체건강의 이해', 'ADHD 아동지도방법', '아동발달의 이해'], sh: [2, 4, 2, 2] },
+  '인권': { t: '인권교육', doc: '인권교육 이수 명단', rule: 'C3.4 · 직원 80% 이상 참석 · 외부 교육 또는 인권위 위촉 강사 · 결과보고서 · 서명 · 사진', pct: 80,
+    who: '그해에 근무한 직원 (업무 계정 뺌)', subj: ['사회서비스 이용자 인권보장을 위한 인권교육', '사회서비스 제공인력 인권보장을 위한 인권교육'] },
   '규정': { t: '규정 공유 교육', doc: '운영규정 및 지침 공유 교육 이수 명단', rule: 'A1.1 · 해마다 1회 · 직원이 함께 읽고 공유 · 결과보고서 · 서명 · 사진', pct: null },
   /* 과목 명단 셋 (2026-12-15 은정님) — 사람마다 과목을 모두 들으면 이수 · 매일 점검 없음 */
   '치료지원': { t: '치료지원 교육', doc: '치료지원 제공인력 교육 이수 명단', rule: '치료지원 치료사 모두 · 7과목 모두 이수', pct: null, grp: 'sup',
@@ -1123,17 +1125,18 @@ async function drawSafe(){
 /* 사람마다 과목 줄 — 과목 · 교육명 · 교육기관 · 시간 · 수료일 · 비고 (2026-12-15 은정님) */
 function matRows(k, pr){
   const e = EDU[edK(k)], ro = eduRoster(k), c = 'text-align:center';
-  let h = '<tr><th style="width:' + (pr ? '6%' : '40px') + '">번호</th><th style="width:' + (pr ? '7%' : '60px') + '">직책</th><th style="width:' + (pr ? '8%' : '70px') + '">성명</th><th style="width:' + (pr ? '16%' : '150px') + '">과목</th><th' + (pr ? '' : ' style="min-width:220px"') + '>교육명</th><th style="width:' + (pr ? '15%' : '140px') + '">교육기관</th><th style="width:' + (pr ? '6%' : '50px') + '">시간</th><th style="width:' + (pr ? '13%' : '100px') + '">수료일</th><th style="width:' + (pr ? '8%' : '110px') + '">비고</th>' + (pr ? '' : '<th style="width:110px"></th>') + '</tr>';
+  let h = '<tr><th style="width:' + (pr ? '6%' : '40px') + '">번호</th><th style="width:' + (pr ? '7%' : '60px') + '">직책</th><th style="width:' + (pr ? '8%' : '70px') + '">성명</th><th style="width:' + (pr ? '16%' : '180px') + '">과목</th><th' + (pr ? '' : ' style="min-width:220px"') + '>교육명</th><th style="width:' + (pr ? '15%' : '140px') + '">교육기관</th><th style="width:' + (pr ? '6%' : '50px') + '">시간</th><th style="width:' + (pr ? '13%' : '100px') + '">수료일</th><th style="width:' + (pr ? '8%' : '110px') + '">비고</th>' + (pr ? '' : '<th style="width:110px"></th>') + '</tr>';
   if (!ro.length) return h + '<tr><td colspan="10" class="note">대상 직원이 없습니다.</td></tr>';
   ro.forEach((t, i) => {
     const lines = []; let got = 0;
     e.subj.forEach(sj => { const rs = subjRecs(k, t.id, sj); if (rs.length) { got++; rs.forEach(r => lines.push({ sj: sj, r: r })); } else lines.push({ sj: sj, r: null }); });
+    eduRows(k).filter(r => Number(r.staff_id) === Number(t.id) && e.subj.indexOf(subjOf(r)) < 0).forEach(r => lines.push({ sj: '(목록 밖) ' + subjOf(r), r: r, off: true }));
     const n = lines.length, ok = got === e.subj.length;
     lines.forEach((l, j) => {
       h += '<tr' + (j === 0 ? ' style="border-top:2px solid #C9A27E"' : '') + '>';
       if (j === 0) h += '<td rowspan="' + n + '" style="' + c + '">' + (i + 1) + '</td><td rowspan="' + n + '" style="' + c + '">' + esc(t.job) + '</td><td rowspan="' + n + '" style="' + c + '">' + esc(t.name)
-        + '<div style="font-size:' + (pr ? '8pt' : '12px') + ';margin-top:3px;color:' + (ok ? '#27500A' : '#c62828') + '">' + got + ' / ' + e.subj.length + '</div></td>';
-      h += '<td>' + esc(l.sj) + '</td>';
+        + '<div style="font-size:' + (pr ? '8pt' : '12px') + ';margin-top:3px;color:' + (ok ? '#27500A' : '#c62828') + '">' + got + ' / ' + e.subj.length + (e.hours ? ' · ' + hrsOf(k, t.id) + '시간' : '') + '</div></td>';
+      h += '<td' + (l.off ? ' style="color:#8A817A"' : '') + '>' + esc(l.sj) + (e.sh && !l.off ? ' <span style="color:#8A817A">(' + e.sh[e.subj.indexOf(l.sj)] + '시간)</span>' : '') + '</td>';
       if (l.r) h += '<td>' + esc(l.r.course) + '</td><td>' + esc(l.r.org || '') + '</td><td style="' + c + '">' + esc(l.r.hours == null ? '' : l.r.hours) + '</td><td style="' + c + '">' + esc(pr ? l.r.done_on.replace(/-/g, '. ') + '.' : l.r.done_on) + '</td><td>' + esc(l.r.memo || '') + '</td>'
         + (pr ? '' : '<td style="white-space:nowrap"><button class="sfed" data-id="' + l.r.id + '">고치기</button> <button class="sfdel" data-id="' + l.r.id + '">✕</button></td>');
       else h += pr ? '<td></td><td></td><td></td><td></td><td style="' + c + '">미이수</td>' : '<td colspan="5" style="color:#c62828">미이수</td><td></td>';
@@ -1150,12 +1153,12 @@ function drawMat(){
   const sopt = e.subj.map(sj => '<option' + (ed.id && subjOf(ed) === sj ? ' selected' : '') + '>' + esc(sj) + '</option>').join('');
   const rows = eduRows(k).slice().sort((a, b) => (Number(a.staff_id) - Number(b.staff_id)) || e.subj.indexOf(a.course) - e.subj.indexOf(b.course));
   const nm = id => { const t = STAFF.find(x => String(x.id) === String(id)); return t ? t.job + ' ' + t.name : id + '번'; };
-  $('tb').innerHTML = '<div class="stop"><span class="note">' + Y + '년 ' + e.t + ' · 모두 이수 <b>' + c.got + ' / ' + c.n + '명</b>'
-    + (c.n && c.got < c.n ? ' <b style="color:#c62828">미이수 ' + (c.n - c.got) + '명</b>' : '') + '</span>' + wrBar(k) + '<button class="pri" id="sfprint">인쇄</button><button id="fclose">닫기</button></div>'
+  $('tb').innerHTML = '<div class="stop"><span class="note">' + Y + '년 ' + e.t + ' · 모두 이수 <b>' + c.got + ' / ' + c.n + '명' + (e.pct && c.n ? ' (' + Math.round(c.got * 100 / c.n) + '%)' : '') + '</b>' + (e.pct ? ' · 기준 ' + e.pct + '%' : '')
+    + (c.n && !eduOk(k, c) ? ' <b style="color:#c62828">미이수 ' + (c.n - c.got) + '명</b>' : '') + '</span>' + wrBar(k) + '<button class="pri" id="sfprint">인쇄</button><button id="fclose">닫기</button></div>'
     + (SAFE.err ? '<div class="err">' + esc(SAFE.err) + '</div>' : '')
     + jobBox()
     + '<div class="note" style="margin-bottom:4px"><b>대상</b> ' + esc(e.who) + ' — ' + c.n + '명</div>'
-    + '<div class="note" style="margin-bottom:8px"><b>이수과목</b> ' + e.subj.map((sj, i) => (i + 1) + '. ' + esc(sj)).join(' · ') + '</div>'
+    + '<div class="note" style="margin-bottom:8px"><b>이수과목</b> ' + e.subj.map((sj, i) => (i + 1) + '. ' + esc(sj) + (e.sh ? ' (' + e.sh[i] + '시간)' : '')).join(' · ') + (e.sh ? ' — 합계 ' + e.sh.reduce((a, b) => a + b, 0) + '시간' : '') + '</div>'
     + (Y < 2027 ? '<div class="note" style="margin-bottom:8px">' + Y + '년 교육은 종이로 끝냈습니다. 이 명단은 2027년부터 씁니다.</div>' : '')
     + '<div class="note" style="margin-bottom:8px">사람마다 과목 줄이 있습니다. 1분기에 수료증을 Claude 에게 주시면 넣어 드립니다. 매일 점검에는 뜨지 않습니다.</div>'
     + '<div style="overflow-x:auto"><table class="lt mat">' + matRows(k, false) + '</table></div>'
@@ -1167,7 +1170,9 @@ function drawMat(){
     + '<input id="sf_hr" placeholder="시간" inputmode="decimal" style="width:60px" value="' + esc(ed.hours == null ? '' : ed.hours) + '">'
     + '<input type="date" id="sf_on" style="width:160px" value="' + esc(ed.done_on || '') + '">'
     + '<input id="sf_me" placeholder="비고" maxlength="200" style="width:160px" value="' + esc(ed.memo || '') + '">'
-    + '<button class="pri" id="sf_save">' + (ed.id ? '고쳐 저장' : '저장') + '</button>' + (ed.id ? '<button id="sf_cancel">그만</button>' : '') + '</div></div>';
+    + '<button class="pri" id="sf_save">' + (ed.id ? '고쳐 저장' : '저장') + '</button>' + (ed.id ? '<button id="sf_cancel">그만</button>' : '') + '</div></div>'
+    + guideBox(kd);
+  if (e.sh) $('sf_sj').onchange = () => { const n = e.subj.indexOf($('sf_sj').value); if (n >= 0 && !$('sf_hr').value.trim()) $('sf_hr').value = e.sh[n]; if (!$('sf_co').value.trim()) $('sf_co').value = $('sf_sj').value; };
   $('fclose').onclick = () => { SAFE_EDIT = null; FORM = ''; draw(); };
   $('sfprint').onclick = printSafe;
   bindJobBox(); bindWr();
