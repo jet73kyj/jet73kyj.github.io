@@ -598,3 +598,17 @@
   sc.src = me ? me.replace(/nl-login\.js(\?.*)?$/, 'nl-pwshow.js') : 'nl-pwshow.js';
   document.head.appendChild(sc);
 })();
+
+
+/* 그룹반 1회 금액 처음 값 (2026-12-15 은정님) — 정산 「학부모 수업료」의 그룹 칸 (nl_therapist_fees.fee_group)
+ *   새 그룹반을 만들 때만 처음 값으로 채운다 · 이미 만든 그룹반 금액(nl_groups.fee)은 그대로
+ *   그 선생님의 이번 달까지 가장 늦은 줄 · 칸이 비었거나 못 읽으면 49,000
+ *   nlGroupFee(sb, 선생님번호).then(v => …) */
+window.nlGroupFee = function (client, thId) {
+  var d = new Date(Date.now() + 9 * 3600e3), mon = d.toISOString().slice(0, 7);
+  if (!client || !thId) return Promise.resolve(49000);
+  return client.from('nl_therapist_fees').select('from_month, fee_group').eq('therapist_id', Number(thId))
+    .lte('from_month', mon).order('from_month', { ascending: false }).limit(1)
+    .then(function (r) { var x = r && !r.error && r.data && r.data[0]; return x && x.fee_group ? Number(x.fee_group) : 49000; },
+          function () { return 49000; });
+};

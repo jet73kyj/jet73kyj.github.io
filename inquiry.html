@@ -3494,7 +3494,11 @@ function gbBoardHtml(b) {
     }
   }
   const og = String(GB_OPEN[b.id] || '');
-  if (og.indexOf('grp:') === 0) form = gbGrpForm(b, Number(og.slice(4)));
+  if (og.indexOf('grp:') === 0) {
+    form = gbGrpForm(b, Number(og.slice(4)));
+    // 1회 금액 처음 값 — 담당 선생님 학부모 수업료 「그룹」 칸 (2026-12-15) · 그사이 손으로 고쳤으면 안 바꿈
+    if (window.nlGroupFee && b.therapist_id) nlGroupFee(sb, b.therapist_id).then(v => { const el = document.getElementById('gbG_fee'); if (el && el.value === '49000') el.value = String(v); });
+  }
   const slotLine = sl.length
     ? '<div class="gbhint" style="margin:0 0 6px;">그룹 시간 · ' + sl.map(s => s.weekday + ' ' + gbHm(s.start_time)).join(' · ') + '</div>'
     : '';

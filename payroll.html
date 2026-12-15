@@ -416,6 +416,11 @@
           <td><input id="rt_grp" data-won type="text" inputmode="numeric"></td><td></td></tr>
       </tbody>
       <tbody id="rt_areas"></tbody>
+      <!-- 학부모 수업료 줄 (2026-12-15 은정님 「가」) — 금액은 선생님 한 가지 · 모든 영역 같음 · 저장은 아래 학부모 수업료와 함께 (nl_therapist_fees) -->
+      <tfoot><tr style="background:#FBF5EE;"><td style="font-weight:600;line-height:1.35;">학부모 수업료<br><span style="font-weight:normal;font-size:11.5px;color:#888;">1회 · 모든 영역 같음</span></td>
+        <td><input id="pf40" data-won type="text" inputmode="numeric" placeholder="40분"></td>
+        <td><input id="pfg" data-won type="text" inputmode="numeric" placeholder="비우면 49,000"></td>
+        <td style="font-size:11.5px;color:#888;">납부 계산이 이 금액으로 셈 · 그룹 칸은 새 그룹반 1회 금액 처음 값</td></tr></tfoot>
     </table>
     <div style="color:#888;font-size:12px;">영역마다 1:1 칸은 꼭 적습니다 · 그룹 칸은 그룹 수업이 있을 때만 · 60분은 1:1 칸의 1.5배</div>
     <div class="evalrow" style="margin-top:10px;">
@@ -433,11 +438,10 @@
     <div id="rtMsg" class="out" style="display:none;"></div>
     <!-- 학부모 수업료 (1회) — nl_therapist_fees · 원장님만 · 지급 단가와 따로 저장 (2026-11-05) -->
     <div id="pfBox" style="margin-top:16px;padding-top:12px;border-top:1px dashed #E6DED4;">
-      <div style="font-weight:600;font-size:14px;margin-bottom:6px;">학부모 수업료 (1회)
-        <span style="font-weight:normal;font-size:12px;color:#888;">— 납부 계산이 이 금액으로 셈합니다 · 넣은 달부터 계속 적용</span></div>
+      <div style="font-weight:600;font-size:14px;margin-bottom:6px;">학부모 수업료 — 나머지
+        <span style="font-weight:normal;font-size:12px;color:#888;">— 1:1 40분 · 그룹은 위 표 맨 아래 줄 · 넣은 달부터 계속 적용</span></div>
       <div class="evalrow">
         <div><label for="pf_from">적용 시작 달</label><input id="pf_from" type="month"></div>
-        <div><label for="pf40">40분</label><input id="pf40" data-won type="text" inputmode="numeric" style="width:100px;"></div>
         <div><label for="pf50">50분</label><input id="pf50" data-won type="text" inputmode="numeric" placeholder="비우면 ×1.25" style="width:100px;"></div>
         <div><label for="pf60">60분</label><input id="pf60" data-won type="text" inputmode="numeric" placeholder="비우면 ×1.5" style="width:100px;"></div>
         <div><label for="pfx">발추 (1회)</label><input id="pfx" data-won type="text" inputmode="numeric" placeholder="없으면 비움" style="width:100px;"></div>
@@ -1199,7 +1203,7 @@ $('pubBtn').onclick = async () => {
 let PFEES = [], PF_ERR = '', PF_DIRTY = false, PF_SAVING = false;
 async function loadPfees(){
   const { data, error } = await sb.from('nl_therapist_fees')
-    .select('id, therapist_id, from_month, fee_40, fee_50, fee_60, fee_extra').order('from_month');
+    .select('id, therapist_id, from_month, fee_40, fee_50, fee_60, fee_extra, fee_group').order('from_month');
   PF_ERR = error ? error.message : ''; PFEES = error ? [] : (data || []);
 }
 function pfNowRow(){
@@ -1220,6 +1224,7 @@ function drawPfBox(){
   const r = pfNowRow();
   $('pfNow').innerHTML = PF_ERR ? '<b style="color:#c62828;">학부모 수업료를 읽지 못했습니다 — ' + esc(PF_ERR) + '</b>'
     : r ? '지금 적용 — ' + esc(r.from_month) + '부터 <b>' + won(r.fee_40) + '</b> / ' + won(r.fee_50) + ' / ' + won(r.fee_60) + '원'
+          + (r.fee_group ? ' · 그룹 1인 ' + won(r.fee_group) + '원' : '')
           + (r.fee_extra ? ' · 발추 ' + won(r.fee_extra) + '원' : '')
         : '<b style="color:#c62828;">이 달에 적용되는 학부모 수업료가 없습니다.</b> 납부 계산은 아동마다 「적용단가」가 있어야 셈합니다.';
   $('pf_from').value = mon;
@@ -1227,9 +1232,10 @@ function drawPfBox(){
   $('pf50').value = r && r.fee_50 ? r.fee_50 : '';
   $('pf60').value = r && r.fee_60 ? r.fee_60 : '';
   $('pfx').value  = r && r.fee_extra ? r.fee_extra : '';
+  $('pfg').value  = r && r.fee_group ? r.fee_group : '';
   PF_DIRTY = false; setPfBtn(r ? 'ok' : 'dirty'); pfMsg('', true);
 }
-['pf_from', 'pf40', 'pf50', 'pf60', 'pfx'].forEach(id => {
+['pf_from', 'pf40', 'pf50', 'pf60', 'pfx', 'pfg'].forEach(id => {
   const el = $(id); if (el) el.addEventListener('input', () => { PF_DIRTY = true; setPfBtn('dirty'); });
 });
 window.addEventListener('beforeunload', e => { if (PF_DIRTY) { e.preventDefault(); e.returnValue = ''; } });
@@ -1242,10 +1248,11 @@ $('pfSave').onclick = async () => {
   const row = { therapist_id: thId, from_month: from, fee_40: f40,
     fee_50: numOf($('pf50').value) || Math.round(f40 * 1.25),
     fee_60: numOf($('pf60').value) || Math.round(f40 * 1.5),
-    fee_extra: numOf($('pfx').value) };
+    fee_extra: numOf($('pfx').value), fee_group: numOf($('pfg').value) || null };
   const old = PFEES.find(x => Number(x.therapist_id) === Number(thId) && x.from_month === from);
   if (!confirm((THS.find(t => Number(t.id) === Number(thId)) || {}).name + ' 선생님 학부모 수업료를 ' + from + '부터\n'
      + '40분 ' + won(row.fee_40) + ' / 50분 ' + won(row.fee_50) + ' / 60분 ' + won(row.fee_60) + '원'
+     + (row.fee_group ? ' · 그룹 1인 ' + won(row.fee_group) + '원' : '')
      + (row.fee_extra ? ' · 발추 ' + won(row.fee_extra) + '원' : '') + '\n으로 ' + (old ? '고칠까요?' : '넣을까요?'))) return;
   PF_SAVING = true; setPfBtn('busy');
   try {

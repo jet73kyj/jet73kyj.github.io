@@ -6522,6 +6522,7 @@ function egSetup(r){
     .map(k => '<option value="' + k.id + ' ' + esc(k.name) + '"></option>').join('');
   $('eg_name').value = r.weekday + ' ' + String(r.start_time || '').slice(0,5) + ' 그룹';
   $('eg_fee').value = '49000'; $('eg_diff').value = '4000'; $('eg_cap').value = '4';
+  if (window.nlGroupFee && r.therapist_id) nlGroupFee(sb, r.therapist_id).then(v => { $('eg_fee').value = String(v); });   // 선생님 「그룹」 수업료 (2026-12-15)
   $('eg_from').value = ''; $('eg_kid').value = ''; $('eg_go').disabled = false;
 }
 function egMode(on){
@@ -12309,11 +12310,19 @@ function gfReset(){
   $('gf_save').textContent = '만들기'; $('gf_cancel').style.display = 'none';
 
   $('gf_name').value = ''; $('gf_fee').value = '49000'; $('gf_diff').value = '4000'; $('gf_cap').value = '4';
+  gfFeeFill();
 
   ['gf_th','gf_wd','gf_hm','gf_dur'].forEach(id => { $(id).disabled = false; });
 
 }
 
+// 새 그룹 1회 금액 처음 값 — 고른 선생님의 학부모 수업료 「그룹」 칸 (2026-12-15) · 고치기 중이면 안 바꿈
+function gfFeeFill(){
+  if (GEDIT || !window.nlGroupFee || !$('gf_th').value) return;
+  const th = $('gf_th').value;
+  nlGroupFee(sb, th).then(v => { if (!GEDIT && $('gf_th').value === th) $('gf_fee').value = String(v); });
+}
+document.addEventListener('change', e => { if (e.target && e.target.id === 'gf_th') gfFeeFill(); });
 $('grpBtn').onclick = async () => {
 
   const open = $('grpBox').style.display !== 'none';
