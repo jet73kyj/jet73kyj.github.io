@@ -558,6 +558,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="nl-push.js"></script>
 <script src="nl-install.js"></script>
+<script src="nl-survey.js"></script>
 <script>
 const URL_ = 'https://mrezaqgfyvgdtukzkidb.supabase.co';
 const KEY_ = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1yZXphcWdmeXZnZHR1a3praWRiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE3MjMxNjEsImV4cCI6MjA5NzI5OTE2MX0.xNWlRG9XajOg4cE6SgeVne8kFiO8ZiQCatJHRymT6nc';
@@ -872,6 +873,7 @@ async function afterLogin() {
 
   try { await showPlan(); } catch (e) {}
   try { await showSchool(); } catch (e) {}
+  try { await showSurvey(); } catch (e) {}
 }
 
 // ── 새 학년 학교 정보 창 (2026-11-22) ─────────────────────
@@ -892,6 +894,45 @@ function waitPopClear() {
     setTimeout(tick, 2000);   // 알림 동의 창이 뜰 틈을 준다
   });
 }
+// ── 모니터링 설문 (품질평가 · 2026-12-15) ─────────────────
+// 센터가 설문을 열면, 아직 답하지 않은 집에 들어올 때마다 뜬다 (「나중에」를 누르면 다음에 다시)
+// 누가 답했는지는 저장하지 않는다 — 「답함」 표시만 따로 남아 한 집에 한 번
+async function showSurvey() {
+  if (!window.NLSurvey) return;
+  const { data, error } = await sb.rpc('nl_survey_open_app');
+  if (error || !data || !data.length) return;
+  const r = data[0];
+  await waitPopClear();
+  const w = document.createElement('div');
+  w.className = 'popwrap';
+  w.innerHTML = '<div class="popbox">'
+    + '<div class="poptag">모니터링 설문</div>'
+    + '<div class="poptitle">' + esc(r.title) + '</div>'
+    + '<div class="popbody">자라는나무 서비스를 더 좋게 하기 위한 설문입니다.\n이름을 적지 않으며, 누가 답했는지는 저장하지 않습니다.\n3분쯤 걸립니다.' + (r.close_on ? '\n마감: ' + esc(r.close_on) : '') + '</div>'
+    + '<div id="svBox"></div>'
+    + '<button class="fixbtn" id="svGo">지금 답하기</button>'
+    + '<button class="fixbtn gray" id="svLater">나중에</button>'
+    + '</div>';
+  document.body.appendChild(w);
+  $('svLater').onclick = () => w.remove();
+  $('svGo').onclick = () => {
+    $('svGo').remove(); $('svLater').textContent = '닫기 (나중에 다시)';
+    w.querySelector('.popbody').style.display = 'none';
+    w.querySelector('.popbox').style.maxWidth = '560px';
+    w.querySelector('.popbox').style.maxHeight = '90vh';
+    NLSurvey.render($('svBox'), async a => {
+      const { data: m, error: e } = await sb.rpc('nl_survey_submit_app', { p_round: r.round_id, p_answers: a });
+      if (e) return '보내지 못했습니다. ' + (e.message || '');
+      if (m !== '받았습니다') return m || '보내지 못했습니다.';
+      w.querySelector('.popbox').innerHTML = '<div class="poptag">모니터링 설문</div><div class="poptitle">보내 주셔서 고맙습니다</div>'
+        + '<div class="popbody">주신 의견은 서비스를 고치는 데 쓰겠습니다.</div><button class="fixbtn" id="svEnd">닫기</button>';
+      $('svEnd').onclick = () => w.remove();
+      return true;
+    });
+    w.querySelector('.popbox').scrollTop = 0;
+  };
+}
+
 async function showSchool() {
   if (SCH_SHOWN) return;
   SCH_SHOWN = true;
