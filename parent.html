@@ -914,7 +914,11 @@ async function showSurvey() {
     + '<button class="fixbtn gray" id="svLater">나중에</button>'
     + '</div>';
   document.body.appendChild(w);
-  $('svLater').onclick = () => w.remove();
+  $('svLater').onclick = () => {
+    const n = w.querySelectorAll('.sv-o button.on').length + [...w.querySelectorAll('.nlsv textarea')].filter(t => t.value.trim()).length;
+    if (n && !confirm('고르신 답은 저장되지 않습니다. 닫을까요?\n(다음에 앱을 열면 다시 답하실 수 있습니다)')) return;
+    w.remove();
+  };
   $('svGo').onclick = () => {
     $('svGo').remove(); $('svLater').textContent = '닫기 (나중에 다시)';
     w.querySelector('.popbody').style.display = 'none';

@@ -575,7 +575,12 @@ async function svLoad(){
   const acc = {}; pa.data.forEach(a => { acc[a.id] = a; });
   const appAcc = new Set(), appKid = new Set();
   pc.data.forEach(r => { const a = acc[r.account_id]; if (a && a.active && a.last_login && live.has(r.child_id)) { appAcc.add(a.id); appKid.add(r.child_id); } });
-  const noApp = [...live].filter(id => !appKid.has(id)).sort((p, q) => p - q);
+  // 형제는 한 집 — 대표 연락처(숫자만)가 같으면 번호가 가장 작은 아동 하나만 (서버 nl_survey_fill_links 와 같은 규칙)
+  const famSeen = {}, noApp = [];
+  [...live].filter(id => !appKid.has(id)).sort((p, q) => p - q).forEach(id => {
+    const ph = String((KMAP[id] || {}).phone || '').replace(/\D/g, ''), fk = ph || ('c' + id);
+    if (famSeen[fk]) return; famSeen[fk] = 1; noApp.push(id);
+  });
   const links = {}; lk.data.forEach(l => { links[l.child_id] = l; });
   SV = { round, answers: an.data.map(x => x.answers), appN: appAcc.size, noApp, links };
   svDraw();
@@ -590,24 +595,27 @@ function svDraw(){
     + (R ? '<span class="bdg"' + (R.state === '진행' ? ' style="background:#EAF3DE;color:#27500A"' : '') + '>' + (R.state === '진행' ? '진행 중' : '마감') + ' · ' + esc(R.open_on.slice(5).replace('-', '/')) + ' ~ ' + esc(R.close_on.slice(5).replace('-', '/')) + '</span>' : '<span class="bdg">시작 전</span>') + '</div>';
   if (!R) {
     const d = new Date(Date.now() + 9 * 3600e3 + 14 * 864e5).toISOString().slice(0, 10);
-    h += '<div class="note" style="margin:8px 0">학부모 앱을 쓰는 ' + SV.appN + '집에 알림이 가고, 앱을 쓰지 않는 ' + SV.noApp.length + '집은 아래 목록에서 링크 문자를 보냅니다. 응답은 누가 답했는지 없이 저장됩니다.</div>'
-      + '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">마감일 <input type="date" id="svClose" value="' + d + '" style="width:170px"><button class="pri" id="svStart">학부모 모니터링 요청 (앱 알림)</button><span class="msg" id="svMsg"></span></div>';
+    h += '<div class="note" style="margin:8px 0">학부모 앱을 쓰는 ' + SV.appN + '집에 알림이 가고, 앱을 쓰지 않는 ' + SV.noApp.length + '집은 아래 목록에서 카톡으로 링크를 보냅니다. 6월 1일 · 11월 1일 아침에는 저절로 시작됩니다. 응답은 누가 답했는지 없이 저장됩니다.</div>'
+      + (MONI && MONI.id && !SV.force
+        ? '<div class="note">이번 반기 결과보고서가 이미 저장되어 있어 설문 단추를 감췄습니다 (다른 방법으로 조사함). <a href="#" id="svForce">그래도 학부모 설문 시작</a></div>'
+        : '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">마감일 <input type="date" id="svClose" value="' + d + '" style="width:170px"><button class="pri" id="svStart">학부모 모니터링 요청 (앱 알림)</button><span class="msg" id="svMsg"></span></div>');
   } else {
     h += '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0">' + card('대상 집', tot + '집') + card('응답', n + '집' + (tot ? ' (' + Math.round(n * 1000 / tot) / 10 + '%)' : '')) + card('앱 쓰는 집 · 앱 안 쓰는 집', SV.appN + ' · ' + SV.noApp.length) + '</div>'
       + '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'
       + (R.state === '진행' ? '<button id="svResend">앱 알림 다시 보내기 (안 받은 집만)</button><button id="svEnd">설문 마감</button>' : '<button id="svReopen">다시 열기</button>')
       + '<button class="pri" id="svFill"' + (n ? '' : ' disabled') + '>응답 결과를 보고서에 채우기</button><span class="msg" id="svMsg"></span></div>';
     if (SV.noApp.length) {
-      h += '<div style="font-weight:600;margin:14px 0 2px">앱을 쓰지 않는 집 — 링크 문자 보내기</div><div class="note" style="margin-bottom:4px">집마다 한 번만 쓸 수 있는 주소입니다. 「문자 문구 복사」를 눌러 문자에 붙여 보내 주세요.</div>'
+      h += '<div style="font-weight:600;margin:14px 0 2px">앱을 쓰지 않는 집 — 카카오톡 채널로 보내기</div><div class="note" style="margin-bottom:4px">집마다 한 번만 쓸 수 있는 주소입니다. 「카톡 문구 복사」를 눌러 카카오톡 채널 채팅방에 붙여 보내 주세요. 같은 문구가 「문자 안내」 화면에도 뜹니다.</div>'
         + '<table class="st" style="width:100%;border-collapse:collapse;font-size:13px"><tr style="background:#F6F2EC"><th style="padding:5px;text-align:left;width:12%">번호</th><th style="text-align:left">아동</th><th style="width:22%">상태</th><th style="width:28%"></th></tr>'
         + SV.noApp.map(id => { const l = SV.links[id], k = KMAP[id] || {};
           const st = l && l.used ? '<span style="color:#27500A;font-weight:600">응답함</span>' : l && l.sent_at ? '보냄 ' + esc(String(l.sent_at).slice(5, 10).replace('-', '/')) : '안 보냄';
           return '<tr style="border-top:1px solid #ECE8E3;text-align:center"><td style="text-align:left;padding:5px">' + id + '</td><td style="text-align:left">' + esc(k.name || '') + '</td><td>' + st + '</td><td>'
-            + (l && l.used || R.state !== '진행' ? '' : '<button class="svCopy" data-cid="' + id + '" style="font-size:12px;padding:3px 10px">문자 문구 복사</button>') + '</td></tr>'; }).join('') + '</table>';
+            + (l && l.used || R.state !== '진행' ? '' : '<button class="svCopy" data-cid="' + id + '" style="font-size:12px;padding:3px 10px">카톡 문구 복사</button>') + '</td></tr>'; }).join('') + '</table>';
     }
   }
   box.innerHTML = h + '</div>';
   const msg = (t, ok) => { const m = $('svMsg'); if (m) { m.textContent = t; m.className = 'msg ' + (ok ? 'ok' : 'err'); } };
+  if ($('svForce')) $('svForce').onclick = e => { e.preventDefault(); SV.force = true; svDraw(); };
   if ($('svStart')) $('svStart').onclick = async () => {
     const cl = $('svClose').value;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(cl) || cl < TODAY) return msg('⚠ 마감일을 오늘이나 그 뒤로 골라 주세요');
@@ -652,12 +660,14 @@ function svDraw(){
       l = SV.links[cid] = data[0];
     }
     const k = KMAP[cid] || {};
-    const txt = '안녕하세요^^ 자라는나무입니다.\n' + (k.name ? k.name + ' 어머님(아버님), ' : '') + '서비스를 더 좋게 하기 위한 모니터링 설문을 부탁드립니다.\n'
-      + '이름을 적지 않으며 3분쯤 걸립니다. (마감 ' + R.close_on.slice(5).replace('-', '/') + ')\n' + SV_BASE + l.link_key + '\n\n문의 042-488-6011';
+    const txt = '안녕하세요^^\n자라는나무입니다.\n\n' + (k.name ? k.name + ' 보호자님, ' : '') + '자라는나무 서비스를 더 좋게 하기 위한 모니터링 설문을 부탁드립니다.\n'
+      + '이름 없이 답하시며 3분쯤 걸립니다. (마감 ' + Number(R.close_on.slice(5, 7)) + '/' + Number(R.close_on.slice(8, 10)) + ')\n\n'
+      + '아래 주소를 누르시면 카톡 안에서 바로 열립니다.\n' + SV_BASE + l.link_key;
     try { await navigator.clipboard.writeText(txt); } catch (e) { prompt('아래 글을 복사해 주세요', txt); }
     const { data: u } = await sb.from('nl_survey_links').update({ sent_at: new Date().toISOString() }).eq('id', l.id).select('*');
     if (u && u.length) SV.links[cid] = u[0];
-    svDraw(); msg((k.name || cid + '번') + ' 문자 문구를 복사했습니다. 문자에 붙여 보내 주세요', true);
+    await sb.from('nl_sms_sent').insert({ kind: '모니터링', child_id: cid, on_date: R.open_on, on_time: null, sent_by: ME_ID || null });
+    svDraw(); msg((k.name || cid + '번') + ' 카톡 문구를 복사했습니다. 카카오톡 채널 채팅방에 붙여 보내 주세요', true);
   });
 }
 
@@ -927,7 +937,7 @@ window.addEventListener('beforeunload', e => { if (DIRTY.size || mfDirty()) { e.
   nlKeep(me.id); ME_ID = Number(me.id); ME_NAME = me.name || '';
   if (CAN_SEE.indexOf(ME_ID) < 0) { $('body').innerHTML = '<div class="card err">이 화면을 볼 권한이 없습니다.</div>'; return; }
   $('whoami').textContent = me.name + ' 님으로 로그인됨';
-  const kr = await readAll(() => sb.from('nl_children').select('id, name, birth, gender, status').order('id'));
+  const kr = await readAll(() => sb.from('nl_children').select('id, name, birth, gender, status, phone').order('id'));
   KIDS = kr.data || []; KIDS.forEach(k => { KMAP[k.id] = k; });
   const { data: th } = await sb.from('nl_therapists').select('id, name, role, active, left_on').eq('active', true).order('id');
   const { data: ar } = await sb.from('nl_th_areas').select('therapist_id, therapy_type_id').order('therapy_type_id');
