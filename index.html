@@ -382,6 +382,11 @@ async function calcCheck(meId){
     if (error) return;
     rows = data || [];
   } catch (e) { return; }
+  // 품질평가 안전관리교육 제출 누락 (2026-12-15)
+  try {
+    const { data: sf } = await sb.rpc('nl_qe_safety_missing');
+    (sf || []).forEach(x => rows.push({ '항목': '39 품질평가 - 안전관리교육 제출 누락', '아동': null, _who: x.staff_name }));
+  } catch (e) {}
   if (!rows.length) return;
 
   // 아동 이름 가져오기
@@ -400,7 +405,7 @@ async function calcCheck(meId){
     if (!grp[t]) { grp[t] = []; ord.push(t); cnt[t] = 0; }
     cnt[t]++;
     const no = Number(r['아동']);
-    const one = no ? (no + '번' + (nm[no] ? ' ' + nm[no] : '')) : '';
+    const one = no ? (no + '번' + (nm[no] ? ' ' + nm[no] : '')) : (r._who || '');
     if (one && grp[t].indexOf(one) < 0) grp[t].push(one);
   });
 
