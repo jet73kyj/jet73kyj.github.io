@@ -701,7 +701,7 @@ const VOUCH_MIN = 50;      // 바우처 기준 제공시간(분)
 
 // 나무링크 치료종류 -> 발달재활 서식 제공영역
 const AREA_MAP = { 1:'언어재활', 2:'감각발달재활', 3:'감각통합',
-                   4:'감각발달재활', 5:'음악재활', 6:'기타' };
+                   4:'감각발달재활', 5:'음악재활', 6:'기타', 8:'미술재활', 9:'미술재활' };   // 미술 더함 (2026-12-15)
 
 let ME = null, CHILDREN = [], THERAPISTS = {};
 let ALIVE = {}, ALIVE_ON = false;   // 오늘까지 살아 있는 수업이 있는 아동 (2026-11-09 · 종결 아동 접기)
@@ -3542,7 +3542,9 @@ function planEps() {
     return { type: Number(t.therapy_type_id) || 0, st, en: String(t.ended_on || '').slice(0, 10) };
   }).filter(x => x.st).sort((a, b) => a.st < b.st ? -1 : a.st > b.st ? 1 : 0);
   // 한 달이 안 된 수업은 뺌 (마지막 수업은 아직 진행 중일 수 있어 남김)
-  const keep = rows.filter((x, i) => !(x.en && x.en < plAddMonth(x.st) && i < rows.length - 1));
+  //   10/1 ~ 10/31 은 꼭 한 달 — 「다음 달 같은 날의 전날」까지면 한 달로 셈 (2026-12-15 · 167번 미술 계획서가 감통으로 보이던 것)
+  const monthEnd = st => { const t = new Date(plAddMonth(st) + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() - 1); return t.toISOString().slice(0, 10); };
+  const keep = rows.filter((x, i) => !(x.en && x.en < monthEnd(x.st) && i < rows.length - 1));
   const eps = [];
   keep.forEach(x => { const last = eps[eps.length - 1]; if (!last || last.type !== x.type) eps.push({ type: x.type, st: x.st, mk: x.st.slice(0, 7) }); });
   eps.forEach((e, i) => { e.i = i; e.key = eps.some((o, j) => j < i && o.mk === e.mk) ? e.mk + ':' + e.type : e.mk; });
