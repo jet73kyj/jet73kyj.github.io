@@ -289,6 +289,7 @@ function drawSheet(){
     + '<tr><th>협의 결과</th><td><textarea id="s_dc" maxlength="2000" style="min-height:70px">' + esc(v.decision) + '</textarea></td></tr>'
     + '<tr><th>향후 계획</th><td><textarea id="s_pn" maxlength="2000" style="min-height:50px">' + esc(v.plan) + '</textarea></td></tr>'
     + '<tr><th>집행예산</th><td><input id="s_bd" maxlength="200" value="' + esc(v.budget) + '" placeholder="없으면 비움 · (다과비) 7,000원 × 8명 = 56,000원"></td></tr></table>'
+    + '<div style="margin-top:12px;color:#c62828;font-weight:600">첨부 &lt;사진&gt; — 회의 사진을 결과보고서 뒤에 꼭 붙여 주세요 (누락 주의 · 화면에만 · 인쇄 안 됨)</div>'
     + '<div class="note" style="margin-top:8px">아동 · 보호자 실명은 적지 말아 주세요. 인쇄하면 서명 칸은 빈칸으로 나옵니다.</div></div>';
   bindSheet();
 }
