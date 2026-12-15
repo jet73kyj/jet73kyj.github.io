@@ -2804,7 +2804,7 @@ async function esOpen() {
   const v = f => esc(d[f] != null ? d[f] : '');
   const tx = (f, ph) => esFromTag(f) + '<textarea data-f="' + f + '" maxlength="2000" placeholder="' + esc(ph) + '">' + v(f) + '</textarea><div class="ic-pr" data-p="' + f + '">' + v(f) + '</div>';
   const ip = (f, ph, w) => '<input type="text" data-f="' + f + '" maxlength="100"' + (w ? ' style="width:' + w + '"' : '') + (ph ? ' placeholder="' + esc(ph) + '"' : '') + ' value="' + v(f) + '">' + esFromTag(f);
-  const dt = (f, def) => '<input type="date" data-f="' + f + '" value="' + esc(d[f] || def || '') + '">';
+  const dt = (f, def, w) => '<input type="date" data-f="' + f + '"' + (w ? ' style="width:' + w + '"' : '') + ' value="' + esc(d[f] || def || '') + '">';
   const rd = (f, opts) => opts.map(o => '<label style="margin-right:10px"><input type="radio" name="es_' + f + '" data-r="' + f + '" value="' + o + '"' + (d[f] === o ? ' checked' : '') + '>' + o + '</label>').join('') + esFromTag(f);
   const th = SCHED && SCHED[0] ? thrName(SCHED[0].therapist_id) : '';
   const st = therapy && therapy.started_on ? String(therapy.started_on).slice(0, 10) : '';
@@ -2814,7 +2814,7 @@ async function esOpen() {
     +   '<table class="ic-pay"><tr><td>담당</td><td>센터장</td></tr><tr><td></td><td></td></tr></table></div>'
     + '<table class="ic-tbl"><colgroup><col style="width:16%"><col style="width:22%"><col style="width:14%"><col></colgroup>'
     + '<tr><th>서비스명</th><td class="auto">발달재활서비스</td><th>이용자명</th><td class="auto">' + esc(child.name || '') + ' (' + esc(icBirth(child.birth)) + ')</td></tr>'
-    + '<tr><th>서비스 기간</th><td colspan="3">' + esc(esDot(st)) + ' ~ ' + dt('end_on', esEndDefault()) + '</td></tr>'
+    + '<tr><th>서비스 기간</th><td colspan="3">' + dt('start_on', st, '190px') + ' &nbsp;~&nbsp; ' + dt('end_on', esEndDefault(), '190px') + '</td></tr>'
     + '<tr><th>종결 사유</th><td colspan="3">' + rd('why', ['바우처 지원기간 만료', '재계약(연장)', '개인 사정', '목표 달성', '기타']) + ip('why_etc', '기타 사유', '160px') + '</td></tr>'
     + '<tr><th>제공인력</th><td class="auto">' + esc(th) + '</td><th>이용 등급</th><td class="auto">' + esc(GRADE && GRADE.grade ? GRADE.grade + '형' : '') + '</td></tr>'
     + '<tr><th>서비스 내용</th><td colspan="3">' + tx('content', '제공한 서비스 내용') + '</td></tr>'
