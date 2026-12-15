@@ -931,13 +931,14 @@ const DUTY_DEF = {
   '치료사': '이용자 평가 · 서비스 제공(이용) 계획 수립 · 치료 수업 · 제공 기록지 작성 · 보호자 상담 · 중간 · 종결 보고서 작성 · 정서 · 사회성 사전 · 사후 검사 · 사례회의 참여',
   '홍보': '블로그 · SNS 운영 · 기관 소식 안내 · 행사 · 교육 자료 제작 · 이용자 안내문 정리'
 };
-let DUTY_NAMES = {};
+let DUTY_NAMES = {}, DUTY_META = { writer: '', from: '', to: '' };
 let DUTIES = {}, DUTY_SAVED = false, DUTY_DIRTY = false, DUTY_ON = null;
 async function loadDuty(){
   try {
-    const { data, error } = await sb.from('nl_qe_duties').select('job, duties, names, updated_at');
+    const { data, error } = await sb.from('nl_qe_duties').select('job, duties, names, writer, period_from, period_to, doc_on, updated_at');
     if (error) return;
-    DUTIES = {}; DUTY_NAMES = {}; (data || []).forEach(r => { DUTIES[r.job] = r.duties || ''; if (r.names) DUTY_NAMES[r.job] = r.names; });
+    DUTIES = {}; DUTY_NAMES = {}; (data || []).forEach(r => { DUTIES[r.job] = r.duties || ''; if (r.names) DUTY_NAMES[r.job] = r.names;
+      if (r.writer) DUTY_META.writer = r.writer; if (r.period_from) DUTY_META.from = r.period_from; if (r.period_to) DUTY_META.to = r.period_to; if (r.doc_on) DUTY_ON = r.doc_on; });
     DUTY_SAVED = !!(data && data.length);
   } catch (e) {}
 }
@@ -955,14 +956,23 @@ function dutyNameText(j, g){ return DUTY_NAMES[j] ? DUTY_NAMES[j] : (g[j] || [])
 function dutyText(j){ return DUTIES[j] != null && DUTIES[j] !== '' ? DUTIES[j] : DUTY_DEF[j]; }
 function drawDuty(){
   if (!DUTY_ON) DUTY_ON = TODAY;
+  if (!DUTY_META.from) DUTY_META.from = Y + '-01-01';
+  if (!DUTY_META.to) DUTY_META.to = Y + '-12-31';
+  if (!DUTY_META.writer) DUTY_META.writer = ME_NAME || '';
   const g = dutyGroups();
   $('tb').innerHTML = '<div class="stop"><span class="note">작성일</span><input type="date" id="dyon" value="' + DUTY_ON + '" style="width:160px">'
+    + '<span class="note">작성자</span><input id="dywr" value="' + esc(DUTY_META.writer) + '" style="width:120px">'
+    + '<span class="note">적용 기간</span><input type="date" id="dyfr" value="' + DUTY_META.from + '" style="width:160px"><span class="note">~</span><input type="date" id="dyto" value="' + DUTY_META.to + '" style="width:160px">'
     + '<button id="dyauto">성명 — 직원 정보로 다시 채우기</button><button id="dysave">' + (DUTY_DIRTY ? '저장 전' : (DUTY_SAVED ? '✓ 저장됨' : '저장 전')) + '</button><button class="pri" id="dyprint">인쇄</button><button id="fclose">닫기</button></div>'
     + '<div class="note" style="margin-bottom:8px">직원 이름은 나무링크 직원 정보(재직자)에서 저절로 들어갑니다. 업무 계정(데스크 · 행정 업무용)과 퇴사자는 넣지 않습니다. 담당 업무는 직책마다 한 번 적고 저장하면 내년에도 그대로 쓰입니다.</div>'
     + '<table class="lt"><tr><th style="width:80px">직책</th><th style="width:28%">성명</th><th>담당 업무</th></tr>'
     + DUTY_JOBS.map(j => '<tr><td>' + j + '</td><td><textarea class="dyna" data-j="' + j + '" placeholder="없음" style="width:100%;min-height:70px">' + esc(dutyNameText(j, g)) + '</textarea></td>'
       + '<td><textarea class="dyta" data-j="' + j + '" style="width:100%;min-height:70px">' + esc(dutyText(j)) + '</textarea></td></tr>').join('') + '</table>';
-  $('dyon').onchange = () => { DUTY_ON = $('dyon').value || DUTY_ON; };
+  const dyMark = () => { DUTY_DIRTY = true; $('dysave').textContent = '저장 전'; };
+  $('dyon').onchange = () => { DUTY_ON = $('dyon').value || DUTY_ON; dyMark(); };
+  $('dywr').oninput = () => { DUTY_META.writer = $('dywr').value.trim(); dyMark(); };
+  $('dyfr').onchange = () => { DUTY_META.from = $('dyfr').value; dyMark(); };
+  $('dyto').onchange = () => { DUTY_META.to = $('dyto').value; dyMark(); };
   document.querySelectorAll('.dyta, .dyna').forEach(t => t.oninput = () => { DUTY_DIRTY = true; $('dysave').textContent = '저장 전'; });
   $('dyauto').onclick = () => { if (!confirm('성명 칸을 직원 정보(재직자)대로 다시 채울까요?\n고쳐 둔 성명은 지워집니다. 「저장」을 눌러야 남습니다.')) return;
     document.querySelectorAll('.dyna').forEach(t => { t.value = (g[t.dataset.j] || []).join(', '); }); DUTY_DIRTY = true; $('dysave').textContent = '저장 전'; };
@@ -972,7 +982,8 @@ function drawDuty(){
 }
 async function saveDuty(){
   const rows = [...document.querySelectorAll('.dyta')].map(t => { const n = document.querySelector('.dyna[data-j="' + t.dataset.j + '"]');
-    return { job: t.dataset.j, duties: t.value.trim(), names: n ? n.value.trim() : null, updated_by: ME_ID, updated_at: new Date().toISOString() }; });
+    return { job: t.dataset.j, duties: t.value.trim(), names: n ? n.value.trim() : null, writer: DUTY_META.writer || null, period_from: DUTY_META.from || null, period_to: DUTY_META.to || null, doc_on: DUTY_ON || null, updated_by: ME_ID, updated_at: new Date().toISOString() }; });
+  if (DUTY_META.from && DUTY_META.to && DUTY_META.from > DUTY_META.to) { alert('적용 기간의 시작이 끝보다 늦습니다.'); return; }
   const b = $('dysave'); b.disabled = true; b.textContent = '저장 중…';
   const { data, error } = await sb.from('nl_qe_duties').upsert(rows, { onConflict: 'job' }).select('job, duties, names');
   b.disabled = false;
@@ -984,10 +995,12 @@ function printDuty(){
   const g = dutyGroups(), cur = {}, nm = {};
   document.querySelectorAll('.dyta').forEach(t => { cur[t.dataset.j] = t.value.trim(); });
   document.querySelectorAll('.dyna').forEach(t => { nm[t.dataset.j] = t.value.trim(); });
-  const body = '<table class="mt2" style="margin-top:10px"><tr><th style="width:12%">직책</th><th style="width:26%">성명</th><th>담당 업무</th></tr>'
+  const dd = d => d ? d.replace(/-/g, '. ') + '.' : '　　.　　.　　.';
+  const body = '<div style="font-size:10.5pt;margin-top:4px">적용 기간 : ' + dd(DUTY_META.from) + ' ~ ' + dd(DUTY_META.to) + '</div>'
+    + '<table class="mt2" style="margin-top:10px"><tr><th style="width:12%">직책</th><th style="width:26%">성명</th><th>담당 업무</th></tr>'
     + DUTY_JOBS.map(j => '<tr><td style="text-align:center">' + j + '</td><td style="white-space:pre-wrap">' + esc(nm[j] != null ? nm[j] : dutyNameText(j, g)) + '</td><td style="white-space:pre-wrap">' + esc(cur[j] != null ? cur[j] : dutyText(j)) + '</td></tr>').join('') + '</table>'
     + '<div style="font-size:9pt;margin-top:4px">※ 운영규정 별지 · 직원이 바뀌면 다시 인쇄한다. 퇴사자는 넣지 않는다.</div>';
-  prDoc('업무분장표', body, { date: esc((DUTY_ON || TODAY).replace(/-/g, '. ')) + '.' });
+  prDoc('업무분장표', body, { date: esc((DUTY_ON || TODAY).replace(/-/g, '. ')) + '.', writer: esc(DUTY_META.writer || '') });
 }
 
 /* ---------- 계획 점검 (C2.1 · 4분기 · 2026-12-15 은정님) ----------
