@@ -931,12 +931,13 @@ const DUTY_DEF = {
   '치료사': '이용자 평가 · 서비스 제공(이용) 계획 수립 · 치료 수업 · 제공 기록지 작성 · 보호자 상담 · 중간 · 종결 보고서 작성 · 정서 · 사회성 사전 · 사후 검사 · 사례회의 참여',
   '홍보': '블로그 · SNS 운영 · 기관 소식 안내 · 행사 · 교육 자료 제작 · 이용자 안내문 정리'
 };
+let DUTY_NAMES = {};
 let DUTIES = {}, DUTY_SAVED = false, DUTY_DIRTY = false, DUTY_ON = null;
 async function loadDuty(){
   try {
-    const { data, error } = await sb.from('nl_qe_duties').select('job, duties, updated_at');
+    const { data, error } = await sb.from('nl_qe_duties').select('job, duties, names, updated_at');
     if (error) return;
-    DUTIES = {}; (data || []).forEach(r => { DUTIES[r.job] = r.duties || ''; });
+    DUTIES = {}; DUTY_NAMES = {}; (data || []).forEach(r => { DUTIES[r.job] = r.duties || ''; if (r.names) DUTY_NAMES[r.job] = r.names; });
     DUTY_SAVED = !!(data && data.length);
   } catch (e) {}
 }
@@ -950,36 +951,41 @@ function dutyGroups(){
   });
   return g;
 }
+function dutyNameText(j, g){ return DUTY_NAMES[j] ? DUTY_NAMES[j] : (g[j] || []).join(', '); }
 function dutyText(j){ return DUTIES[j] != null && DUTIES[j] !== '' ? DUTIES[j] : DUTY_DEF[j]; }
 function drawDuty(){
   if (!DUTY_ON) DUTY_ON = TODAY;
   const g = dutyGroups();
   $('tb').innerHTML = '<div class="stop"><span class="note">작성일</span><input type="date" id="dyon" value="' + DUTY_ON + '" style="width:160px">'
-    + '<button id="dysave">' + (DUTY_DIRTY ? '저장 전' : (DUTY_SAVED ? '✓ 저장됨' : '저장 전')) + '</button><button class="pri" id="dyprint">인쇄</button><button id="fclose">닫기</button></div>'
+    + '<button id="dyauto">성명 — 직원 정보로 다시 채우기</button><button id="dysave">' + (DUTY_DIRTY ? '저장 전' : (DUTY_SAVED ? '✓ 저장됨' : '저장 전')) + '</button><button class="pri" id="dyprint">인쇄</button><button id="fclose">닫기</button></div>'
     + '<div class="note" style="margin-bottom:8px">직원 이름은 나무링크 직원 정보(재직자)에서 저절로 들어갑니다. 업무 계정(데스크 · 행정 업무용)과 퇴사자는 넣지 않습니다. 담당 업무는 직책마다 한 번 적고 저장하면 내년에도 그대로 쓰입니다.</div>'
     + '<table class="lt"><tr><th style="width:80px">직책</th><th style="width:28%">성명</th><th>담당 업무</th></tr>'
-    + DUTY_JOBS.map(j => '<tr><td>' + j + '</td><td>' + (g[j].length ? esc(g[j].join(', ')) : '<span style="color:#c62828">없음</span>') + '</td>'
+    + DUTY_JOBS.map(j => '<tr><td>' + j + '</td><td><textarea class="dyna" data-j="' + j + '" placeholder="없음" style="width:100%;min-height:70px">' + esc(dutyNameText(j, g)) + '</textarea></td>'
       + '<td><textarea class="dyta" data-j="' + j + '" style="width:100%;min-height:70px">' + esc(dutyText(j)) + '</textarea></td></tr>').join('') + '</table>';
   $('dyon').onchange = () => { DUTY_ON = $('dyon').value || DUTY_ON; };
-  document.querySelectorAll('.dyta').forEach(t => t.oninput = () => { DUTY_DIRTY = true; $('dysave').textContent = '저장 전'; });
+  document.querySelectorAll('.dyta, .dyna').forEach(t => t.oninput = () => { DUTY_DIRTY = true; $('dysave').textContent = '저장 전'; });
+  $('dyauto').onclick = () => { if (!confirm('성명 칸을 직원 정보(재직자)대로 다시 채울까요?\n고쳐 둔 성명은 지워집니다. 「저장」을 눌러야 남습니다.')) return;
+    document.querySelectorAll('.dyna').forEach(t => { t.value = (g[t.dataset.j] || []).join(', '); }); DUTY_DIRTY = true; $('dysave').textContent = '저장 전'; };
   $('dysave').onclick = saveDuty;
   $('dyprint').onclick = () => { if (DUTY_DIRTY && !confirm('저장하지 않은 글이 있습니다. 화면 그대로 인쇄할까요?')) return; printDuty(); };
   $('fclose').onclick = () => { if (DUTY_DIRTY && !confirm('저장하지 않은 글이 있습니다. 그래도 닫을까요?')) return; DUTY_DIRTY = false; FORM = ''; draw(); };
 }
 async function saveDuty(){
-  const rows = [...document.querySelectorAll('.dyta')].map(t => ({ job: t.dataset.j, duties: t.value.trim(), updated_by: ME_ID, updated_at: new Date().toISOString() }));
+  const rows = [...document.querySelectorAll('.dyta')].map(t => { const n = document.querySelector('.dyna[data-j="' + t.dataset.j + '"]');
+    return { job: t.dataset.j, duties: t.value.trim(), names: n ? n.value.trim() : null, updated_by: ME_ID, updated_at: new Date().toISOString() }; });
   const b = $('dysave'); b.disabled = true; b.textContent = '저장 중…';
-  const { data, error } = await sb.from('nl_qe_duties').upsert(rows, { onConflict: 'job' }).select('job, duties');
+  const { data, error } = await sb.from('nl_qe_duties').upsert(rows, { onConflict: 'job' }).select('job, duties, names');
   b.disabled = false;
   if (error || !data || data.length !== rows.length) { alert('저장하지 못했습니다.\n' + (error ? error.message : '저장된 줄을 다 돌려받지 못했습니다')); b.textContent = '저장 전'; return; }
-  data.forEach(r => { DUTIES[r.job] = r.duties || ''; });
+  data.forEach(r => { DUTIES[r.job] = r.duties || ''; DUTY_NAMES[r.job] = r.names || ''; });
   DUTY_SAVED = true; DUTY_DIRTY = false; b.textContent = '✓ 저장됨';
 }
 function printDuty(){
-  const g = dutyGroups(), cur = {};
+  const g = dutyGroups(), cur = {}, nm = {};
   document.querySelectorAll('.dyta').forEach(t => { cur[t.dataset.j] = t.value.trim(); });
+  document.querySelectorAll('.dyna').forEach(t => { nm[t.dataset.j] = t.value.trim(); });
   const body = '<table class="mt2" style="margin-top:10px"><tr><th style="width:12%">직책</th><th style="width:26%">성명</th><th>담당 업무</th></tr>'
-    + DUTY_JOBS.map(j => '<tr><td style="text-align:center">' + j + '</td><td>' + esc(g[j].join(', ')) + '</td><td style="white-space:pre-wrap">' + esc(cur[j] != null ? cur[j] : dutyText(j)) + '</td></tr>').join('') + '</table>'
+    + DUTY_JOBS.map(j => '<tr><td style="text-align:center">' + j + '</td><td style="white-space:pre-wrap">' + esc(nm[j] != null ? nm[j] : dutyNameText(j, g)) + '</td><td style="white-space:pre-wrap">' + esc(cur[j] != null ? cur[j] : dutyText(j)) + '</td></tr>').join('') + '</table>'
     + '<div style="font-size:9pt;margin-top:4px">※ 운영규정 별지 · 직원이 바뀌면 다시 인쇄한다. 퇴사자는 넣지 않는다.</div>';
   prDoc('업무분장표', body, { date: esc((DUTY_ON || TODAY).replace(/-/g, '. ')) + '.' });
 }
