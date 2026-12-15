@@ -128,7 +128,7 @@ const KEY_ = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZ
 const sb = window.supabase.createClient(URL_, KEY_, { auth: { storage: nlStore, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
 const $ = id => document.getElementById(id);
 const CAN_SEE = [8, 19];
-const FORMS = [['meet', '정기회의 결과보고서', 'C3.2 · 분기 1회'], ['moni', '모니터링 결과보고서', 'C3.3 · 2 · 4분기', [2, 4]], ['edu', '교육 결과보고서', 'A1 · C3.4 · 1분기(2월 정리)', [1]], ['emo', '정서·사회성 정리', 'D4.1 · 4분기', [4]], ['emer', '비상연락체계', 'A1.3 · 1분기 (직원 저절로)', [1]], ['safe', '안전교육 명단', 'A1.3 · 1분기 · 참석 90%', [1]], ['shr', '인권교육 명단', 'C3.4 · 1분기 · 참석 80%', [1]], ['srule', '규정 공유 교육 명단', 'A1.1 · 1분기 · 해마다 1회', [1]], ['sjob', '직무교육 10시간 이상', 'B2.2 · 1분기 · 1인 10시간 · 법정의무교육 제외', [1]], ['ssup', '교육 명단', '1분기 · 치료지원 치료사 모두 · 7과목', [1], '치료지원'], ['sdev', '교육 명단', '1분기 · 발달재활 치료사 모두 · 7과목', [1], '발달재활'], ['slaw', '교육 명단', '1분기 · 모든 근무자 · 4과목', [1], '법정의무'], ['ledger', '고충·불만 처리 대장', 'B1.2 · C3.1 · 4분기 (1년 전체)', [4]], ['plck', '계획 점검', 'C2.1 · 4분기 (1년 전체)', [4]], ['endck', '서비스 종결 점검', 'C3.5 · 4분기 (1년 전체)', [4]], ['duty', '업무분장표', 'A1.1 별지 · 4분기 (직원 저절로)', [4]], ['acct', '결산서 게시', 'A1.2 회계관리 · 4분기 · 게시 사진 보관', [4]]];
+const FORMS = [['meet', '정기회의 결과보고서', 'C3.2 · 분기 1회'], ['moni', '모니터링 결과보고서', 'C3.3 · 2 · 4분기', [2, 4]], ['edu', '교육 결과보고서', 'A1 · C3.4 · 1분기(2월 정리)', [1]], ['emo', '정서·사회성 정리', 'D4.1 · 4분기', [4]], ['emer', '비상연락체계', 'A1.3 · 1분기 (직원 저절로)', [1]], ['safe', '안전교육 명단', 'A1.3 · 1분기 · 참석 90%', [1]], ['shr', '인권교육 명단', 'C3.4 · 1분기 · 참석 80%', [1]], ['srule', '규정 공유 교육 결과보고서', 'A1.1 ⑩ · 1분기 · 해마다 1회 이상 · 서명 · 사진', [1]], ['sjob', '직무교육 10시간 이상', 'B2.2 · 1분기 · 1인 10시간 · 법정의무교육 제외', [1]], ['ssup', '교육 명단', '1분기 · 치료지원 치료사 모두 · 7과목', [1], '치료지원'], ['sdev', '교육 명단', '1분기 · 발달재활 치료사 모두 · 7과목', [1], '발달재활'], ['slaw', '교육 명단', '1분기 · 모든 근무자 · 4과목', [1], '법정의무'], ['ledger', '고충·불만 처리 대장', 'B1.2 · C3.1 · 4분기 (1년 전체)', [4]], ['plck', '계획 점검', 'C2.1 · 4분기 (1년 전체)', [4]], ['endck', '서비스 종결 점검', 'C3.5 · 4분기 (1년 전체)', [4]], ['duty', '업무분장표', 'A1.1 별지 · 4분기 (직원 저절로)', [4]], ['acct', '결산서 게시', 'A1.2 회계관리 · 4분기 · 게시 사진 보관', [4]]];
 const CATS = ['이용자 만족도', '민원사항', '사례공유', '서비스 운영', '교육·공지', '기타'];
 const WD = ['일', '월', '화', '수', '목', '금', '토'];
 let FORM = sessionStorage.getItem('nl_qe_form') || '';
@@ -149,7 +149,7 @@ function ageOf(b){ if (!b) return null; const d = new Date(b + 'T00:00:00Z'), t 
 function kidLab(id){ const k = KMAP[id]; if (!k) return id == null ? '' : id + '번'; const a = ageOf(k.birth), g = k.gender ? String(k.gender).slice(0, 1) : ''; return initial(k.name) + (g || a != null ? ' (' + [g, a != null ? '만 ' + a + '세' : ''].filter(Boolean).join(' · ') + ')' : ''); }
 async function readAll(mk){ let out = [], f = 0; for (;;) { const { data, error } = await mk().range(f, f + 999); if (error) return { error }; out = out.concat(data || []); if (!data || data.length < 1000) break; f += 1000; } return { data: out }; }
 function leaveOk(){ if (!DIRTY.size && !mfDirty()) return true; return confirm('저장하지 않은 칸이 있습니다. 그래도 나갈까요?'); }
-function mfDirty(){ return !!(SH && SH.dirty) || !!(MO && MO.dirty && MO.touched) || (typeof DUTY_DIRTY !== 'undefined' && DUTY_DIRTY); }
+function mfDirty(){ return !!(SH && SH.dirty) || !!(MO && MO.dirty && MO.touched) || (typeof DUTY_DIRTY !== 'undefined' && DUTY_DIRTY) || !!(typeof RS !== 'undefined' && RS && RS.ed && RS.dirty); }
 
 /* ---------- 그리기 (2026-12-14 간소화 — 분기 + 서식 단추 + 서식 한 장) ---------- */
 function jobShort(n){
@@ -175,6 +175,7 @@ function draw(){
   const FS = FORMS.filter(f => !f[3] || f[3].indexOf(Q) >= 0);
   if (FORM && FORM !== 'score' && !FS.some(f => f[0] === FORM)) { FORM = ''; SH = null; }
   if (FORM !== 'moni') MO = null;
+  if (FORM !== 'srule' && typeof RS !== 'undefined' && RS) { RS.ed = null; RS.dirty = false; }
   const cards = FS.map(f => { const st = formState(f[0]);
     return '<button class="fc' + (FORM === f[0] ? ' on' : '') + '" data-f="' + f[0] + '"><b>' + (f[4] ? '<span class="ftag">' + f[4] + '</span>' : '') + f[1] + '</b><span class="s">' + f[2] + '</span><span class="st' + (st.ok ? ' ok' : '') + '">' + st.t + '</span></button>'; }).join('');
   $('body').innerHTML =
@@ -1105,6 +1106,14 @@ const EDU_GUIDE = {
     '교육기관 예시: 국가인권위원회 인권교육센터 · 중앙사회서비스원 · 지역사회서비스지원단 · 한국보건복지인재원 · 지자체 등',
     '외부 위탁교육은 교육수료증이 있으면 B2.2 제공인력 교육시간으로 인정',
     '평가자료: 교육 결과보고서(사진 또는 교육자료 포함) · 교육수료증 — (자체) 일시 · 시간 · 장소 · 교육 내용 · 참석자 서명 · 사진 / (외부) 교육기관이 발행한 교육수료증'] },
+  '규정': { src: 'A1.1 운영규정 및 지침 ⑩ 제공인력 공유 · 편람 10~11쪽', g: [
+    '확인내용: 기관의 운영규정 및 지침을 제공인력과 공유했는지 확인',
+    '공유는 교육 또는 회의 실시 자료(결과보고서 · 회의록 등)로 확인',
+    '제공인력 교육(회의)은 지표 적용 기간 안에 연도별 1회 이상 — 예: 개정 내용 중심으로 전 직원 교육 → 인정 · 신규 직원 대상 교육 → 인정',
+    '여러 차례 나눠 교육(회의)해도 인정 — 나눠 한 결과를 증빙자료로 확인할 수 있어야 함',
+    '평가자료: 교육 또는 회의 증빙자료 (일시 · 장소 · 내용 · 참석자 서명 · 사진 등)',
+    'FAQ Q3: 온라인 카페 · 밴드에 게시만 한 것은 공유로 인정 안 됨 — 교육 · 회의로 소통해야 함',
+    '공유할 규정: ①~⑥ 운영규정 · ⑦ 윤리행동강령 · ⑧ 시설 및 이용자 안전관리지침 · ⑨ 개인정보처리방침'] },
   '직무': { src: 'B2.2 제공인력 교육 · 편람 32~33쪽', g: [
     '지표 적용 기간: 2026.1.1.~2026.12.31.',
     '배점: 교육수료 10시간 이상 제공인력 비율 90% 이상 3점 · 80~90% 2점 · 70~80% 1점',
@@ -1168,7 +1177,7 @@ function eduDone(k, id){ const e = EDU[edK(k)]; if (e.subj) return e.subj.every(
 function safeCount(k){ const ro = eduRoster(k).filter(t => !leftIn(t)); return { n: ro.length, got: ro.filter(t => eduDone(k, t.id)).length }; }
 function eduOk(k, c){ const p = EDU[edK(k)].pct; return c.n > 0 && (p ? c.got * 100 >= c.n * p : c.got === c.n); }
 async function loadSafe(){
-  const { data, error } = await sb.from('nl_qe_safety').select('id, kind, staff_id, subject, course, org, hours, done_on, memo')
+  const { data, error } = await sb.from('nl_qe_safety').select('id, kind, staff_id, subject, course, org, hours, done_on, memo, share_id')
     .gte('done_on', Y + '-01-01').lte('done_on', Y + '-12-31').order('done_on').order('id');
   SAFE = { y: Y, rows: error ? [] : (data || []), err: error ? error.message : '' };
   /* 치료지원 · 발달재활 치료사 — 그해에 그 사업 요일줄을 맡은 선생님 (끝난 요일줄도 그해 안이면 넣음) */
@@ -1208,6 +1217,7 @@ async function drawSafe(){
   const k = FORM, kd = edK(k), e = EDU[kd];
   if (!SAFE || SAFE.y !== Y) { $('tb').innerHTML = '<div class="note">불러오는 중…</div>'; await loadSafe(); }
   if (FORM !== k) return;
+  if (kd === '규정') { drawRule(); return; }
   if (e.subj) { drawMat(); return; }
   const c = safeCount(k), pct = c.n ? Math.round(c.got * 100 / c.n) : 0, ro = safeRoster();
   Object.keys(EDK).forEach(f => { const st = document.querySelector('[data-f="' + f + '"] .st'); if (st) { const cc = safeCount(f); st.textContent = cc.got + ' / ' + cc.n + '명'; st.classList.toggle('ok', eduOk(f, cc)); } });
@@ -1251,6 +1261,160 @@ async function drawSafe(){
     await loadSafe(); drawSafe(); });
   $('sf_save').onclick = saveSafe;
 }
+/* ---------- 규정 공유 교육 결과보고서 (A1.1 ⑩ · 2026-12-15 은정님) ----------
+   한 해에 여러 장 가능 (나눠 해도 인정) · 표 nl_qe_rule_shares · 참석 = nl_qe_safety (kind 규정 · share_id) — 매일 점검 39 가 그대로 셈
+   사진 = nl_qe_task_photos (code 'rule_보고서번호') · 저장소 nl-qe-photos */
+const RULE_DOCS = [['r_ops', '운영규정'], ['r_ethic', '윤리행동강령'], ['r_safe', '시설 및 이용자 안전관리지침'], ['r_priv', '개인정보처리방침']];
+let RS = null;   // { y, list, ed(고치는 보고서 · 새 것이면 id 없음), dirty }
+async function loadRule(){
+  const { data, error } = await sb.from('nl_qe_rule_shares').select('*').eq('year', Y).order('held_on').order('id');
+  RS = { y: Y, list: error ? [] : (data || []), err: error ? error.message : '', ed: RS && RS.y === Y ? RS.ed : null, dirty: false };
+}
+function ruleAtt(id){ return (SAFE ? SAFE.rows : []).filter(r => (r.kind || '') === '규정' && Number(r.share_id) === Number(id)).map(r => Number(r.staff_id)); }
+function ruleLeave(){ return !RS || !RS.dirty || confirm('저장하지 않은 결과보고서가 있습니다. 나갈까요?'); }
+async function drawRule(){
+  const y = Y;
+  if (!RS || RS.y !== Y) { $('tb').innerHTML = '<div class="note">불러오는 중…</div>'; await loadRule(); }
+  if (!TASKS || TASKS.y !== Y) await loadTasks();
+  if (FORM !== 'srule' || Y !== y) return;
+  const ro = safeRoster(), live = ro.filter(t => !leftIn(t)), c = safeCount('srule');
+  Object.keys(EDK).forEach(f => { const st = document.querySelector('[data-f="' + f + '"] .st'); if (st) { const cc = safeCount(f); st.textContent = cc.got + ' / ' + cc.n + '명'; st.classList.toggle('ok', eduOk(f, cc)); } });
+  const miss = live.filter(t => !eduDone('srule', t.id));
+  const ed = RS.ed;
+  let h = '<div class="stop"><span class="note">' + Y + '년 규정 공유 교육 · 참석 <b>' + c.got + ' / ' + c.n + '명</b>' + (miss.length ? ' <b style="color:#c62828">미참석 ' + miss.length + '명</b>' : '') + '</span>'
+    + (ed ? wrBar('srule') + '<button id="rsprint">인쇄</button>' + (ed.id ? '<button class="red" id="rsdel">이 보고서 지우기</button>' : '') + '<button id="rsback">목록으로</button><button class="pri" id="rssave">' + (RS.dirty || !ed.id ? '저장 전' : '✓ 저장됨') + '</button>' : '<button class="pri" id="rsnew">＋ 새 결과보고서</button>')
+    + '<button id="fclose">닫기</button></div>'
+    + (RS.err ? '<div class="err">읽지 못했습니다. ' + esc(RS.err) + '</div>' : '')
+    + jobBox()
+    + '<div class="note" style="margin-bottom:6px"><b>기준</b> A1.1 ⑩ — 운영규정 및 지침을 교육 또는 회의로 제공인력과 공유 · 해마다 1회 이상 · 나눠 해도 인정 (나눈 것마다 증빙) · 온라인 게시만으로는 인정 안 됨 · 증빙: 일시 · 장소 · 내용 · 참석자 서명 · 사진</div>'
+    + (miss.length ? '<div class="note" style="margin-bottom:8px;color:#c62828">아직 참석 안 한 직원 — ' + miss.map(t => esc(t.job + ' ' + t.name)).join(', ') + ' (4월 1일부터 매일 점검에 뜹니다 · 입사자는 입사 30일 뒤부터)</div>' : '');
+  if (!ed) {
+    h += '<table class="lt"><tr><th style="width:40px">번호</th><th style="width:110px">일시</th><th>교육명</th><th style="width:140px">장소</th><th style="width:80px">참석</th><th style="width:60px">사진</th><th style="width:70px"></th></tr>'
+      + (RS.list.length ? RS.list.map((r, i) => '<tr><td>' + (i + 1) + '</td><td>' + esc(r.held_on) + '</td><td>' + esc(r.title) + '</td><td>' + esc(r.place || '') + '</td><td>' + ruleAtt(r.id).length + '명</td><td>' + ((TASKS.ph['rule_' + r.id] || []).length) + '장</td><td><button class="rsopen" data-id="' + r.id + '">열기</button></td></tr>').join('')
+        : '<tr><td colspan="7" class="note">' + Y + '년 결과보고서가 아직 없습니다. 「＋ 새 결과보고서」를 눌러 주세요.</td></tr>') + '</table>';
+  } else {
+    const att = new Set(ed.att || []), ph = ed.id ? (TASKS.ph['rule_' + ed.id] || []) : [];
+    const lopt = ro.map(t => '<option value="' + t.id + '"' + (Number(ed.leader_id) === Number(t.id) ? ' selected' : '') + '>' + esc(t.job + ' ' + t.name) + '</option>').join('');
+    h += '<div class="sheet">' + kjScreen() + '<h2>운영규정 및 지침 공유 교육 결과보고서</h2><table class="st">'
+      + '<tr><th style="width:16%">교육명</th><td colspan="3"><input id="rs_title" maxlength="60" style="width:100%" value="' + esc(ed.title || '운영규정 및 지침 공유 교육') + '"></td></tr>'
+      + '<tr><th>일시</th><td colspan="3"><input type="date" id="rs_on" style="width:170px" value="' + esc(ed.held_on || '') + '"> <input type="time" id="rs_from" style="width:120px" value="' + esc((ed.t_from || '').slice(0, 5)) + '"> ~ <input type="time" id="rs_to" style="width:120px" value="' + esc((ed.t_to || '').slice(0, 5)) + '"></td></tr>'
+      + '<tr><th>장소</th><td><input id="rs_place" maxlength="60" style="width:100%" value="' + esc(ed.place || '') + '"></td><th style="width:12%">진행자</th><td><select id="rs_lead"><option value="">고르기</option>' + lopt + '</select></td></tr>'
+      + '<tr><th>공유한 규정</th><td colspan="3">' + RULE_DOCS.map(d => '<label style="display:inline-flex;align-items:center;gap:4px;margin-right:16px;font-size:13px;white-space:nowrap"><input type="checkbox" class="rsdoc" data-k="' + d[0] + '" style="width:auto;margin:0"' + (ed[d[0]] !== false ? ' checked' : '') + '> ' + d[1] + '</label>').join('') + '</td></tr>'
+      + '<tr><th>주요 내용</th><td colspan="3"><textarea id="rs_content" maxlength="2000" style="width:100%;min-height:120px" placeholder="공유한 내용 · 개정된 내용 · 질의응답 등">' + esc(ed.content || '') + '</textarea></td></tr></table>'
+      + '<div class="sh3" style="margin-top:14px">참석자 (' + att.size + '명) <span class="note">체크한 직원이 서명 명부에 나오고, 매일 점검 누락에서 빠집니다</span></div>'
+      + '<div class="row" style="gap:6px 14px;flex-wrap:wrap;margin-top:4px">' + ro.map(t => '<label style="display:inline-flex;align-items:center;gap:4px;font-size:13px;white-space:nowrap"><input type="checkbox" class="rsatt" value="' + t.id + '" style="width:auto;margin:0"' + (att.has(Number(t.id)) ? ' checked' : '') + '> ' + esc(t.job + ' ' + t.name) + (leftIn(t) ? ' <span style="color:#8A817A">(퇴사)</span>' : '') + '</label>').join('') + '</div>'
+      + '<div class="sh3" style="margin-top:14px">첨부 사진 <span class="note">' + ph.length + ' / ' + PHOTO_MAX + '장 · 인쇄에 들어갑니다</span></div>'
+      + (ed.id ? (ph.length < PHOTO_MAX ? '<label style="display:inline-block;border:1px solid #C9A27E;color:#B07A4A;border-radius:8px;padding:4px 12px;cursor:pointer;font-size:13px;margin-top:4px">사진 올리기<input type="file" id="rsup" accept="image/*" multiple style="display:none"></label>' : '')
+        + '<div class="row" style="gap:10px;flex-wrap:wrap;margin-top:8px">' + ph.map(p => '<div style="position:relative;width:150px;height:112px;border:1px solid #ECE8E3;border-radius:6px;overflow:hidden;background:#F5F4F2"><img data-p="' + esc(p.file_path) + '" style="width:100%;height:100%;object-fit:cover"><button class="rsphdel" data-id="' + p.id + '" style="position:absolute;top:4px;right:4px;width:auto;margin:0;padding:0 7px;font-size:12px;background:#fff">✕</button></div>').join('') + '</div>'
+        : '<div class="note">먼저 「저장」을 누르면 사진을 올릴 수 있습니다.</div>')
+      + '<div style="margin-top:12px;color:#c62828;font-weight:600">첨부 &lt;사진&gt; — 교육 사진을 꼭 올려 주세요 (누락 주의 · 화면에만 · 인쇄 안 됨)</div></div>';
+  }
+  $('tb').innerHTML = h + guideBox('규정');
+  bindJobBox(); bindWr();
+  $('fclose').onclick = () => { if (!ruleLeave()) return; RS.ed = null; RS.dirty = false; FORM = ''; draw(); };
+  if (!ed) {
+    $('rsnew').onclick = () => { RS.ed = { att: [] }; RS.dirty = true; drawRule(); };
+    document.querySelectorAll('.rsopen').forEach(b => b.onclick = () => { const r = RS.list.find(x => String(x.id) === b.dataset.id); RS.ed = Object.assign({}, r, { att: ruleAtt(r.id) }); RS.dirty = false; drawRule(); });
+    return;
+  }
+  document.querySelectorAll('img[data-p]').forEach(async im => { im.src = await phUrl(im.dataset.p); });
+  const mark = () => { if (!RS.dirty) { RS.dirty = true; const b = $('rssave'); if (b) b.textContent = '저장 전'; } };
+  $('tb').querySelectorAll('.sheet input, .sheet textarea, .sheet select').forEach(el => { if (el.id !== 'rsup') el.addEventListener('input', mark); el.addEventListener('change', () => { if (el.id !== 'rsup') mark(); }); });
+  $('rsback').onclick = () => { if (!ruleLeave()) return; RS.ed = null; RS.dirty = false; drawRule(); };
+  $('rsprint').onclick = printRule;
+  $('rssave').onclick = saveRule;
+  if ($('rsdel')) $('rsdel').onclick = delRule;
+  if ($('rsup')) $('rsup').onchange = async () => {
+    const inp = $('rsup'), code = 'rule_' + ed.id, have = (TASKS.ph[code] || []).length, fs = Array.from(inp.files || []);
+    if (!fs.length) return;
+    if (have + fs.length > PHOTO_MAX) { alert('사진은 ' + PHOTO_MAX + '장까지 올릴 수 있습니다. 지금 ' + have + '장 있습니다.'); inp.value = ''; return; }
+    if (!(await ensureTask(code))) return;
+    inp.parentElement.firstChild.textContent = '올리는 중…';
+    let n = have; const bad = [];
+    for (const f of fs) {
+      try {
+        const blob = await shrinkImg(f), path = 'rule/' + Y + '/' + ed.id + '-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7) + '.jpg';
+        const up = await sb.storage.from(PHOTO_BUCKET).upload(path, blob, { contentType: 'image/jpeg' }); if (up.error) throw up.error;
+        const { data, error } = await sb.from('nl_qe_task_photos').insert({ year: Y, code: code, file_path: path, sort_no: ++n, created_by: ME_ID }).select('id');
+        if (error || !data || !data.length) { await sb.storage.from(PHOTO_BUCKET).remove([path]); throw (error || new Error('권한을 확인해 주세요')); }
+      } catch (e) { bad.push(f.name + ' — ' + (e.message || e)); }
+    }
+    if (bad.length) alert('올리지 못한 사진이 있습니다.\n' + bad.join('\n'));
+    await loadTasks(); drawRule(); };
+  document.querySelectorAll('.rsphdel').forEach(b => b.onclick = async () => {
+    if (!confirm('이 사진을 지울까요?')) return;
+    const row = (TASKS.ph['rule_' + ed.id] || []).find(p => String(p.id) === b.dataset.id); if (!row) return;
+    const { data, error } = await sb.from('nl_qe_task_photos').delete().eq('id', row.id).select('id');
+    if (error || !data || !data.length) { alert('지우지 못했습니다.\n' + (error ? error.message : '권한을 확인해 주세요')); return; }
+    await sb.storage.from(PHOTO_BUCKET).remove([row.file_path]); await loadTasks(); drawRule(); });
+}
+async function saveRule(){
+  const ed = RS.ed, g = id => $(id).value.trim();
+  const v = { year: Y, title: g('rs_title'), held_on: g('rs_on') || null, t_from: g('rs_from') || null, t_to: g('rs_to') || null, place: g('rs_place') || null,
+    leader_id: Number(g('rs_lead')) || null, content: g('rs_content') || null, updated_at: new Date().toISOString() };
+  document.querySelectorAll('.rsdoc').forEach(c => { v[c.dataset.k] = c.checked; });
+  const att = Array.from(document.querySelectorAll('.rsatt:checked')).map(c => Number(c.value));
+  if (!v.title) { alert('교육명을 적어 주세요.'); return; }
+  if (!v.held_on) { alert('교육 날짜를 넣어 주세요.'); return; }
+  if (v.held_on.slice(0, 4) !== String(Y)) { alert(Y + '년 날짜로 넣어 주세요. (다른 해는 위에서 해를 바꿔 주세요)'); return; }
+  if (v.held_on > TODAY) { alert('교육 날짜가 오늘보다 뒤입니다. 교육을 한 뒤에 적어 주세요.'); return; }
+  if (v.t_from && v.t_to && v.t_to <= v.t_from) { alert('끝나는 시각이 시작보다 앞입니다.'); return; }
+  if (!RULE_DOCS.some(d => v[d[0]])) { alert('공유한 규정을 하나 이상 체크해 주세요.'); return; }
+  if (!att.length) { alert('참석자를 체크해 주세요.'); return; }
+  const b = $('rssave'); b.disabled = true; b.textContent = '저장 중…';
+  const fail = m => { b.disabled = false; b.textContent = '저장 전'; alert('저장하지 못했습니다.\n' + m); };
+  let id = ed.id;
+  const r1 = id ? await sb.from('nl_qe_rule_shares').update(v).eq('id', id).select('id') : await sb.from('nl_qe_rule_shares').insert(Object.assign({ created_by: ME_ID }, v)).select('id');
+  if (r1.error || !r1.data || !r1.data.length) { fail(r1.error ? r1.error.message : '권한을 확인해 주세요'); return; }
+  id = r1.data[0].id;
+  /* 참석 — 옛 줄을 들고 있다가 새 줄이 실패하면 되돌림 */
+  const old = (SAFE ? SAFE.rows : []).filter(r => (r.kind || '') === '규정' && Number(r.share_id) === Number(id));
+  const rows = att.map(sid => ({ kind: '규정', staff_id: sid, course: v.title, done_on: v.held_on, share_id: id }));
+  const d = await sb.from('nl_qe_safety').delete().eq('share_id', id).select('id');
+  if (d.error) { fail('참석자를 바꾸지 못했습니다. ' + d.error.message); return; }
+  const ins = await sb.from('nl_qe_safety').insert(rows).select('id');
+  if (ins.error || !ins.data || ins.data.length !== rows.length) {
+    if (old.length) await sb.from('nl_qe_safety').insert(old.map(r => ({ kind: '규정', staff_id: r.staff_id, course: r.course, done_on: r.done_on, share_id: id })));
+    fail('참석자를 저장하지 못해 전 참석자로 되돌렸습니다. ' + (ins.error ? ins.error.message : '')); return; }
+  await loadSafe(); await loadRule();
+  const r = RS.list.find(x => Number(x.id) === Number(id)); RS.ed = Object.assign({}, r, { att: ruleAtt(id) }); RS.dirty = false;
+  drawRule();
+}
+async function delRule(){
+  const ed = RS.ed; if (!ed || !ed.id) return;
+  if (!confirm('이 결과보고서를 지울까요?\n참석 기록과 사진도 함께 지워집니다.')) return;
+  const ph = TASKS.ph['rule_' + ed.id] || [];
+  const { data, error } = await sb.from('nl_qe_rule_shares').delete().eq('id', ed.id).select('id');
+  if (error || !data || !data.length) { alert('지우지 못했습니다.\n' + (error ? error.message : '권한을 확인해 주세요')); return; }
+  if (TASKS.m['rule_' + ed.id]) await sb.from('nl_qe_tasks').delete().eq('id', TASKS.m['rule_' + ed.id].id);
+  if (ph.length) await sb.storage.from(PHOTO_BUCKET).remove(ph.map(p => p.file_path));
+  RS.ed = null; RS.dirty = false; await loadSafe(); await loadRule(); await loadTasks(); drawRule();
+}
+async function printRule(){
+  const ed = RS && RS.ed;
+  if (!ed) { alert('인쇄할 결과보고서를 열어 주세요.'); return; }
+  if (RS.dirty) { alert('먼저 「저장」을 눌러 주세요.'); return; }
+  const b = $('rsprint'); b.disabled = true; b.textContent = '사진 준비 중…';
+  const imgs = []; for (const p of (TASKS.ph['rule_' + ed.id] || [])) imgs.push(await phData(p.file_path));
+  b.disabled = false; b.textContent = '인쇄';
+  const all = safeRoster(), att = all.filter(t => (ed.att || []).indexOf(Number(t.id)) >= 0);
+  const lead = all.find(t => Number(t.id) === Number(ed.leader_id));
+  const tm = (ed.t_from ? ed.t_from.slice(0, 5) : '') + (ed.t_to ? ' ~ ' + ed.t_to.slice(0, 5) : '');
+  const cell = s => '<td style="width:50%;height:70mm;text-align:center;vertical-align:middle;padding:3mm">' + (s ? '<img src="' + s + '" style="max-width:100%;max-height:64mm">' : '') + '</td>';
+  const prow = []; for (let k = 0; k < imgs.length; k += 2) prow.push('<tr>' + cell(imgs[k]) + cell(imgs[k + 1] || '') + '</tr>');
+  const body = '<table class="mt2" style="margin-top:8px"><tr><th style="width:16%">교육명</th><td colspan="3">' + esc(ed.title) + '</td></tr>'
+    + '<tr><th>일시</th><td colspan="3">' + esc(wrDot(ed.held_on)) + (tm ? '　' + esc(tm) : '') + '</td></tr>'
+    + '<tr><th>장소</th><td>' + esc(ed.place || '') + '</td><th style="width:14%">진행자</th><td>' + esc(lead ? lead.job + ' ' + lead.name : '') + '</td></tr>'
+    + '<tr><th>공유한 규정</th><td colspan="3">' + RULE_DOCS.map(d => (ed[d[0]] !== false ? '■ ' : '□ ') + d[1]).join('　') + '</td></tr>'
+    + '<tr><th>주요 내용</th><td colspan="3" style="height:40mm">' + esc(ed.content || '') + '</td></tr>'
+    + '<tr><th>참석 인원</th><td colspan="3">' + att.length + '명 (붙임 참석자 명단 및 서명)</td></tr></table>'
+    + '<div style="font-weight:600;margin:10px 0 4px">참석자 명단 및 서명</div><table class="mt2"><tr><th style="width:8%">번호</th><th style="width:20%">직책</th><th style="width:24%">성명</th><th>서명</th></tr>'
+    + att.map((t, i) => '<tr><td style="text-align:center">' + (i + 1) + '</td><td style="text-align:center">' + esc(t.job) + '</td><td style="text-align:center">' + esc(t.name) + '</td><td style="height:9mm"></td></tr>').join('') + '</table>'
+    + (prow.length ? '<div style="font-weight:600;margin:10px 0 4px;page-break-before:auto">교육 사진</div><table class="mt2">' + prow.join('') + '</table>' : '');
+  const w = wrGet('srule');
+  prDoc('운영규정 및 지침 공유 교육 결과보고서', body, { date: esc(wrDot(w.on)), writer: esc(w.name || '') });
+}
+
 /* 과목 명단 화면 — 사람(세로) × 과목(가로) · 칸 = 수료일 */
 /* 사람마다 과목 줄 — 과목 · 교육명 · 교육기관 · 시간 · 수료일 · 비고 (2026-12-15 은정님) */
 function matRows(k, pr){
@@ -1349,6 +1513,7 @@ async function saveSafe(){
   SAFE_EDIT = null; await loadSafe(); drawSafe();
 }
 function printSafe(){
+  if (edK(FORM) === '규정') { printRule(); return; }
   if (EDU[edK(FORM)].subj) { printMat(); return; }
   const k = FORM, e = EDU[edK(k)], c = safeCount(k), pct = c.n ? Math.round(c.got * 100 / c.n) : 0;
   let no = 0;
