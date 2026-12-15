@@ -420,10 +420,14 @@ function printEmo(){
 
 /* ---------- ② 모니터링 결과보고서 (C3.3 · 2026-12-15) ----------
    반기마다 한 장 (nl_qe_monitors · year + half) · 2분기 = 상반기 · 4분기 = 하반기
-   칸 period · method · target_cnt · resp_cnt · result · good · ask · action · use_plan · writer */
+   칸 period · method · target_cnt · resp_cnt · scope · result · ask · action · use_plan · writer */
 let MONI = null, MO = null;
-const MO_F = [['result', '결과 요약', 4000, 140, '문항별 응답 수와 비율'], ['good', '좋았던 점', 2000, 50, ''], ['ask', '개선 요청', 2000, 50, '주관식 의견 · 낮은 점수 문항'],
-  ['action', '개선 조치', 2000, 70, '요청마다 무엇을 바꿨는지'], ['use_plan', '결과 활용', 2000, 50, '정기회의 · 직원 교육 · 다음 해 사업계획에 반영한 내용']];
+const MO_SCOPE = '◯ 공통 : 이용 서비스, 기관 인지경로\n◯ 서비스 만족도 : 제공인력의 친절도, 약속 시간 준수, 아동 변화 체감\n◯ 서비스 적정성 : 바우처 카드 결제 방법, 본인부담금 안내 이해';
+const MO_F = [['scope', '조사 내용', 1000, 60, '공통 · 서비스 만족도 · 서비스 적정성에서 무엇을 물었는지'],
+  ['result', '조사 결과 (요약)', 4000, 140, '구분 · 내용 · 응답결과 (예: 서비스 만족도 · 제공인력 친절도 · 매우만족 ○명(○%) …)'],
+  ['ask', '이용자 의견 (개선 요청)', 2000, 50, '주관식 의견 · 낮은 점수 문항'],
+  ['action', '개선 조치', 2000, 70, '요청마다 무엇을 바꿨는지'],
+  ['use_plan', '향후 계획', 2000, 50, '결과 공유 직원 회의 · 다음 조사 등']];
 function moHalf(){ return Q <= 2 ? 1 : 2; }
 async function loadMoni(){
   const { data, error } = await sb.from('nl_qe_monitors').select('*').eq('year', Y).eq('half', moHalf()).maybeSingle();
@@ -436,7 +440,7 @@ async function drawMoni(){
   if (MONI && MONI._err) { $('tb').innerHTML = '<div class="msg err">읽지 못했습니다. ' + esc(MONI._err) + '</div>'; return; }
   const m = MONI || {};
   MO = { id: m.id || null, dirty: !m.id, v: { period: m.period || '', method: m.method || '온라인 설문 (무기명)', target_cnt: m.target_cnt == null ? '' : String(m.target_cnt), resp_cnt: m.resp_cnt == null ? '' : String(m.resp_cnt),
-    result: m.result || '', good: m.good || '', ask: m.ask || '', action: m.action || '', use_plan: m.use_plan || '', writer: m.writer || '' } };
+    scope: m.id ? (m.scope || '') : MO_SCOPE, result: m.result || '', ask: m.ask || '', action: m.action || '', use_plan: m.use_plan || '', writer: m.writer || '' } };
   const v = MO.v, hn = moHalf() === 1 ? '상반기' : '하반기';
   $('tb').innerHTML = '<div class="stop"><span class="msg" id="mmsg"></span>' + (MO.id ? '<button class="red" id="mdel">이 결과보고서 지우기</button>' : '') + '<button id="mclose">닫기</button><button id="mprint">인쇄</button><button class="pri" id="msave">' + (MO.id ? '✓ 저장됨' : '저장 전') + '</button></div>'
     + '<div class="sheet">' + kjScreen() + '<h2>' + Y + '년 ' + hn + ' 서비스 모니터링 결과보고서</h2>'
@@ -444,7 +448,7 @@ async function drawMoni(){
     + '<tr><th style="width:14%">실시 기간</th><td><input id="m_period" maxlength="40" value="' + esc(v.period) + '" placeholder="2026. 11. 1. ~ 11. 30."></td><th style="width:12%">방법</th><td style="width:30%"><input id="m_method" maxlength="40" value="' + esc(v.method) + '"></td></tr>'
     + '<tr><th>대상 (이용 아동)</th><td><input id="m_target" inputmode="numeric" maxlength="4" value="' + esc(v.target_cnt) + '" placeholder="명" style="width:80px"> 명</td><th>응답</th><td><input id="m_resp" inputmode="numeric" maxlength="4" value="' + esc(v.resp_cnt) + '" placeholder="명" style="width:80px"> 명 <span id="m_rate" class="note"></span></td></tr>'
     + '<tr><th>작성자</th><td colspan="3"><input id="m_writer" maxlength="12" value="' + esc(v.writer) + '" placeholder="' + esc((staffOn(TODAY).find(t => t.job === '행정') || {}).name || '이름') + '" style="width:160px"></td></tr></table>'
-    + '<table class="st">' + MO_F.map(f => '<tr><th style="width:14%">' + f[1] + '</th><td><textarea id="m_' + f[0] + '" maxlength="' + f[2] + '" style="min-height:' + f[3] + 'px" placeholder="' + esc(f[4]) + '">' + esc(v[f[0]]) + '</textarea></td></tr>').join('') + '</table>'
+    + '<table class="st">' + MO_F.map(f => '<tr><th style="width:16%">' + f[1] + '</th><td><textarea id="m_' + f[0] + '" maxlength="' + f[2] + '" style="min-height:' + f[3] + 'px" placeholder="' + esc(f[4]) + '">' + esc(v[f[0]]) + '</textarea></td></tr>').join('') + '</table>'
     + '<div class="note" style="margin-top:8px">설문 원본(구글 설문 결과 PDF 등)은 인쇄해 이 보고서 뒤에 붙여 보관합니다. 아동 · 보호자 실명은 적지 말아 주세요.</div></div>';
   const grow = el => { el.style.height = 'auto'; el.style.height = (el.scrollHeight + 4) + 'px'; };
   const mark = () => { MO.dirty = true; MO.touched = true; $('msave').textContent = '저장 전'; $('mmsg').textContent = ''; };
@@ -484,15 +488,16 @@ async function saveMoni(){
 }
 function printMoni(){
   const v = MO.v, o = orgInfo(), hn = moHalf() === 1 ? '상반기' : '하반기';
-  const t = +v.target_cnt, r = +v.resp_cnt, rt = t > 0 && r > 0 ? ' (응답률 ' + Math.round(r * 1000 / t) / 10 + '%)' : '';
+  const t = +v.target_cnt, r = +v.resp_cnt, rt = t > 0 && r > 0 ? ', 응답률 ' + Math.round(r * 1000 / t) / 10 + '%' : '';
   const wr = v.writer.trim() || (staffOn(TODAY).find(x => x.job === '행정') || {}).name || ME_NAME || '　　　　';
-  const pre = x => '<div style="white-space:pre-wrap">' + esc(x || '') + '</div>';
-  $('pr').innerHTML = '<div class="pp pmeet">' + kjHtml() + '<h2>서비스 모니터링 결과보고서</h2>'
-    + '<div style="font-size:10.5pt;clear:both">기관명 : ' + esc(o.org) + '　　사업명 : ' + esc(o.biz) + '　　' + Y + '년 ' + hn + '</div>'
-    + '<table class="mt2" style="margin-top:6px"><tr><th style="width:14%">실시 기간</th><td>' + esc(v.period) + '</td><th style="width:12%">방법</th><td style="width:30%">' + esc(v.method) + '</td></tr>'
-    + '<tr><th>대상</th><td>' + (v.target_cnt ? esc(v.target_cnt) + '명' : '') + '</td><th>응답</th><td>' + (v.resp_cnt ? esc(v.resp_cnt) + '명' + rt : '') + '</td></tr></table>'
-    + '<table class="mt2" style="margin-top:8px">' + MO_F.map(f => '<tr><th style="width:14%">' + f[1] + '</th><td>' + pre(v[f[0]]) + '</td></tr>').join('') + '</table>'
-    + '<div class="pend"><div style="text-align:right;margin-top:8px">작성자 : ' + esc(wr) + '　　(서명)</div>'
+  const sec = (h, x) => '<div style="font-weight:700;margin:9px 0 3px">□ ' + h + '</div><div style="white-space:pre-wrap;padding-left:12px;line-height:1.55">' + esc(x || '') + '</div>';
+  $('pr').innerHTML = '<div class="pp pmeet">' + kjHtml() + '<h2 style="letter-spacing:6px">모니터링 결과보고서</h2>'
+    + '<div style="font-size:10.5pt;clear:both">기관명 : ' + esc(o.org) + '　　사업명 : ' + esc(o.biz) + '</div>'
+    + '<div style="font-weight:700;margin:10px 0 3px">□ 조사 개요</div><div style="padding-left:12px;line-height:1.7">'
+    + '◯ 조사대상 : ' + Y + '년도 ' + hn + ' ' + esc(o.biz) + ' 이용자' + (v.target_cnt ? ' 총 ' + esc(v.target_cnt) + '명' : '') + (v.resp_cnt ? ' (응답 ' + esc(v.resp_cnt) + '명' + rt + ')' : '') + '<br>'
+    + '◯ 조사기간 : ' + esc(v.period) + '<br>◯ 조사방법 : ' + esc(v.method) + '</div>'
+    + sec('조사 내용', v.scope) + sec('조사 결과(요약)', v.result) + sec('이용자 의견 및 개선 조치', (v.ask.trim() ? '◯ 개선 요청\n' + v.ask.trim() : '') + (v.action.trim() ? '\n◯ 개선 조치\n' + v.action.trim() : '')) + sec('향후 계획', v.use_plan)
+    + '<div class="pend"><div style="text-align:right;margin-top:10px">작성자 : ' + esc(wr) + '　　(서명)</div>'
     + '<div class="lg"><img src="img/nl-logo.png" alt=""></div></div></div>';
   const tt = document.title; document.title = Y + ' ' + hn + ' 모니터링 결과보고서';
   setTimeout(() => { window.print(); document.title = tt; }, 150);
