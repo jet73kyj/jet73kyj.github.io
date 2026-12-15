@@ -211,9 +211,9 @@ async function startSheet(){
     });
   }
   // 자동으로 넣는 안건 (2026-12-15 은정님) — 이미 들어 있으면 다시 넣지 않음 · 넣었으면 「저장 전」
-  const marks = [];
-  const auto = await meetAuto(v, m ? m.id : null, marks);
-  SH = { id: m ? m.id : null, dirty: auto.length > 0, v: v, att: m ? attParse(m.attendees) : [], auto: auto, marks: marks };
+  const marks = [], texts = {};
+  const auto = await meetAuto(v, m ? m.id : null, marks, texts);
+  SH = { id: m ? m.id : null, dirty: auto.length > 0, v: v, att: m ? attParse(m.attendees) : [], auto: auto, marks: marks, autoText: texts };
   drawSheet();
 }
 /* 정기회의 자동 안건
@@ -223,11 +223,11 @@ const RULES_REV = [{ on: '2026-12-15', names: ['운영규정', '윤리행동강�
 function dotDate(d){ return d ? Number(d.slice(0, 4)) + '. ' + Number(d.slice(5, 7)) + '. ' + Number(d.slice(8, 10)) + '.' : ''; }
 //   한 번 넣고 저장한 안건은 그 컴퓨터에서 다시 넣지 않음 (지워도 되살아나지 않게 · localStorage nl_qe_auto|회의|표시)
 function autoKey(id, mark){ return 'nl_qe_auto|' + id + '|' + mark; }
-async function meetAuto(v, mid, marks){
+async function meetAuto(v, mid, marks, texts){
   const done = [], [a, z] = qRange();
   const add = (k, mark, text) => { if (!text || String(v[k] || '').indexOf(mark) >= 0) return false;
     try { if (mid && localStorage.getItem(autoKey(mid, mark))) return false; } catch (e) {}
-    marks.push(mark); v[k] = String(v[k] || '') + (String(v[k] || '').trim() ? '\n' : '') + text; return true; };
+    marks.push(mark); (texts[k] = texts[k] || []).push(text); v[k] = String(v[k] || '') + (String(v[k] || '').trim() ? '\n' : '') + text; return true; };
   if (Q === 2 || Q === 4) {
     if (MONI === null || !MONI || MONI._err || MONI.year !== Y || MONI.half !== moHalf()) await loadMoni();
     const mo = MONI && !MONI._err && MONI.id ? MONI : null;
@@ -267,7 +267,6 @@ function drawSheet(){
   SH.slots = Math.max(SH.slots || 8, Math.ceil(SH.att.length / 2) * 2, 8);
   $('tb').innerHTML =
     '<div class="stop"><span class="msg" id="smsg"></span>' + (SH.id ? '<button class="red" id="sdel">이 회의 지우기</button>' : '') + '<button id="sclose">닫기</button><button id="sprint">인쇄</button><button class="pri" id="ssave">' + (SH.dirty || !SH.id ? '저장 전' : '✓ 저장됨') + '</button></div>'
-    + (SH.auto && SH.auto.length ? '<div class="msg" style="display:block;background:#FBF5EE;border-radius:8px;padding:8px 12px;margin-bottom:8px;color:#7E5530">저절로 넣은 안건 — ' + esc(SH.auto.join(' · ')) + '. 주요 내용 · 협의 결과 · 향후 계획 끝에 들어갔습니다. 회의에서 실제로 나눈 내용에 맞게 고친 뒤 저장해 주세요.</div>' : '')
     + '<div class="sheet">' + kjScreen() + '<h2>서비스 제공 관련 정기회의 결과보고서</h2>'
     + '<table class="st">'
     + '<tr><th style="width:14%">회의명</th><td colspan="3"><input id="s_ti" maxlength="60" value="' + esc(v.title) + '"></td></tr>'
@@ -312,12 +311,41 @@ function shRead(){
   ns.forEach((n, i) => { const nm = n.value.replace(/[,]/g, ' ').trim(), jb = (js[i] ? js[i].value : '').replace(/[,]/g, ' ').trim(); if (nm) out.push({ job: jb.replace(/\s+/g, ''), name: nm.replace(/\s+/g, '') }); });
   SH.att = out;
 }
+// 저절로 넣은 안건은 화면에서 빨간 글자 (2026-12-15 은정님) — 저장하면 검정으로 · 인쇄는 늘 검정
+function hlSetup(id, key){
+  const ta = $(id), list = ((SH && SH.autoText) || {})[key] || [];
+  if (!ta || !list.length) return;
+  const cs = getComputedStyle(ta);
+  const wrap = document.createElement('div');
+  wrap.style.cssText = 'position:relative;background:' + cs.backgroundColor + ';border-radius:' + cs.borderRadius;
+  ta.parentNode.insertBefore(wrap, ta);
+  const bd = document.createElement('div');
+  ['fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing', 'wordSpacing', 'textAlign',
+   'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft',
+   'borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth', 'boxSizing'].forEach(k => { bd.style[k] = cs[k]; });
+  bd.style.position = 'absolute'; bd.style.left = '0'; bd.style.top = '0'; bd.style.right = '0'; bd.style.bottom = '0';
+  bd.style.whiteSpace = 'pre-wrap'; bd.style.overflowWrap = 'break-word'; bd.style.wordBreak = 'break-word';
+  bd.style.borderStyle = 'solid'; bd.style.borderColor = 'transparent'; bd.style.pointerEvents = 'none'; bd.style.overflow = 'hidden';
+  bd.style.color = cs.color;
+  wrap.appendChild(bd); wrap.appendChild(ta);
+  ta.style.position = 'relative'; ta.style.background = 'transparent'; ta.style.caretColor = cs.color; ta.style.color = 'transparent';
+  const draw = () => {
+    const val = ta.value, rg = [];
+    list.forEach(t => { const i = val.indexOf(t); if (i >= 0) rg.push([i, i + t.length]); });
+    rg.sort((p, q) => p[0] - q[0]);
+    let h = '', at = 0;
+    rg.forEach(r => { if (r[0] < at) return; h += esc(val.slice(at, r[0])) + '<span style="color:#C62828">' + esc(val.slice(r[0], r[1])) + '</span>'; at = r[1]; });
+    bd.innerHTML = h + esc(val.slice(at)) + '\n';
+  };
+  ta.addEventListener('input', draw); draw();
+}
 function shMark(){ SH.dirty = true; const b = $('ssave'); if (b) b.textContent = '저장 전'; $('smsg').textContent = ''; }
 function bindSheet(){
   ['s_ti','s_s','s_e','s_pl','s_bd','s_wr'].forEach(id => $(id).oninput = shMark);
   const grow = el => { el.style.height = 'auto'; el.style.height = (el.scrollHeight + 4) + 'px'; };
   ['s_ct','s_dc','s_pn'].forEach(id => { const el = $(id); el.style.overflow = 'hidden'; el.style.resize = 'none'; grow(el); el.oninput = () => { grow(el); shMark(); }; });
   SH.grow = grow;
+  [['s_ct', 'content'], ['s_dc', 'decision'], ['s_pn', 'plan']].forEach(x => hlSetup(x[0], x[1]));
   $('s_on').onchange = () => { shRead(); shMark(); drawSheet(); SH.dirty = true; $('ssave').textContent = '저장 전'; };
   const attIn = () => { shRead(); shMark(); $('s_cnt').textContent = SH.att.length ? '총 ' + SH.att.length + '명' : '아래 표에 참석한 분을 적어 주세요'; };
   document.querySelectorAll('.aj, .an').forEach(x => x.oninput = attIn);
@@ -356,6 +384,8 @@ async function saveSheet(){
   const i = MEETS.findIndex(x => x.id === SH.id); if (i >= 0) MEETS[i] = data[0]; else MEETS.unshift(data[0]);
   b.textContent = '✓ 저장됨'; say('', true);
   const st = formState('meet'), card = document.querySelector('[data-f="meet"] .st'); if (card) { card.textContent = st.t; card.className = 'st ok'; }
+  // 저장하면 빨간 글자를 검정으로 (다시 그림)
+  if (SH.autoText && Object.keys(SH.autoText).length) { SH.autoText = {}; drawSheet(); SH.dirty = false; const b2 = $('ssave'); if (b2) b2.textContent = '✓ 저장됨'; }
 }
 async function addWNotes(){
   const [a, z] = qRange();
