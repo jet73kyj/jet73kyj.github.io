@@ -71,6 +71,12 @@
   .wn.edit { background:#F3ECE3; border-radius:8px; padding:9px 10px; }
   .nf { display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:8px; margin-top:12px; border-top:1px solid var(--line); padding-top:12px; }
   .nf label { font-size:12px; color:var(--dim); display:block; margin-bottom:3px; }
+  .mtabs { display:flex; flex-wrap:wrap; gap:8px; margin:6px 0 12px; }
+  .mtabs button { position:relative; height:38px; padding:0 16px; font-size:14px; border-radius:10px; border:1px solid #DDD6CE; }
+  .mtabs button.k0 { background:#fff; color:#444441; }
+  .mtabs button.on { outline:2px solid #6b4a2b; outline-offset:1px; font-weight:700; }
+  .mtabs .rdot { position:absolute; top:-7px; right:-7px; min-width:18px; height:18px; padding:0 5px; border-radius:9px; background:#c62828; color:#fff; font-size:11px; line-height:18px; text-align:center; }
+  .cal .todo { color:#854F0B; font-weight:700; }
   .cal { display:grid; grid-template-columns:repeat(6, minmax(0, 1fr)); gap:6px; font-size:12px; }
   .cal .h { text-align:center; color:var(--dim); }
   .cal .c { border:1px solid var(--line); border-radius:8px; padding:5px 6px; min-height:52px; cursor:pointer; line-height:1.5; }
@@ -473,7 +479,8 @@ function calHtml(){
     if (off) inner += ' <span class="dim">' + esc(off) + '</span>';
     if (o && o.n) {
       const cl = (o.left || o.cant) ? 'bad' : (o.done === o.n ? 'ok3' : 'ok2');
-      inner += '<br><span class="' + cl + '">' + o.done + '/' + o.n + (o.cant ? ' 못함' + o.cant : '') + '</span>';
+      const rest = o.n - o.done - o.cant;
+      inner += '<br>' + (rest > 0 ? '<span class="todo">할 일 ' + rest + '</span>' : '<span class="ok3">다 끝냄</span>') + ' <span class="' + cl + '" style="font-size:11px">' + o.done + '/' + o.n + (o.cant ? ' 못함' + o.cant : '') + '</span>';
     }
     const pv = PREV.filter(x => x.on_date === ds && (WHO === 'all' || Number(x.staff_id) === Number(WHO))).length;
     if (pv) inner += '<br><span class="dim">예정 ' + pv + '</span>';
@@ -548,6 +555,16 @@ function repHtml(n){
     + '<span class="dim">처리일 ' + (n.done_on ? esc(n.done_on.slice(5).replace('-', '/')) : '— (「끝」을 누르면 오늘)') + '</span>'
     + '<span class="mm" id="mr' + n.id + '"></span></div>';
 }
+// 업무일지 갈래 — 큰 단추 · 건수 · 처리 안 된 민원 빨간 숫자 (2026-12-15)
+function mtabsHtml(){
+  const ml = MNOTES.filter(n => WHO === 'all' || Number(n.staff_id) === Number(WHO));
+  return ['all'].concat(KINDS).map(k => {
+    const L = k === 'all' ? ml : ml.filter(n => n.kind === k);
+    const open = isComplaint(k) ? L.filter(n => n.state !== '끝').length : 0;
+    return '<button type="button" data-mk="' + k + '" class="' + (k === 'all' ? 'k0' : (KCL[k] || 'k4')) + (MKIND === k ? ' on' : '') + '">' + (k === 'all' ? '전체' : k) + ' <b>' + L.length + '</b>'
+      + (open ? '<span class="rdot">' + open + '</span>' : '') + '</button>';
+  }).join('');
+}
 function monthHeadCnt(){
   const ml = MNOTES.filter(n => (WHO === 'all' || Number(n.staff_id) === Number(WHO)) && isComplaint(n.kind));
   if (!ml.length) return '';
@@ -567,17 +584,17 @@ function draw(){
     + '<span style="flex:1"></span><a href="work-guides.html" target="_blank" title="업무 안내서 (새 탭)" style="display:inline-block;padding:6px 12px;border:1px solid var(--line,#ECE8E3);border-radius:8px;background:#fff;color:var(--cam,#B07A4A);font-size:13px;font-weight:600;text-decoration:none;white-space:nowrap">📖 업무 안내서</a>'
     + '<button type="button" id="gotoday">오늘</button></div>'
     + calHtml()
-    + '<div class="note">날짜를 누르면 아래에 그 날 할 일이 나옵니다. 칸 숫자 — 끝냄/할 일 (미룬 일은 뺌) · 일지 · 민원. 초록 = 다 끝냄 · 주황 = 남은 일 · 빨강 = 지난 날 남은 일이나 못 함</div></div>';
+    + '<div class="note">날짜를 누르면 아래에 그 날 할 일이 나옵니다. 칸 — 「할 일 ○」 남은 건수 · 끝냄/전체 (미룬 일은 뺌) · 일지 · 민원. 지난 날 남은 일은 오늘로 넘어오지 않고 그 날짜에 빨갛게 남습니다</div></div>';
   // ② 고른 날
   h += '<div class="card" id="dayCard"><div class="ct">'
     + '<button type="button" id="dprev" title="앞 날">‹</button><span>' + dlab(DAY) + '</span><button type="button" id="dnext" title="다음 날">›</button>'
     + '<span class="dim" style="font-weight:400">' + tl.length + '개 중 끝냄 ' + done + ' · 업무일지 ' + NOTES.filter(n => n.note_date === DAY && (WHO === 'all' || Number(n.staff_id) === Number(WHO))).length + '</span>'
     + '<span style="flex:1"></span>' + (IS_BOSS ? '<button type="button" id="remake">이 날 목록 다시 만들기</button>' : '') + '</div>';
-  const lc = ll.filter(t => t.state === '하는 중'), lt = ll.filter(t => t.state !== '하는 중');
+  const lc = ll.filter(t => t.state === '하는 중');
   if (lc.length) h += '<div class="glab">이어서 하는 일 ' + lc.length + ' — 진행 중 · 끝낼 때까지 날마다 따라옴</div>' + lc.map(t => taskRow(t, 'cont')).join('');
-  if (lt.length) h += '<div class="glab red">지난 날 남은 일 ' + lt.length + '</div>' + lt.map(t => taskRow(t, 'late')).join('');
+  // 지난 날 남은 일은 오늘 목록에 끌어오지 않음 — 그 날짜에만 남음 (2026-12-15 은정님)
   const pl = PREV.filter(x => x.on_date === DAY && (WHO === 'all' || Number(x.staff_id) === Number(WHO)));
-  if (ll.length && (tl.length || pl.length)) h += '<div class="glab">' + (DAY === today() ? '오늘' : dlab(DAY)) + ' 할 일</div>';
+  if (lc.length && (tl.length || pl.length)) h += '<div class="glab">' + (DAY === today() ? '오늘' : dlab(DAY)) + ' 할 일</div>';
   h += tl.length ? tl.map(t => taskRow(t, 'today')).join('') : (pl.length ? '' : '<div class="dim">이 날 할 일이 없습니다.</div>');
   if (pl.length) h += pl.map(x => '<div class="tc moved"><div class="top"><button type="button" class="cb" disabled></button><div class="tt">' + esc(x.title)
      + '<div class="sub">' + (WHO === 'all' ? esc(stName(x.staff_id)) + ' · ' : '') + '늘 하는 일 · 예정 — ' + (DAY === today() ? '「이 날 목록 다시 만들기」를 누르면 들어옵니다' : '그날 새벽 5시에 들어옵니다') + '</div></div></div></div>').join('');
@@ -641,7 +658,7 @@ function draw(){
   if (IS_BOSS) h += '<details class="card fold" data-fold="staff"' + (FOLD.staff ? ' open' : '') + '><summary class="ct">직원별 이 달 확인 <span class="dim" style="font-weight:400">— ' + mo + '월</span></summary>' + staffHtml() + '</details>';
   h += '<div class="card" id="mnCard"><div class="mhead"><span class="ct" style="margin:0">' + mo + '월 업무일지</span>'
      + '<span class="cnt" id="mcnt">' + monthHeadCnt() + '</span></div>'
-     + '<div class="tabs">' + ['all'].concat(KINDS).map(k => '<button type="button" data-mk="' + k + '" class="' + (MKIND === k ? 'on' : '') + '">' + (k === 'all' ? '전체' : k) + '</button>').join('') + '</div>'
+     + '<div class="mtabs">' + mtabsHtml() + '</div>'
      + '<div id="mlist">' + monthNotesHtml() + '</div></div>';
   $('body').innerHTML = h;
   bind();
@@ -674,6 +691,7 @@ function bindMonth(){
     b.parentNode.querySelectorAll('button[data-ms]').forEach(x => { x.className = x.dataset.s === data[0].state ? 'on ' + (NSCL[x.dataset.s] || '') : ''; });
     { const card = b.closest('.mn'); if (card) card.classList.toggle('fin', data[0].state === '끝'); }
     if ($('mcnt')) $('mcnt').innerHTML = monthHeadCnt();
+    { const mt = document.querySelector('.mtabs'); if (mt) mt.innerHTML = mtabsHtml(); }
   });
   document.querySelectorAll('button[data-msave]').forEach(b => b.onclick = async () => {
     const id = Number(b.dataset.msave), n = MNOTES.find(x => x.id === id); if (!n || b.disabled) return;
@@ -726,13 +744,14 @@ function bind(){
     setTimeout(() => { const c = $('dayCard'); if (c && c.scrollIntoView) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 300); });
   if ($('wsel')) $('wsel').onchange = () => { if (!leaveOk()) { $('wsel').value = WHO; return; } FORM = null; WHO = $('wsel').value; draw(); };
   document.querySelectorAll('details.fold').forEach(dt => dt.addEventListener('toggle', () => { FOLD[dt.dataset.fold] = dt.open; saveFold(); }));
-  document.querySelectorAll('button[data-mk]').forEach(b => b.onclick = () => {
+  const mtb = document.querySelector('.mtabs');
+  if (mtb) mtb.onclick = e => { const b = e.target.closest('button[data-mk]'); if (!b) return;
     if (resDraft() && !confirm('저장하지 않은 민원 처리 결과가 있습니다.\n저장하지 않고 넘어갈까요?')) return;
     MKIND = b.dataset.mk;
-    document.querySelectorAll('button[data-mk]').forEach(x => x.classList.toggle('on', x.dataset.mk === MKIND));
+    mtb.innerHTML = mtabsHtml();
     $('mlist').innerHTML = monthNotesHtml();
     bindMonth();
-  });
+  };
   bindMonth();
   if ($('remake')) $('remake').onclick = async () => {
     if (!leaveOk()) return;
