@@ -126,7 +126,7 @@ const KEY_ = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZ
 const sb = window.supabase.createClient(URL_, KEY_, { auth: { storage: nlStore, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
 const $ = id => document.getElementById(id);
 const CAN_SEE = [8, 19];
-const FORMS = [['meet', '정기회의 결과보고서', 'C3.2 · 분기 1회'], ['moni', '모니터링 결과보고서', 'C3.3 · 2 · 4분기', [2, 4]], ['edu', '교육 결과보고서', 'A1 · C3.4 · 1분기(2월 정리)', [1]], ['emo', '정서·사회성 정리', 'D4.1 · 4분기', [4]], ['emer', '비상연락체계', 'A1.3 · 1분기 (직원 저절로)', [1]], ['ledger', '고충·불만 처리 대장', 'B1.2 · C3.1 · 4분기 (1년 전체)', [4]], ['endck', '서비스 종결 점검', 'C3.5 · 4분기 (1년 전체)', [4]]];
+const FORMS = [['meet', '정기회의 결과보고서', 'C3.2 · 분기 1회'], ['moni', '모니터링 결과보고서', 'C3.3 · 2 · 4분기', [2, 4]], ['edu', '교육 결과보고서', 'A1 · C3.4 · 1분기(2월 정리)', [1]], ['emo', '정서·사회성 정리', 'D4.1 · 4분기', [4]], ['emer', '비상연락체계', 'A1.3 · 1분기 (직원 저절로)', [1]], ['ledger', '고충·불만 처리 대장', 'B1.2 · C3.1 · 4분기 (1년 전체)', [4]], ['plck', '계획 점검', 'C2.1 · 4분기 (1년 전체)', [4]], ['endck', '서비스 종결 점검', 'C3.5 · 4분기 (1년 전체)', [4]]];
 const CATS = ['이용자 만족도', '민원사항', '사례공유', '서비스 운영', '교육·공지', '기타'];
 const WD = ['일', '월', '화', '수', '목', '금', '토'];
 let FORM = sessionStorage.getItem('nl_qe_form') || '';
@@ -162,7 +162,7 @@ function attText(list){ return list.map(p => (p.job ? p.job + ' ' : '') + p.name
 function formState(k){
   if (k === 'meet') return MEETS.length ? { ok: true, t: '저장됨 ' + MEETS[0].meet_on.slice(5).replace('-', '/') } : { ok: false, t: '작성 전' };
   if (k === 'moni') return MONI && MONI.id && MONI.year === Y && MONI.half === moHalf() ? { ok: true, t: '저장됨' } : { ok: false, t: '작성 전' };
-  if (k === 'emer' || k === 'ledger' || k === 'endck') return { ok: true, t: '나무링크에서 저절로' };
+  if (k === 'emer' || k === 'ledger' || k === 'endck' || k === 'plck') return { ok: true, t: '나무링크에서 저절로' };
   return { ok: false, t: '빈 양식' };
 }
 function draw(){
@@ -189,6 +189,7 @@ function draw(){
   else if (FORM === 'emer') drawEmer();
   else if (FORM === 'ledger') drawLedger();
   else if (FORM === 'endck') drawEndck();
+  else if (FORM === 'plck') drawPlck();
   else if (FORM) { $('tb').innerHTML = '<div class="stop"><button id="fclose">닫기</button></div><div class="note" style="margin-bottom:10px">' + ({
     moni: '2026 하반기 학부모 모니터링(상·하반기 각 1회) — 설문지를 인쇄해 받고, 결과보고서에 정리합니다. 화면에 바로 적는 서식은 다음 차례에 만듭니다.',
     edu: '규정 공유(해마다 1회) · 안전교육(참석 90% 이상) · 인권교육(참석 80% 이상) — 결과보고서와 참석자 서명 명부를 인쇄합니다. 화면에 바로 적는 서식은 다음 차례에 만듭니다.',
@@ -915,6 +916,94 @@ function printEmer(){
     + '<div class="lg"><img src="img/nl-logo.png" alt=""></div></div>';
   const t = document.title; document.title = EMER_ON + ' 비상연락체계';
   setTimeout(() => { window.print(); document.title = t; }, 150);
+}
+
+/* ---------- 계획 점검 (C2.1 · 4분기 · 2026-12-15 은정님) ----------
+   대상 = 그 해에 발달재활(사업 2) 수업이 살아 있던 아동
+   ① 초기상담 = nl_dev_docs 초기상담(intake) 「상담결과」 적음 (done)
+   ② 계획서 반영 = 계획서 「주요 욕구」(p1~3_need) 가 적혀 있음
+   ③ 영역마다 계획서 = 발달 기록지 오른쪽 라벨과 같은 셈 (치료 영역이 바뀌어 한 달 이상이면 계획서 하나 더) · 서명 받음(done)
+   ④ 사전검사 = 정서·사회성 검사 사전 날짜 — 2026년에 발달재활을 처음 시작한 아동만 꼭 (2025 이전 시작은 참고)
+   보기만 — 고치기는 「기록지 ↗」 */
+const PLK_SHORT = { 1:'언어', 2:'작업', 3:'인지', 4:'감통', 5:'음악', 6:'자립', 7:'심리', 8:'미술', 9:'미술' };
+function plkAddMonth(iso){ const y = +iso.slice(0, 4), m = +iso.slice(5, 7), d = +iso.slice(8, 10); const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate(); const t = new Date(Date.UTC(y, m, Math.min(d, last))); return t.toISOString().slice(0, 10); }
+function plkEps(list){   // record-develop.html planEps 와 같은 셈
+  const rows = list.map(t => {
+    const fr = (t.nl_therapy_schedules || []).map(sc => String(sc.from_date || '')).filter(x => /^\d{4}-\d{2}-\d{2}/.test(x)).sort()[0] || '';
+    const st = /^\d{4}-\d{2}-\d{2}/.test(String(t.started_on || '')) ? String(t.started_on).slice(0, 10) : fr;
+    return { type: Number(t.therapy_type_id) || 0, st, en: String(t.ended_on || '').slice(0, 10) };
+  }).filter(x => x.st).sort((a, b) => a.st < b.st ? -1 : a.st > b.st ? 1 : 0);
+  const mEnd = st => { const t = new Date(plkAddMonth(st) + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() - 1); return t.toISOString().slice(0, 10); };
+  const keep = rows.filter((x, i) => !(x.en && x.en < mEnd(x.st) && i < rows.length - 1));
+  const eps = [];
+  keep.forEach(x => { const last = eps[eps.length - 1]; if (!last || last.type !== x.type) eps.push({ type: x.type, st: x.st, mk: x.st.slice(0, 7) }); });
+  eps.forEach((e, i) => { e.i = i; e.key = eps.some((o, j) => j < i && o.mk === e.mk) ? e.mk + ':' + e.type : e.mk; });
+  return eps;
+}
+function plkDocOf(eps, i, docs){
+  const e = eps[i]; if (!e) return null;
+  const exact = docs.find(d => d.doc_key === e.key); if (exact) return exact;
+  const from = i === 0 ? '' : e.mk, to = eps[i + 1] ? eps[i + 1].mk : '9999-99';
+  return docs.filter(d => !eps.some(o => o.key === d.doc_key) && d.doc_key.slice(0, 7) >= from && d.doc_key.slice(0, 7) < to)
+             .sort((a, b) => a.doc_key < b.doc_key ? 1 : -1)[0] || null;
+}
+async function drawPlck(){
+  $('tb').innerHTML = '<div class="dim">불러오는 중…</div>';
+  const y = Y, a = y + '-01-01', z = y + '-12-31';
+  const [tr, dr, er] = await Promise.all([
+    readAll(() => sb.from('nl_therapies').select('id, child_id, therapy_type_id, started_on, ended_on, nl_therapy_schedules(from_date)').eq('support_type_id', 2).order('id')),
+    readAll(() => sb.from('nl_dev_docs').select('child_id, doc_type, doc_key, data, done').in('doc_type', ['초기상담', '계획서']).order('id')),
+    readAll(() => sb.from('nl_emo_tests').select('child_id, kind, test_on').eq('kind', '사전').order('id'))
+  ]);
+  if (FORM !== 'plck' || y !== Y) return;
+  const e0 = tr.error || dr.error || er.error;
+  if (e0) { $('tb').innerHTML = '<div class="msg err">읽지 못했습니다. ' + esc(e0.message) + '</div>'; return; }
+  const TL = {}, live = {};
+  tr.data.forEach(t => {
+    (TL[t.child_id] = TL[t.child_id] || []).push(t);
+    const st = t.started_on ? String(t.started_on).slice(0, 10) : '', en = t.ended_on ? String(t.ended_on).slice(0, 10) : '';
+    if (!((st && st > z) || (en && en < a))) live[t.child_id] = true;
+  });
+  const IC = {}, PD = {}, PRE = {};
+  dr.data.forEach(d => { if (d.doc_type === '초기상담') IC[d.child_id] = d; else (PD[d.child_id] = PD[d.child_id] || []).push(d); });
+  er.data.forEach(e => { if (e.test_on && (!PRE[e.child_id] || e.test_on < PRE[e.child_id])) PRE[e.child_id] = e.test_on; });
+  const md = d => d ? Number(d.slice(5, 7)) + '/' + Number(d.slice(8, 10)) : '';
+  const rows = Object.keys(live).map(Number).sort((p, q) => p - q).map(id => {
+    const eps = plkEps(TL[id] || []), docs = PD[id] || [];
+    const first = eps.length ? eps[0].st : '';
+    const n1 = !!(IC[id] && IC[id].done);
+    const plans = eps.map(e => { const d = plkDocOf(eps, e.i, docs); return { e, d, st: d ? (d.done ? 'ok' : 'unsigned') : 'none' }; });
+    const n3 = plans.length > 0 && plans.every(p => p.st === 'ok');
+    const need = d => d && d.data && [1, 2, 3].some(n => String(d.data['p' + n + '_need'] || '').trim());
+    const n2 = plans.length > 0 && plans.every(p => need(p.d));
+    const newKid = first >= a;
+    const n4 = !!PRE[id];
+    const miss = [n1 ? '' : '초기상담', n2 ? '' : '계획서 반영', n3 ? '' : '계획서', (n4 || !newKid) ? '' : '사전검사'].filter(Boolean);
+    const bad = plans.find(p => p.st !== 'ok');
+    return { id, first, newKid, n1, n2, n3, n4, pre: PRE[id], plans, ok: !miss.length, mk: bad ? bad.e.mk : (eps.length ? eps[eps.length - 1].mk : y + '-12') };
+  });
+  const nNew = rows.filter(r => r.newKid).length, okN = rows.filter(r => r.ok).length;
+  const multi = rows.filter(r => r.plans.length > 1), multiBad = multi.filter(r => !r.n3).length;
+  const card = (l, v, hi) => '<div style="background:' + (hi ? '#EAF3DE' : '#F6F2EC') + ';border-radius:8px;padding:10px 12px"><div style="font-size:12px;color:' + (hi ? '#27500A' : 'var(--dim)') + '">' + l + '</div><div style="font-size:20px;font-weight:600;' + (hi ? 'color:#27500A' : '') + '">' + v + '</div></div>';
+  const ok = t => '<span style="color:#27500A">✓</span>' + (t ? ' <span style="font-size:12px">' + t + '</span>' : '');
+  const no = t => '<span style="color:#c62828;font-weight:600">' + (t || '빈칸') + '</span>';
+  const planTxt = r => !r.plans.length ? no('수업 없음') : r.plans.map((p, i) => '<div style="white-space:nowrap">' + (r.plans.length > 1 ? (i + 1) + '. ' : '') + esc(PLK_SHORT[p.e.type] || '기타') + ' ' + md(p.e.st) + ' — '
+      + (p.st === 'ok' ? ok('서명') : p.st === 'unsigned' ? '<span style="color:#B07A2A;font-weight:600">서명 전</span>' : no('계획서 없음')) + '</div>').join('');
+  $('tb').innerHTML = '<div class="stop"><span class="note">' + y + '년 발달재활 아동 ' + rows.length + '명</span><button id="pkre">다시 읽기</button><button id="fclose">닫기</button></div>'
+    + '<div class="note" style="margin-bottom:10px">평가자는 무작위 10명을 골라 ① 초기상담(상담결과 서술) ② 초기상담 욕구를 계획서에 반영 ③ 이용자별 계획서 ④ 사전검사(' + y + '년 신규 아동)를 봅니다. 치료 영역이 바뀌면 계획서를 새로 씁니다. 빈칸은 「기록지 ↗」에서 적어 주세요.</div>'
+    + '<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:8px">'
+    + card('대상 아동', rows.length + '명') + card('네 가지 다 갖춤', okN + '명', true)
+    + card(y + '년 신규 (사전검사 꼭)', nNew + '명') + card('영역 바뀐 아동 · 계획서 빠짐', multi.length + '명 중 ' + multiBad + '명') + '</div>'
+    + (rows.length ? '<table class="lt"><tr><th>번호</th><th>아동</th><th>첫 발달재활</th><th>① 초기상담</th><th>② 계획서 반영</th><th>③ 영역마다 계획서</th><th>④ 사전검사</th><th></th></tr>'
+      + rows.map(r => { const k = KMAP[r.id] || {};
+          return '<tr' + (r.ok ? '' : ' style="background:#FFF6F3"') + '><td>' + r.id + '</td><td>' + esc(k.name || '') + '</td>'
+            + '<td>' + esc(r.first ? r.first.replace(/-/g, '.') : '') + (r.newKid ? ' <span class="bdg">신규</span>' : '') + '</td>'
+            + '<td>' + (r.n1 ? ok('') : no()) + '</td><td>' + (r.n2 ? ok('주요 욕구') : no()) + '</td><td>' + planTxt(r) + '</td>'
+            + '<td>' + (r.n4 ? ok(md(r.pre)) : r.newKid ? no() : '<span style="color:var(--dim);font-size:12px">참고 (이전 시작)</span>') + '</td>'
+            + '<td><a href="record-develop.html?c=' + r.id + '&m=' + r.mk + '" target="_blank" style="font-size:12px;white-space:nowrap">기록지 ↗</a></td></tr>'; }).join('')
+      + '</table>' : '<div class="note">' + y + '년 발달재활 아동이 없습니다.</div>');
+  $('fclose').onclick = () => { FORM = ''; draw(); };
+  $('pkre').onclick = drawPlck;
 }
 
 /* ---------- 서비스 종결 점검 (C3.5 · 4분기 · 2026-12-15 은정님) ----------
