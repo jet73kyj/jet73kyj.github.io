@@ -328,8 +328,9 @@ body.print-chg .plsheet .pl-foot { line-height:1.55; margin-top:2mm; }
 .chgsheet .chg-signed { display:inline-block; padding:1px 8px; border-radius:10px; background:#EAF4EC; color:#2E6B3E; font-size:11.5px; }
 /* 초기상담 기록지 [서식 19호] (2026-12-15) */
 .icsheet { font-size:13px; }
-.icsheet .ic-top { display:flex; justify-content:space-between; align-items:flex-start; margin:0 0 12px; }
-.icsheet .ic-title { font-size:20px; font-weight:700; letter-spacing:8px; padding-top:8px; }
+.icsheet .ic-top { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; margin:0 0 12px; }
+.icsheet .ic-top .ic-pay { justify-self:end; }
+.icsheet .ic-title { grid-column:2; font-size:20px; font-weight:700; letter-spacing:8px; text-align:center; }
 .icsheet .ic-pay { border-collapse:collapse; font-size:11.5px; }
 .icsheet .ic-pay td { border:1px solid #333; padding:2px 14px; text-align:center; }
 .icsheet .ic-pay tr:last-child td { height:34px; }
@@ -344,7 +345,10 @@ body.print-chg .plsheet .pl-foot { line-height:1.55; margin-top:2mm; }
 .icsheet .ic-tbl textarea { width:100%; box-sizing:border-box; min-height:90px; resize:vertical; line-height:1.7; font-size:12.5px; }
 .icsheet .ic-pr { display:none; white-space:pre-wrap; line-height:1.7; min-height:30mm; }
 .icsheet .ic-guide { font-size:11.5px; color:#7a6a55; margin:3px 0 0; }
-.icsheet .ic-foot { display:flex; justify-content:space-between; align-items:center; margin:14px 0 0; font-weight:600; }
+.icsheet .ic-foot { margin:16px 0 0; font-weight:600; }
+.icsheet .ic-foot .ic-org { text-align:center; font-size:14px; margin:0 0 10px; }
+.icsheet .ic-foot .ic-cs { text-align:right; }
+.icsheet .ic-price { white-space:nowrap; line-height:1.8; }
 .icsheet .ic-foot input { width:120px; display:inline-block; font-weight:400; }
 .icsheet .ic-auto-note { font-size:11.5px; color:#7a6a55; margin:6px 0 0; }
 @media print {
@@ -2522,7 +2526,7 @@ function icPrice() {
   const total = (Number(UNIT) || 0) * (Number(SESSIONS) || 0);
   if (!GRADE && !total) return '<span style="color:#B5402A">등급 · 단가 없음</span>';
   const gov = Math.max(0, total - self);
-  return '본인부담금 : ' + self.toLocaleString() + ' 원<br>정부지원금 : ' + gov.toLocaleString() + ' 원';
+  return '<div class="ic-price">본인부담금 : ' + self.toLocaleString() + ' 원<br>정부지원금 : ' + gov.toLocaleString() + ' 원</div>';
 }
 function icBirth(b) {
   const m = String(b || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
@@ -2561,9 +2565,10 @@ function icOpen() {
     +   '<div class="ic-guide">욕구가 없으면 「특별한 욕구가 없으며 기본서비스 제공만 희망함」처럼 적어야 품질평가에서 인정됩니다. 여기 적은 욕구는 제공계획서에 반영합니다.</div></td></tr>'
     + '<tr><td colspan="6"><b>&lt;안내사항&gt;</b>' + tx('notice', '안내한 내용 (미등록 영유아는 6세가 되는 달 뒤에도 미등록이면 이용이 중단된다는 안내 등)') + '</td></tr>'
     + '</table>'
-    + '<div class="ic-foot"><div>제공기관 : 자라는나무 <span class="chg-ins" style="width:56px;height:20px;vertical-align:middle;">(인)<img class="chg-stamp" alt=""'
+    + '<div class="ic-foot"><div class="ic-org">제공기관 : 자라는나무 <span class="chg-ins" style="width:56px;height:20px;vertical-align:middle;">(인)<img class="chg-stamp" alt=""'
     +     (CHG_STAMP ? ' src="' + CHG_STAMP + '" style="display:inline"' : '') + '></span></div>'
-    +   '<div>상담자 : ' + ip('counselor') + ' (서명)</div></div>'
+    +   '<div class="ic-cs">상담자 : ' + ip('counselor') + ' (서명)</div></div>'
+    + '<div class="sheetlogo"><img src="img/nl-logo.png" alt="자라는나무"></div>'
     + '<div class="ic-auto-note">파란 칸은 저절로 들어갑니다 — 관리번호 · 성명 · 생년월일 · 보호자 연락처는 아동 정보, 서비스가격은 지금 연 달 기록지의 서비스 비용 · 등급에서.</div>'
     + '<div class="chg-act no-print">'
     +   '<span style="font-weight:600;">초기상담 기록지 [19호]</span>'
