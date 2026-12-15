@@ -153,6 +153,9 @@
   table.clist td { padding:6px 8px; border-top:1px solid var(--line); vertical-align:middle; }
   table.clist tr.ldone td { background:#F6FAF2; }
   .lmiss { color:#C2553A; }
+  tr.lsec td { background:#F5F4F2; font-weight:500; color:var(--ink2); padding:8px; border-top:2px solid var(--line); }
+  .klive { font-size:11.5px; color:#3B6D11; background:#EAF3DE; padding:1px 7px; border-radius:6px; white-space:nowrap; }
+  .kend { font-size:11.5px; color:#5F5E5A; background:#F1EFE8; padding:1px 7px; border-radius:6px; white-space:nowrap; }
   .lchk { display:inline-flex; align-items:center; gap:6px; cursor:pointer; margin:0; font-size:12px; }
   .lchk input { width:16px; height:16px; accent-color:#5E9A6E; }
 </style>
@@ -299,6 +302,9 @@ function idFmt(kind, v) {
   if (d.length === 10) return d.slice(0, 3) + '-' + d.slice(3, 6) + '-' + d.slice(6);
   return d;
 }
+function bd6(b) { const d = String(b || '').replace(/[^0-9]/g, ''); return d.length >= 8 ? d.slice(2, 8) : ''; }
+function nmBd(id) { const c = NAMES[id] || {}; return (c.name || ('아동 ' + id)) + (bd6(c.birth) ? ' ' + bd6(c.birth) : ''); }
+function isEnded(id) { const st = (NAMES[id] || {}).status; return st === '종결' || st === '타기관이용'; }
 let VIEW = /view=list/.test(location.search) ? 'list' : 'card';
 function tName(id) { return TYPES[id] || ('유형' + id); }
 // 메모를 보기 좋게 다듬는다 (자동이관 같은 군말은 줄인다)
@@ -325,7 +331,7 @@ async function afterLogin(user) {
   nlKeep(me.id);   // 대표(8번)만 로그인을 브라우저에 남긴다
 
   const [c, st] = await Promise.all([
-    sb.from('nl_children').select('id, name, manager_no'),
+    sb.from('nl_children').select('id, name, manager_no, birth, status'),
     sb.from('nl_support_types').select('id, name').order('id')
   ]);
   if (c.error)  { show($('msg'), '❌ 아동 조회 실패\n' + c.error.message, false); return; }
@@ -505,7 +511,8 @@ function render() {
 
     return '<div class="kid' + (issued ? ' done' : '') + '" data-child="' + id + '">'
       + '<div class="khead">'
-      +   '<span class="kname">' + esc(c.name || ('아동 ' + id)) + '</span>'
+      +   '<span class="kname">' + esc(nmBd(id)) + '</span>'
+      +   (isEnded(id) ? '<span class="kend">종결</span>' : '')
       +   '<span class="kno">번호 ' + id + (c.manager_no ? ' · 관리 ' + esc(c.manager_no) : '') + '</span>'
       +   (issued ? '<span class="kdone">발행 끝</span>' : '')
       +   '<span class="kamt">' + won(g.bank) + '</span>'
@@ -645,13 +652,15 @@ async function toBank(btn) {
 //   금액 = 그해 계좌로 받은 줄 모두 (현영 · 카드 줄 뺌) — 카드 보기와 같은 셈
 let LASTBY = {}, LASTIDS = [];
 function renderList(by, ids) {
-  let h = '<table class="clist"><thead><tr><th>번호</th><th>아동</th><th>구분</th><th>연락처</th><th>메모</th>'
-    + '<th style="text-align:right;">연간 금액</th><th>남은 고를 것</th><th style="text-align:center;">발행 완료</th></tr></thead><tbody>';
-  ids.forEach(id => {
-    const c = NAMES[id] || {}, g = by[id], rec = RECS[id] || {};
-    const has = !!rec.id_no;
-    h += '<tr data-child="' + id + '"' + (rec.issued_on ? ' class="ldone"' : '') + '>'
-      + '<td>' + id + '</td><td>' + esc(c.name || '') + '</td>'
+  // 위 = 진행 중 아동 · 아래 = 종결 아동 (종결 · 타기관이용) — 종결 아동도 그해 낸 돈은 발행 (2026-12-15)
+  const live = ids.filter(id => !isEnded(id)), ended = ids.filter(id => isEnded(id));
+  const head = '<tr><th>구분</th><th>번호</th><th>아동</th><th>현금영수증</th><th>연락처</th><th>메모</th>'
+    + '<th style="text-align:right;">연간 금액</th><th>남은 고를 것</th><th style="text-align:center;">발행 완료</th></tr>';
+  const row = id => {
+    const g = by[id], rec = RECS[id] || {}, has = !!rec.id_no, end = isEnded(id);
+    return '<tr data-child="' + id + '"' + (rec.issued_on ? ' class="ldone"' : '') + '>'
+      + '<td><span class="' + (end ? 'kend' : 'klive') + '">' + (end ? '종결' : '진행 중') + '</span></td>'
+      + '<td>' + id + '</td><td>' + esc(nmBd(id)) + '</td>'
       + '<td>' + (has ? esc(rec.id_kind || '') : '<span class="lmiss">—</span>') + '</td>'
       + '<td>' + (has ? esc(idFmt(rec.id_kind, rec.id_no)) : '<span class="lmiss">번호 없음</span>') + '</td>'
       + '<td class="mm">' + esc(rec.memo || '') + '</td>'
@@ -659,12 +668,14 @@ function renderList(by, ids) {
       + '<td>' + (g.ask.length ? '<span class="kask">' + g.ask.length + '줄</span>' : '') + '</td>'
       + '<td style="text-align:center;"><label class="lchk"><input type="checkbox" class="lis"' + (rec.issued_on ? ' checked' : '') + '>'
       + (rec.issued_on ? ' <span class="mm">' + esc(rec.issued_on) + '</span>' : '') + '</label></td></tr>';
-  });
-  h += '</tbody></table>';
-  $('kids').innerHTML = h;
+  };
+  const sec = (ttl, list) => '<tr class="lsec"><td colspan="9">' + ttl + ' ' + list.length + '명</td></tr>'
+    + (list.length ? list.map(row).join('') : '<tr><td colspan="9" class="mm">없음</td></tr>');
+  $('kids').innerHTML = '<table class="clist"><thead>' + head + '</thead><tbody>'
+    + sec('진행 중 아동', live) + sec('종결 아동', ended) + '</tbody></table>';
   const miss = ids.filter(id => !(RECS[id] && RECS[id].id_no)).length;
   const nDone = ids.filter(id => RECS[id] && RECS[id].issued_on).length;
-  $('allsum').textContent = '아동 ' + ids.length + '명 · 번호 없음 ' + miss + ' · 발행 완료 ' + nDone;
+  $('allsum').textContent = '아동 ' + ids.length + '명 (진행 ' + live.length + ' · 종결 ' + ended.length + ') · 번호 없음 ' + miss + ' · 발행 완료 ' + nDone;
   $('kids').querySelectorAll('.lis').forEach(b => b.onchange = () => setIssued(Number(b.closest('tr').dataset.child), b));
 }
 async function setIssued(cid, box) {
@@ -697,14 +708,15 @@ async function saveXlsx() {
     if (!window.XLSX) { alert('엑셀 도구를 불러오지 못했습니다.'); return; }
   }
   const y = $('year').value;
-  const rows = [['번호', '아동명', '구분', '연락처', '메모', '연간 현금영수증 금액', '발행 완료', '발행일', '발행번호']];
-  LASTIDS.forEach(id => {
+  const rows = [['구분', '번호', '아동명', '생년월일', '현금영수증', '연락처', '메모', '연간 현금영수증 금액', '발행 완료', '발행일', '발행번호']];
+  const order = LASTIDS.filter(id => !isEnded(id)).concat(LASTIDS.filter(id => isEnded(id)));
+  order.forEach(id => {
     const c = NAMES[id] || {}, rec = RECS[id] || {}, g = LASTBY[id];
-    rows.push([Number(id), c.name || '', rec.id_no ? (rec.id_kind || '') : '', rec.id_no ? idFmt(rec.id_kind, rec.id_no) : '',
+    rows.push([isEnded(id) ? '종결' : '진행 중', Number(id), c.name || '', bd6(c.birth), rec.id_no ? (rec.id_kind || '') : '', rec.id_no ? idFmt(rec.id_kind, rec.id_no) : '',
                rec.memo || '', g.bank, rec.issued_on ? 'O' : '', rec.issued_on || '', rec.receipt_no || '']);
   });
   const ws = XLSX.utils.aoa_to_sheet(rows);
-  ws['!cols'] = [{ wch: 6 }, { wch: 10 }, { wch: 7 }, { wch: 15 }, { wch: 20 }, { wch: 14 }, { wch: 8 }, { wch: 11 }, { wch: 14 }];
+  ws['!cols'] = [{ wch: 7 }, { wch: 6 }, { wch: 10 }, { wch: 9 }, { wch: 9 }, { wch: 15 }, { wch: 20 }, { wch: 14 }, { wch: 8 }, { wch: 11 }, { wch: 14 }];
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, y + '년');
   XLSX.writeFile(wb, '현금영수증 발행 리스트 ' + y + '.xlsx');
