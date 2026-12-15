@@ -445,8 +445,8 @@ async function drawMoni(){
   $('tb').innerHTML = '<div class="stop"><span class="msg" id="mmsg"></span>' + (MO.id ? '<button class="red" id="mdel">이 결과보고서 지우기</button>' : '') + '<button id="mclose">닫기</button><button id="mprint">인쇄</button><button class="pri" id="msave">' + (MO.id ? '✓ 저장됨' : '저장 전') + '</button></div>'
     + '<div class="sheet">' + kjScreen() + '<h2>' + Y + '년 ' + hn + ' 서비스 모니터링 결과보고서</h2>'
     + '<table class="st">'
-    + '<tr><th style="width:14%">실시 기간</th><td><input id="m_period" maxlength="40" value="' + esc(v.period) + '" placeholder="2026. 11. 1. ~ 11. 30."></td><th style="width:12%">방법</th><td style="width:30%"><input id="m_method" maxlength="40" value="' + esc(v.method) + '"></td></tr>'
-    + '<tr><th>대상 (이용 아동)</th><td><input id="m_target" inputmode="numeric" maxlength="4" value="' + esc(v.target_cnt) + '" placeholder="명" style="width:80px"> 명</td><th>응답</th><td><input id="m_resp" inputmode="numeric" maxlength="4" value="' + esc(v.resp_cnt) + '" placeholder="명" style="width:80px"> 명 <span id="m_rate" class="note"></span></td></tr>'
+    + '<tr><th style="width:14%">실시 기간</th><td><input id="m_period" maxlength="40" value="' + esc(v.period) + '" placeholder="예: 2026. 9. 29. ~ 10. 6."></td><th style="width:12%">방법</th><td style="width:30%"><input id="m_method" maxlength="40" value="' + esc(v.method) + '"></td></tr>'
+    + '<tr><th>대상 (이용 아동)</th><td><input id="m_target" inputmode="numeric" maxlength="4" value="' + esc(v.target_cnt) + '" placeholder="숫자" style="width:70px;display:inline-block"> 명</td><th>응답</th><td><input id="m_resp" inputmode="numeric" maxlength="4" value="' + esc(v.resp_cnt) + '" placeholder="숫자" style="width:70px;display:inline-block"> 명 <span id="m_rate" class="note"></span></td></tr>'
     + '<tr><th>작성자</th><td colspan="3"><input id="m_writer" maxlength="12" value="' + esc(v.writer) + '" placeholder="' + esc((staffOn(TODAY).find(t => t.job === '행정') || {}).name || '이름') + '" style="width:160px"></td></tr></table>'
     + '<table class="st">' + MO_F.map(f => '<tr><th style="width:16%">' + f[1] + '</th><td><textarea id="m_' + f[0] + '" maxlength="' + f[2] + '" style="min-height:' + f[3] + 'px" placeholder="' + esc(f[4]) + '">' + esc(v[f[0]]) + '</textarea></td></tr>').join('') + '</table>'
     + '<div class="note" style="margin-top:8px">설문 원본(구글 설문 결과 PDF 등)은 인쇄해 이 보고서 뒤에 붙여 보관합니다. 아동 · 보호자 실명은 적지 말아 주세요.</div></div>';
@@ -486,19 +486,60 @@ async function saveMoni(){
   MONI = data[0]; await drawMoni(); $('mmsg').textContent = '저장했습니다'; $('mmsg').className = 'msg ok';
   const card = document.querySelector('[data-f="moni"] .st'); if (card) { const st = formState('moni'); card.textContent = st.t; card.className = 'st' + (st.ok ? ' ok' : ''); }
 }
+function moResultRows(txt){
+  const out = []; let g = '', last = null;
+  String(txt || '').split('\n').forEach(raw => {
+    const l = raw.trim(); if (!l) return;
+    const h = l.match(/^\[(.+)\]$/); if (h) { g = h[1].trim(); last = null; return; }
+    const it = l.replace(/^[·•\-\*◯○]\s*/, '');
+    const k = it.indexOf(':');
+    if (k > 0 && k < 30) { last = { g, k: it.slice(0, k).trim(), a: it.slice(k + 1).trim().split(/\s+·\s+/) }; out.push(last); }
+    else if (last) last.a.push(it); else { last = { g, k: '', a: [it] }; out.push(last); }
+  });
+  return out;
+}
+function moNumbered(txt){
+  const out = []; String(txt || '').split('\n').forEach(raw => { const l = raw.trim(); if (!l) return;
+    if (/^\d+[.)]/.test(l) || !out.length) out.push(l.replace(/^\d+[.)]\s*/, '')); else out[out.length - 1] += ' ' + l; });
+  return out;
+}
 function printMoni(){
   const v = MO.v, o = orgInfo(), hn = moHalf() === 1 ? '상반기' : '하반기';
   const t = +v.target_cnt, r = +v.resp_cnt, rt = t > 0 && r > 0 ? ', 응답률 ' + Math.round(r * 1000 / t) / 10 + '%' : '';
   const wr = v.writer.trim() || (staffOn(TODAY).find(x => x.job === '행정') || {}).name || ME_NAME || '　　　　';
-  const sec = (h, x) => '<div style="font-weight:700;margin:9px 0 3px">□ ' + h + '</div><div style="white-space:pre-wrap;padding-left:12px;line-height:1.55">' + esc(x || '') + '</div>';
-  $('pr').innerHTML = '<div class="pp pmeet">' + kjHtml() + '<h2 style="letter-spacing:6px">모니터링 결과보고서</h2>'
-    + '<div style="font-size:10.5pt;clear:both">기관명 : ' + esc(o.org) + '　　사업명 : ' + esc(o.biz) + '</div>'
-    + '<div style="font-weight:700;margin:10px 0 3px">□ 조사 개요</div><div style="padding-left:12px;line-height:1.7">'
-    + '◯ 조사대상 : ' + Y + '년도 ' + hn + ' ' + esc(o.biz) + ' 이용자' + (v.target_cnt ? ' 총 ' + esc(v.target_cnt) + '명' : '') + (v.resp_cnt ? ' (응답 ' + esc(v.resp_cnt) + '명' + rt + ')' : '') + '<br>'
-    + '◯ 조사기간 : ' + esc(v.period) + '<br>◯ 조사방법 : ' + esc(v.method) + '</div>'
-    + sec('조사 내용', v.scope) + sec('조사 결과(요약)', v.result) + sec('이용자 의견 및 개선 조치', (v.ask.trim() ? '◯ 개선 요청\n' + v.ask.trim() : '') + (v.action.trim() ? '\n◯ 개선 조치\n' + v.action.trim() : '')) + sec('향후 계획', v.use_plan)
-    + '<div class="pend"><div style="text-align:right;margin-top:10px">작성자 : ' + esc(wr) + '　　(서명)</div>'
-    + '<div class="lg"><img src="img/nl-logo.png" alt=""></div></div></div>';
+  const H = h => '<div style="font-size:11.5pt;font-weight:700;margin:8px 0 3px">□ ' + h + '</div>';
+  const P = x => '<div style="white-space:pre-wrap;padding-left:14px;line-height:1.5;font-size:10pt">' + esc(x || '') + '</div>';
+  const TB = 'width:100%;border-collapse:collapse;font-size:9pt;border-top:2px solid #333;border-bottom:2px solid #333';
+  const TH = 'background:#EDEDED;border-bottom:1.5px solid #333;padding:3px 6px;font-weight:600;text-align:center';
+  const TD = 'border-top:1px solid #999;padding:2px 6px;vertical-align:middle;line-height:1.35';
+  const rows = moResultRows(v.result);
+  let res;
+  if (rows.length && rows.some(x => x.k)) {
+    const span = {}; rows.forEach(x => { span[x.g] = (span[x.g] || 0) + 1; });
+    const seen = {};
+    res = '<table style="' + TB + '"><tr><th style="' + TH + ';width:17%">구분</th><th style="' + TH + ';width:30%">내용</th><th style="' + TH + '">응답결과</th></tr>'
+      + rows.map(x => '<tr>' + (seen[x.g] ? '' : (seen[x.g] = 1, '<td rowspan="' + span[x.g] + '" style="' + TD + ';text-align:center;border-right:1px solid #999">' + esc(x.g) + '</td>'))
+        + '<td style="' + TD + ';border-right:1px solid #999">' + esc(x.k) + '</td><td style="' + TD + '">' + x.a.map(a => '<span style="white-space:nowrap">· ' + esc(a) + '</span>').join('　') + '</td></tr>').join('')
+      + '</table>';
+  } else res = P(v.result);
+  const ask = moNumbered(v.ask), act = moNumbered(v.action), n = Math.max(ask.length, act.length);
+  const imp = n ? '<table style="' + TB + '"><tr><th style="' + TH + ';width:46%">이용자 의견</th><th style="' + TH + '">개선 조치</th></tr>'
+      + Array.from({ length: n }, (_, i) => '<tr><td style="' + TD + ';border-right:1px solid #999">' + esc(ask[i] || '') + '</td><td style="' + TD + '">' + esc(act[i] || '') + '</td></tr>').join('') + '</table>' : '';
+  const li = x => '<div style="padding-left:14px;line-height:1.55;font-size:10pt">' + x + '</div>';
+  $('pr').innerHTML = '<div class="pp" style="font-family:\'Malgun Gothic\',\'맑은 고딕\',sans-serif;color:#111">'
+    + '<div style="border:1px solid #555;padding:7mm 9mm 5mm;min-height:240mm;box-sizing:border-box;position:relative">'
+    + '<div style="display:flex;align-items:center;gap:6mm"><div style="flex:1;text-align:center"><div style="font-size:18pt;font-weight:700;letter-spacing:8px">모니터링결과보고서</div>'
+    + '<div style="font-size:10pt;color:#444;margin-top:2mm">' + esc(o.org) + ' · ' + esc(o.biz) + '</div></div>' + kjHtml() + '</div>'
+    + H('조사 개요')
+    + li('◯ 조사대상 : ' + Y + '년도 ' + hn + ' ' + esc(o.biz) + ' 이용자' + (v.target_cnt ? ' 총 ' + esc(v.target_cnt) + '명' : '') + (v.resp_cnt ? ' (응답 ' + esc(v.resp_cnt) + '명' + rt + ')' : ''))
+    + li('◯ 조사기간 : ' + esc(v.period)) + li('◯ 조사방법 : ' + esc(v.method))
+    + H('조사 내용') + P(v.scope)
+    + H('조사 결과(요약)') + res
+    + (imp ? H('이용자 의견 및 개선 조치') + imp : '')
+    + H('향후 계획') + P(v.use_plan)
+    + '<div style="text-align:right;margin-top:6mm;font-size:11pt">작성자 : ' + esc(wr) + '　　　(서명)</div>'
+    + '<div style="text-align:center;margin-top:4mm"><img src="img/nl-logo.png" alt="" style="height:20px"></div>'
+    + '</div></div>';
   const tt = document.title; document.title = Y + ' ' + hn + ' 모니터링 결과보고서';
   setTimeout(() => { window.print(); document.title = tt; }, 150);
 }
