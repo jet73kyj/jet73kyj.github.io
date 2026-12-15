@@ -152,7 +152,7 @@ function mfDirty(){ return !!(SH && SH.dirty) || !!(MO && MO.dirty && MO.touched
 /* ---------- 그리기 (2026-12-14 간소화 — 분기 + 서식 단추 + 서식 한 장) ---------- */
 function jobShort(n){
   n = String(n || '');
-  if (n.indexOf('감각') >= 0) return '감통';
+  if (n.indexOf('감각') >= 0 || n.indexOf('작업') >= 0) return '감통';   // 작업 → 감통 (2026-12-15 은정님)
   if (n.indexOf('전산') >= 0 || n.indexOf('인지') >= 0) return '인지';
   if (n.indexOf('공개') >= 0) return '미술';
   return n.replace(/재활|치료/g, '').trim() || '치료사';
@@ -480,7 +480,7 @@ async function drawEmo(){
   const card = (l, v, hi) => '<div style="background:' + (hi ? '#EAF3DE' : '#F6F2EC') + ';border-radius:8px;padding:10px 12px"><div style="font-size:12px;color:' + (hi ? '#27500A' : 'var(--dim)') + '">' + l + '</div><div style="font-size:20px;font-weight:600;' + (hi ? 'color:#27500A' : '') + '">' + v + '</div></div>';
   const tc = t => t ? esc(t.test_on ? t.test_on.slice(5).replace('-', '/') : '') + (t.val != null ? ' · ' + esc(t.val) + '점' : t.score ? ' · ' + esc(t.score) : '') + (t.tname ? '<div style="font-size:11px;color:var(--dim)">' + esc(t.tname) + '</div>' : '') : '—';
   const nBad = tg.filter(r => r.bad).length;
-  $('tb').innerHTML = '<div class="stop"><span class="msg" id="emsg"></span><button id="fclose">닫기</button><button id="eprint">인쇄</button></div>'
+  $('tb').innerHTML = '<div class="stop"><span class="msg" id="emsg"></span>' + wrBar('emo') + '<button id="fclose">닫기</button><button id="eprint">인쇄</button></div>'
     + '<div class="note" style="margin-bottom:10px">' + y + '년 발달재활을 10회 이상 또는 3개월 이상 받은 아동이 대상입니다. 검사 결과는 발달 기록지 「정서·사회성 검사」 상자에 적은 것을 가져옵니다.</div>'
     + '<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:12px">'
     + card('대상 아동', tg.length + '명') + card('사전·사후 · 판정 다 있음', cnt.length + '명') + card('향상', up.length + '명')
@@ -496,7 +496,7 @@ async function drawEmo(){
           + '<td><a href="record-develop.html?c=' + r.id + '&m=' + mk + '" target="_blank" style="font-size:12px">기록지 ↗</a></td></tr>'; }).join('')
     + '</table>';
   $('fclose').onclick = () => { FORM = ''; draw(); };
-  $('eprint').onclick = printEmo;
+  $('eprint').onclick = printEmo; bindWr();
 }
 function printEmo(){
   const E = EMOQ; if (!E) return; const o = orgInfo();
@@ -508,7 +508,7 @@ function printEmo(){
     + '<div style="font-size:9pt;margin:3px 0 6px">대상: ' + E.y + '년 발달재활 10회 이상 또는 3개월 이상 이용 아동 · 결과는 검사 결과지 원본 기준</div>'
     + '<table class="mt2 pemo"><tr><th style="width:6%">순</th><th style="width:14%">아동</th><th style="width:16%">검사 도구</th><th style="width:20%">사전 (날 / 점수)</th><th style="width:20%">사후 (날 / 점수)</th><th style="width:9%">판정</th><th>비고</th></tr>'
     + list.map((r, i) => '<tr><td style="text-align:center">' + (i + 1) + '</td><td>' + esc((KMAP[r.id] || {}).name || '') + '</td><td>' + esc((r.pre && r.pre.tname) || (r.post && r.post.tname) || '') + '</td><td>' + tc(r.pre) + '</td><td>' + tc(r.post) + '</td><td style="text-align:center">' + esc(r.v) + '</td><td>' + esc(r.ok ? '' : r.note) + '</td></tr>').join('')
-    + '</table><div class="lg"><img src="img/nl-logo.png" alt=""></div></div>';
+    + '</table>' + wrFoot('emo') + '<div class="lg"><img src="img/nl-logo.png" alt=""></div></div>';
   const t = document.title; document.title = E.y + ' 정서 사회성 결과';
   setTimeout(() => { window.print(); document.title = t; }, 150);
 }
@@ -896,7 +896,7 @@ function drawEmer(){
   if (!EMER_ON || EMER_ON.slice(0, 4) !== String(Y)) EMER_ON = Y + '-01-02';
   const st = emerStaff(), boss = st.find(t => Number(t.id) === 8), adm = st.filter(t => t.job === '행정');
   const miss = st.filter(t => !t.phone).length;
-  $('tb').innerHTML = '<div class="stop"><span class="note">작성일</span><input type="date" id="emon" value="' + EMER_ON + '" style="width:160px"><button class="pri" id="emprint">인쇄</button><button id="fclose">닫기</button></div>'
+  $('tb').innerHTML = '<div class="stop"><span class="note">작성일</span><input type="date" id="emon" value="' + EMER_ON + '" style="width:160px">' + wrBar('emer', true) + '<button class="pri" id="emprint">인쇄</button><button id="fclose">닫기</button></div>'
     + '<div class="note" style="margin-bottom:8px">직원 이름 · 연락처는 나무링크 직원 정보(재직자)에서 저절로 들어갑니다. 업무 계정(데스크 · 행정 업무용)과 퇴사자는 넣지 않습니다.'
     + (miss ? ' <b style="color:#c62828">연락처가 없는 직원 ' + miss + '명 — 직원 정보에 넣어 주세요.</b>' : '') + '</div>'
     + '<h3 style="margin:8px 0 4px">1. 연락 순서</h3><div class="note">최초 목격자(담당 치료사) → 행정 (' + esc(adm.map(t => t.name).join(', ') || '—') + ') → 센터장 ' + esc(boss ? boss.name : '') + ' → 보호자 · 관계 기관</div>'
@@ -904,7 +904,7 @@ function drawEmer(){
     + '<h3 style="margin:12px 0 4px">3. 직원 연락처 (' + st.length + '명)</h3><table class="lt"><tr><th style="width:50px">번호</th><th>성명</th><th>직무</th><th>연락처</th></tr>'
     + st.map((t, i) => '<tr><td>' + (i + 1) + '</td><td>' + esc(t.name) + '</td><td>' + esc(t.job) + '</td><td>' + (t.phone ? esc(telFmt(t.phone)) : '<span style="color:#c62828">없음</span>') + '</td></tr>').join('') + '</table>';
   $('emon').onchange = () => { EMER_ON = $('emon').value || EMER_ON; };
-  $('emprint').onclick = printEmer; $('fclose').onclick = () => { FORM = ''; draw(); };
+  bindWr(); $('emprint').onclick = printEmer; $('fclose').onclick = () => { FORM = ''; draw(); };
 }
 function printEmer(){
   const st = emerStaff(), boss = st.find(t => Number(t.id) === 8), adm = st.filter(t => t.job === '행정'), o = orgInfo();
@@ -917,6 +917,7 @@ function printEmer(){
     + '<h3>3. 직원 연락처 (재직자)</h3><table class="mt2"><tr><th style="width:8%">번호</th><th>성명</th><th>직무</th><th>연락처</th></tr>'
     + st.map((t, i) => '<tr><td style="text-align:center">' + (i + 1) + '</td><td>' + esc(t.name) + '</td><td>' + esc(t.job) + '</td><td>' + esc(telFmt(t.phone)) + '</td></tr>').join('') + '</table>'
     + '<div style="font-size:9pt;margin-top:4px">※ 직원이 바뀌면 다시 인쇄해 대기실 · 행정실에 게시한다. 퇴사자는 넣지 않는다.</div>'
+    + wrFoot('emer', true)
     + '<div class="lg"><img src="img/nl-logo.png" alt=""></div></div>';
   const t = document.title; document.title = EMER_ON + ' 비상연락체계';
   setTimeout(() => { window.print(); document.title = t; }, 150);
@@ -928,6 +929,37 @@ function printEmer(){
    명단 = 그해에 근무한 직원 (STAFF · 업무 계정 11 · 19 뺌 · 그해 전에 퇴사한 사람 · 그해 뒤 입사자 뺌)
    매일 점검 「품질평가 - 안전관리교육 ○○○ 제출 누락」은 서버 nl_qe_safety_missing (기존 직원 4/1 · 입사자 30일 뒤) */
 let SAFE = null, SAFE_EDIT = null;
+/* 직책 — 기본은 저절로(STAFF.auto) · 틀린 사람만 고친 직책(nl_qe_jobs)으로 · 품질평가 서류 모두 (2026-12-15 은정님) */
+let JOBFIX = {}, JOB_OPEN = false;
+async function loadJobs(){
+  try { const { data, error } = await sb.from('nl_qe_jobs').select('staff_id, job'); if (error) return;
+    JOBFIX = {}; (data || []).forEach(r => { JOBFIX[r.staff_id] = r.job; }); } catch (e) { return; }
+  STAFF.forEach(t => { t.job = JOBFIX[t.id] || t.auto; t.lab = t.job + ' ' + t.name; });
+}
+function jobBox(){
+  const ro = safeRoster();
+  return '<div style="border:1px solid #E6DFD6;border-radius:10px;padding:8px 10px;margin-bottom:10px">'
+    + '<div class="row" style="justify-content:space-between"><b>직원 직책</b><span class="note">기본은 저절로 · 틀린 사람만 고칩니다 · 품질평가 서류 모두에 들어감</span><button id="jbtog">' + (JOB_OPEN ? '접기' : '펼치기') + '</button></div>'
+    + (JOB_OPEN ? '<table class="lt" style="margin-top:8px"><tr><th style="width:90px">성명</th><th style="width:90px">저절로</th><th>고친 직책 (비우면 저절로)</th><th style="width:80px"></th></tr>'
+      + ro.map(t => '<tr><td>' + esc(t.name) + '</td><td>' + esc(t.auto) + '</td><td><input class="jbin" data-id="' + t.id + '" maxlength="20" style="width:160px" value="' + esc(JOBFIX[t.id] || '') + '"></td>'
+        + '<td><button class="jbsv" data-id="' + t.id + '">저장</button></td></tr>').join('') + '</table>' : '')
+    + '</div>';
+}
+function bindJobBox(){
+  $('jbtog').onclick = () => { JOB_OPEN = !JOB_OPEN; drawSafe(); };
+  document.querySelectorAll('.jbsv').forEach(b => b.onclick = async () => {
+    const id = Number(b.dataset.id), v = document.querySelector('.jbin[data-id="' + id + '"]').value.trim();
+    const t = STAFF.find(x => Number(x.id) === id);
+    b.disabled = true; b.textContent = '저장 중…';
+    let r;
+    if (!v || (t && v === t.auto)) r = await sb.from('nl_qe_jobs').delete().eq('staff_id', id).select('staff_id');
+    else r = await sb.from('nl_qe_jobs').upsert({ staff_id: id, job: v, updated_by: ME_ID, updated_at: new Date().toISOString() }, { onConflict: 'staff_id' }).select('staff_id');
+    b.disabled = false;
+    if (r.error || (v && t && v !== t.auto && !(r.data && r.data.length))) { alert('저장하지 못했습니다.\n' + (r.error ? r.error.message : '권한을 확인해 주세요')); b.textContent = '저장'; return; }
+    await loadJobs(); drawSafe();
+  });
+  document.querySelectorAll('.jbin').forEach(i => i.oninput = () => { const b = document.querySelector('.jbsv[data-id="' + i.dataset.id + '"]'); if (b) b.textContent = '저장 전'; });
+}
 function safeRoster(){
   const a = Y + '-01-01', z = Y + '-12-31';
   return STAFF.filter(t => (!t.left || t.left >= a) && (!t.hired || t.hired <= z)).slice()
@@ -961,8 +993,9 @@ async function drawSafe(){
   const opt = ro.map(t => '<option value="' + t.id + '"' + (String(ed.staff_id) === String(t.id) ? ' selected' : '') + '>' + esc(t.job + ' ' + t.name) + '</option>').join('');
   const lines = safeLines();
   $('tb').innerHTML = '<div class="stop"><span class="note">' + Y + '년 · 참석 <b>' + c.got + ' / ' + c.n + '명 (' + pct + '%)</b> · 기준 90%'
-    + (c.n && c.got * 10 < c.n * 9 ? ' <b style="color:#c62828">모자람</b>' : '') + '</span><button class="pri" id="sfprint">인쇄</button><button id="fclose">닫기</button></div>'
+    + (c.n && c.got * 10 < c.n * 9 ? ' <b style="color:#c62828">모자람</b>' : '') + '</span>' + wrBar('safe') + '<button class="pri" id="sfprint">인쇄</button><button id="fclose">닫기</button></div>'
     + (SAFE.err ? '<div class="err">명단을 읽지 못했습니다. ' + esc(SAFE.err) + '</div>' : '')
+    + jobBox()
     + (Y < 2027 ? '<div class="note" style="margin-bottom:8px">' + Y + '년 안전교육은 종이로 끝냈습니다. 이 명단은 2027년부터 씁니다.</div>' : '')
     + '<div class="note" style="margin-bottom:8px">1분기에 수료증을 Claude 에게 주시면 명단에 넣어 드립니다. 직원 이름은 그해에 근무한 직원으로 저절로 나옵니다 (업무 계정 뺌). 수료증 원본은 종이로 묶어 둡니다. 명단에 없는 직원은 매일 점검에 뜹니다 (기존 직원 4월 1일 · 입사자 입사 30일 뒤부터).</div>'
     + '<table class="lt"><tr><th style="width:40px">번호</th><th style="width:70px">직책</th><th style="width:80px">성명</th><th>교육명</th><th>교육기관</th><th style="width:50px">시간</th><th style="width:100px">수료일</th><th>메모</th><th style="width:80px"></th></tr>'
@@ -981,6 +1014,7 @@ async function drawSafe(){
     + '<button class="pri" id="sf_save">' + (ed.id ? '고쳐 저장' : '저장') + '</button>' + (ed.id ? '<button id="sf_cancel">그만</button>' : '') + '</div></div>';
   $('fclose').onclick = () => { SAFE_EDIT = null; FORM = ''; draw(); };
   $('sfprint').onclick = printSafe;
+  bindJobBox(); bindWr();
   if ($('sf_cancel')) $('sf_cancel').onclick = () => { SAFE_EDIT = null; drawSafe(); };
   document.querySelectorAll('.sfed').forEach(b => b.onclick = () => { SAFE_EDIT = SAFE.rows.find(r => String(r.id) === b.dataset.id) || null; drawSafe(); });
   document.querySelectorAll('.sfdel').forEach(b => b.onclick = async () => {
@@ -1014,7 +1048,8 @@ function printSafe(){
       + (l.r ? '<td>' + esc(l.r.course) + '</td><td>' + esc(l.r.org || '') + '</td><td style="text-align:center">' + esc(l.r.hours == null ? '' : l.r.hours) + '</td><td style="text-align:center">' + esc(l.r.done_on.replace(/-/g, '. ')) + '.</td><td>' + esc(l.r.memo || '') + '</td>'
              : '<td></td><td></td><td></td><td></td><td>미이수</td>') + '</tr>').join('') + '</table>'
     + '<div style="font-size:9pt;margin-top:4px">※ 수료증 사본 첨부 · 작성일 기준 근무자 · 중간 입사자는 입사 후 30일 안에 이수한다.</div>';
-  prDoc(Y + '년 안전교육 이수 명단', body, { date: esc(TODAY.replace(/-/g, '. ')) + '.', writer: esc(ME_NAME || '') });
+  const w = wrGet('safe');
+  prDoc(Y + '년 안전교육 이수 명단', body, { date: esc(wrDot(w.on)), writer: esc(w.name || '') });
 }
 
 /* ---------- 업무분장표 (A1.1 별지 · 4분기 · 2026-12-15 은정님 「가」) ----------
@@ -1287,7 +1322,7 @@ function ledMiss(n){ const m = []; if (n.state !== '끝') m.push('끝 아님'); 
 function drawLedgerTb(){
   const L = LED || [], bad = L.filter(n => ledMiss(n).length).length;
   const nP = L.filter(n => n.kind === '학부모 민원').length, nT = L.length - nP;
-  $('tb').innerHTML = '<div class="stop"><span class="note">' + Y + '년 1~12월 · 이용자 ' + nP + '건 · 제공인력 ' + nT + '건</span><button class="pri" id="ldprint">인쇄</button><button id="fclose">닫기</button></div>'
+  $('tb').innerHTML = '<div class="stop"><span class="note">' + Y + '년 1~12월 · 이용자 ' + nP + '건 · 제공인력 ' + nT + '건</span>' + wrBar('ledger') + '<button class="pri" id="ldprint">인쇄</button><button id="fclose">닫기</button></div>'
     + '<div class="note" style="margin-bottom:8px">업무일지(할 일 목록)의 학부모 · 치료사 민원이 저절로 들어갑니다. ' + (bad ? '<b style="color:#c62828">빈 칸이 있는 민원 ' + bad + '건 — 인쇄 전에 채워 주세요.</b>' : '모든 칸이 채워져 있습니다.')
     + (nP ? '' : ' <b style="color:#c62828">이용자 불만 · 건의가 한 건도 없으면 C3.1은 0점입니다.</b>') + '</div>'
     + (L.length ? '<table class="lt"><tr><th>연번</th><th>구분</th><th>접수일</th><th>민원인</th><th>내용</th><th>처리 내용</th><th>처리일</th><th>결과 회신</th></tr>'
@@ -1311,7 +1346,7 @@ function drawLedgerTb(){
   document.querySelectorAll('[data-ld]').forEach(el => el.onchange = () => save(Number(el.dataset.ld), { done_on: el.value || null }, el));
   document.querySelectorAll('[data-lh]').forEach(el => el.onchange = () => save(Number(el.dataset.lh), { reply_how: el.value || null }, el));
   document.querySelectorAll('[data-lr]').forEach(el => el.onchange = () => save(Number(el.dataset.lr), { reply_on: el.value || null }, el));
-  $('ldprint').onclick = printLedger; $('fclose').onclick = () => { FORM = ''; draw(); };
+  bindWr(); $('ldprint').onclick = printLedger; $('fclose').onclick = () => { FORM = ''; draw(); };
 }
 function printLedger(){
   const L = LED || [], o = orgInfo(), md = d => d ? d.slice(5).replace('-', '. ') + '.' : '';
@@ -1321,6 +1356,7 @@ function printLedger(){
     + '<div style="font-size:9.5pt;margin-bottom:4px">기관명 : ' + esc(o.org) + '　　기간 : ' + Y + '. 1. 1. ~ ' + Y + '. 12. 31.　　구분 — 이용자(보호자) · 제공인력</div>'
     + '<table class="lg2"><tr><th style="width:4%">연번</th><th style="width:6%">구분</th><th style="width:6%">접수일</th><th style="width:11%">민원인</th><th>내용</th><th>처리 내용</th><th style="width:6%">처리일</th><th style="width:9%">결과 회신</th><th style="width:6%">담당</th><th style="width:6%">센터장</th></tr>' + rows + pad + '</table>'
     + '<div style="font-size:8.5pt;margin-top:4px">· 처리 기한 — 접수한 날부터 15일 안 (운영규정 제18 · 19조) · 결과 회신 — 문자는 발송 내용을 붙이고, 서명은 결과 안내서를 붙인다.</div>'
+    + wrFoot('ledger')
     + '<div class="lg"><img src="img/nl-logo.png" alt=""></div></div>';
   const t = document.title; document.title = Y + ' 고충 불만 처리 대장';
   setTimeout(() => { window.print(); document.title = t; }, 150);
@@ -1329,6 +1365,19 @@ function printLedger(){
 const KJ_COLS = ['담 당', '센터장'];
 function kjHtml(){ return '<table class="kj"><tr><td rowspan="2" class="kl">결<br><br>재</td>' + KJ_COLS.map(c => '<td>' + c + '</td>').join('') + '</tr><tr class="s">' + KJ_COLS.map(() => '<td></td>').join('') + '</tr></table>'; }
 function kjScreen(){ return '<table class="skj"><tr><td rowspan="2" class="kl">결<br>재</td>' + KJ_COLS.map(c => '<td>' + c + '</td>').join('') + '</tr><tr class="s">' + KJ_COLS.map(() => '<td></td>').join('') + '</tr></table>'; }
+
+/* ---------- 작성일 · 작성자 — 저장 칸이 따로 없는 서식 공용 (2026-12-15 은정님 「작성자가 있어야 하면 모두」)
+   서식 · 연도마다 이 컴퓨터에 기억 (localStorage nl_qe_wr|서식|연도) · 처음 = 오늘 · 행정 직원(없으면 로그인한 사람) */
+function wrDef(){ return (STAFF.find(t => t.job === '행정' && (!t.left || t.left >= TODAY)) || {}).name || ME_NAME || ''; }
+function wrGet(k){ let o = {}; try { o = JSON.parse(localStorage.getItem('nl_qe_wr|' + k + '|' + Y) || '{}'); } catch (e) {} return { on: o.on || TODAY, name: o.name != null ? o.name : wrDef() }; }
+function wrSet(k, v){ try { localStorage.setItem('nl_qe_wr|' + k + '|' + Y, JSON.stringify(v)); } catch (e) {} }
+function wrBar(k, noDate){ const w = wrGet(k);
+  return (noDate ? '' : '<span class="note">작성일</span><input type="date" class="wron" data-k="' + k + '" value="' + esc(w.on) + '" style="width:160px">')
+    + '<span class="note">작성자</span><input class="wrnm" data-k="' + k + '" maxlength="12" value="' + esc(w.name) + '" placeholder="이름" style="width:110px">'; }
+function bindWr(){ document.querySelectorAll('.wron, .wrnm').forEach(el => el.onchange = el.oninput = () => { const k = el.dataset.k, w = wrGet(k);
+  if (el.classList.contains('wron')) w.on = el.value || TODAY; else w.name = el.value.trim(); wrSet(k, w); }); }
+function wrDot(d){ return d ? d.replace(/-/g, '. ') + '.' : blankDate(); }
+function wrFoot(k, noDate){ const w = wrGet(k); return '<div style="text-align:right;margin-top:12px">' + (noDate ? '' : '작성일 : ' + esc(wrDot(w.on)) + '　　') + '작성자 : ' + esc(w.name || '　　　　　') + ' (서명)</div>'; }
 
 /* ---------- 기관명 · 사업명 (인쇄 머리 · 이 컴퓨터에 기억) ---------- */
 function orgInfo(){ try { const o = JSON.parse(localStorage.getItem('nl_qe_org') || '{}'); return { org: o.org || '자라는나무 아동발달센터', biz: o.biz || '발달재활서비스' }; } catch (e) { return { org: '자라는나무 아동발달센터', biz: '발달재활서비스' }; } }
@@ -1488,8 +1537,9 @@ window.addEventListener('beforeunload', e => { if (DIRTY.size || mfDirty()) { e.
   const RL = { '치료사': '치료사', '행정': '행정', '직원': '행정', '홍보': '홍보' };
   STAFF = (th || []).filter(t => [11, 19].indexOf(Number(t.id)) < 0 && (Number(t.id) === 8 || RL[t.role])).map(t => {
     const job = Number(t.id) === 8 ? '센터장' : (t.role === '치료사' && AR[t.id] ? jobShort(AR[t.id]) : RL[t.role]);
-    return { id: t.id, name: t.name, job: job, left: t.left_on || null, hired: t.hired_on || null, lab: job + ' ' + t.name, phone: t.phone || '' };
+    return { id: t.id, name: t.name, job: job, auto: job, left: t.left_on || null, hired: t.hired_on || null, lab: job + ' ' + t.name, phone: t.phone || '' };
   });
+  await loadJobs();
   await loadDuty();
   await loadMeet();
 })();
