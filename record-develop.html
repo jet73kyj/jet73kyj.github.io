@@ -326,6 +326,34 @@ body.print-chg .plsheet .pl-foot { line-height:1.55; margin-top:2mm; }
                          width:48px; height:auto; opacity:0.92; display:none;
                          -webkit-print-color-adjust:exact; print-color-adjust:exact; }
 .chgsheet .chg-signed { display:inline-block; padding:1px 8px; border-radius:10px; background:#EAF4EC; color:#2E6B3E; font-size:11.5px; }
+/* 초기상담 기록지 [서식 19호] (2026-12-15) */
+.icsheet { font-size:13px; }
+.icsheet .ic-top { display:flex; justify-content:space-between; align-items:flex-start; margin:0 0 12px; }
+.icsheet .ic-title { font-size:20px; font-weight:700; letter-spacing:8px; padding-top:8px; }
+.icsheet .ic-pay { border-collapse:collapse; font-size:11.5px; }
+.icsheet .ic-pay td { border:1px solid #333; padding:2px 14px; text-align:center; }
+.icsheet .ic-pay tr:last-child td { height:34px; }
+.icsheet .ic-tbl { border-collapse:collapse; width:100%; table-layout:fixed; font-size:12.5px; }
+.icsheet .ic-tbl th, .icsheet .ic-tbl td { border:1px solid #333; padding:6px 7px; vertical-align:middle; }
+.icsheet .ic-tbl th { background:#f5f5f5; font-weight:bold; text-align:center; }
+.icsheet .ic-tbl td.auto { background:#F4F8FC; }
+.icsheet .ic-tbl input[type=text] { width:100%; box-sizing:border-box; display:inline-block; padding:3px 5px; font-size:12.5px; }
+.icsheet .ic-tbl input.sm { width:110px; }
+.icsheet .ic-tbl label { display:inline-flex; gap:3px; align-items:center; margin-right:10px; white-space:nowrap; cursor:pointer; }
+.icsheet .ic-tbl input[type=checkbox] { width:auto; margin:0; }
+.icsheet .ic-tbl textarea { width:100%; box-sizing:border-box; min-height:90px; resize:vertical; line-height:1.7; font-size:12.5px; }
+.icsheet .ic-pr { display:none; white-space:pre-wrap; line-height:1.7; min-height:30mm; }
+.icsheet .ic-guide { font-size:11.5px; color:#7a6a55; margin:3px 0 0; }
+.icsheet .ic-foot { display:flex; justify-content:space-between; align-items:center; margin:14px 0 0; font-weight:600; }
+.icsheet .ic-foot input { width:120px; display:inline-block; font-weight:400; }
+.icsheet .ic-auto-note { font-size:11.5px; color:#7a6a55; margin:6px 0 0; }
+@media print {
+  .icsheet textarea { display:none !important; }
+  .icsheet .ic-pr { display:block !important; }
+  .icsheet .ic-guide, .icsheet .ic-auto-note { display:none !important; }
+  .icsheet .ic-tbl td.auto { background:transparent !important; }
+  .icsheet .ic-tbl input[type=checkbox] { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+}
 @media print {
   .docwrap { display:none !important; }
   #chgBox, #fcBox, #rcBox, #rpBox, #plBox { display:none !important; }
@@ -591,6 +619,8 @@ body.print-chg .plsheet .pl-foot { line-height:1.55; margin-top:2mm; }
 <div class="container docwrap" id="fcWrap" style="display:none;"></div>
 <!-- 예외지급 사유서 (2026-11-26) -->
 <div class="container docwrap" id="erWrap" style="display:none;"></div>
+<!-- 초기상담 기록지 [서식 19호] (2026-12-15) -->
+<div class="container docwrap" id="icWrap" style="display:none;"></div>
 <!-- 중간 · 종결 보고서 [서식 11-1호] (2026-10-09) -->
 <div class="container docwrap" id="rpWrap" style="display:none;"></div>
 <!-- 제공(이용) 계획서 [서식 8호] (2026-10-09) -->
@@ -942,6 +972,7 @@ async function monthChanged() {
   if (!mv) { if (before) $('pMonth').value = before; return; }
   if (DIRTY && !confirm('저장하지 않은 내용이 있습니다.\n\n그래도 다른 달로 넘어갈까요?\n(적어 둔 내용은 사라집니다)')) { if (before) $('pMonth').value = before; return; }
   if (typeof chgPendingN === 'function' && chgPendingN() && !confirm('변경 계약서에 저장하지 않은 글이 있습니다.\n\n그래도 다른 달로 넘어갈까요?')) { if (before) $('pMonth').value = before; return; }
+  if (typeof IC_DIRTY !== 'undefined' && IC_DIRTY && !confirm('초기상담 기록지에 저장하지 않은 글이 있습니다.\n\n그래도 다른 달로 넘어갈까요?')) { if (before) $('pMonth').value = before; return; }
   DIRTY = false;
   if (typeof CHG !== 'undefined') CHG.forEach(c => { c.dirty = false; });
   const prev = $('pChild').value || (LOADED && childId ? String(childId) : '');
@@ -1157,6 +1188,7 @@ document.addEventListener('click', async e => {
   const k = b.dataset.k, cid = b.dataset.c;
   if (DIRTY && !confirm('저장하지 않은 내용이 있습니다.\n\n그래도 다른 기록지를 불러올까요?\n(적어 둔 내용은 사라집니다)')) return;
   if (typeof chgPendingN === 'function' && chgPendingN() && !confirm('변경 계약서에 저장하지 않은 글이 있습니다.\n\n그래도 다른 기록지를 불러올까요?')) return;
+  if (typeof IC_DIRTY !== 'undefined' && IC_DIRTY && !confirm('초기상담 기록지에 저장하지 않은 글이 있습니다.\n\n그래도 다른 기록지를 불러올까요?')) return;
   DIRTY = false;
   if (typeof CHG !== 'undefined') CHG.forEach(c => { c.dirty = false; });
   const mvChanged = $('pMonth').value !== k;
@@ -1174,6 +1206,7 @@ document.addEventListener('click', e => {
   if (!(e.target && e.target.closest && e.target.closest('#kbBackBtn'))) return;
   if (DIRTY && !confirm('저장하지 않은 내용이 있습니다.\n\n저장하지 않고 아동 목록으로 갈까요?\n(적어 둔 내용은 사라집니다)')) return;
   if (typeof chgPendingN === 'function' && chgPendingN() && !confirm('변경 계약서에 저장하지 않은 글이 있습니다.\n\n그래도 아동 목록으로 갈까요?')) return;
+  if (typeof IC_DIRTY !== 'undefined' && IC_DIRTY && !confirm('초기상담 기록지에 저장하지 않은 글이 있습니다.\n\n그래도 아동 목록으로 갈까요?')) return;
   DIRTY = false;
   if (typeof CHG !== 'undefined') CHG.forEach(c => { c.dirty = false; });
   kbView('list');
@@ -1194,6 +1227,7 @@ async function loadOne() {
   if (typeof EMO_DIRTY !== 'undefined' && EMO_DIRTY && !confirm('정서·사회성 검사에 저장하지 않은 칸이 있습니다.\n\n그래도 다른 기록지를 불러올까요?')) return;
   if (DIRTY && !confirm('저장하지 않은 내용이 있습니다.\n\n그래도 다른 기록지를 불러올까요?\n(적어 둔 내용은 사라집니다)')) return;
   if (typeof chgPendingN === 'function' && chgPendingN() && !confirm('변경 계약서에 저장하지 않은 글이 있습니다.\n\n그래도 다른 기록지를 불러올까요?')) return;
+  if (typeof IC_DIRTY !== 'undefined' && IC_DIRTY && !confirm('초기상담 기록지에 저장하지 않은 글이 있습니다.\n\n그래도 다른 기록지를 불러올까요?')) return;
   const cid = $('pChild').value;
   const mv  = $('pMonth').value;
   if (!cid) { alert('아동을 고르세요.'); return; }
@@ -1301,6 +1335,7 @@ async function loadOne() {
     loadChg(cid, mk);
     fcLoadDocs(cid, mk);
     erLoad(cid, mk);
+    icLoad(cid);
     rpLoad(cid, mk);
     plLoad(cid, mk);
     dlLoad(cid);
@@ -1972,6 +2007,7 @@ function chgReset() {
   const w = $('chgWrap'); if (w) { w.style.display = 'none'; w.innerHTML = ''; }
   fcReset();
   erReset();
+  icReset();
   rpReset();
   plReset();
   dlReset();
@@ -2451,6 +2487,144 @@ function erPrint() {
   setTimeout(off, 1500);
 }
 window.addEventListener('beforeunload', e => { if (ER_CUR && ER_CUR.dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+// ═════════════════════════════════════════════
+// 초기상담 기록지 [서식 19호] (2026-12-15 은정님)
+//   발달재활 아동마다 한 장 · 오른쪽 라벨 맨 앞 「초기상담」
+//   관리번호 · 성명 · 생년월일 = 아동 정보에서 저절로 (저장하지 않고 열 때마다 읽음)
+//   상담 장소 = 기관내방 (고정) · 나머지는 치료사가 적음
+//   제공기관 = 자라는나무 + 직인 · 결재란(담당 · 센터장)
+//   저장 = nl_dev_docs (doc_type 초기상담 · 열쇠 intake) · 상담결과를 적으면 「작성 끝」
+//   품질평가 C2.1 — 상담결과는 서술형 · 욕구가 없어도 「특별한 욕구가 없으며 기본서비스 제공만 희망함」
+// ═════════════════════════════════════════════
+let IC_DOC = null, IC_REQ = 0, IC_DIRTY = false, IC_OPEN = false;
+const IC_TG = ['수급자', '한부모가정', '다문화가정'];
+function icReset() {
+  IC_DOC = null; IC_REQ++; IC_DIRTY = false; IC_OPEN = false;
+  const w = $('icWrap'); if (w) { w.style.display = 'none'; w.innerHTML = ''; }
+}
+async function icLoad(cid) {
+  const req = ++IC_REQ;
+  try {
+    const { data, error } = await sb.from('nl_dev_docs')
+      .select('id, doc_key, data, done, done_on, updated_at')
+      .eq('child_id', Number(cid)).eq('doc_type', '초기상담').eq('doc_key', 'intake').limit(1);
+    if (error) throw error;
+    if (req !== IC_REQ) return;
+    IC_DOC = (data && data[0]) || null;
+  } catch (e) { console.warn('초기상담 기록지를 불러오지 못했습니다', e); }
+  dlDraw();
+}
+function icBirth(b) {
+  const m = String(b || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m ? m[1] + '. ' + Number(m[2]) + '. ' + Number(m[3]) + '.' : '';
+}
+function icOpen() {
+  if (!child) { alert('아동을 먼저 불러와 주세요.'); return; }
+  if (IC_OPEN) { const w0 = $('icWrap'); w0.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+  const d = (IC_DOC && IC_DOC.data) || {};
+  const v = f => esc(d[f] != null ? d[f] : '');
+  const tx = (f, ph) => '<textarea data-f="' + f + '" maxlength="2000" placeholder="' + esc(ph) + '">' + v(f) + '</textarea>'
+                      + '<div class="ic-pr" data-p="' + f + '">' + v(f) + '</div>';
+  const ip = (f, cls, ph) => '<input type="text" data-f="' + f + '"' + (cls ? ' class="' + cls + '"' : '') + ' maxlength="100"'
+                           + (ph ? ' placeholder="' + esc(ph) + '"' : '') + ' value="' + v(f) + '">';
+  const ck = k => '<label><input type="checkbox" data-c="tg_' + k + '"' + (d['tg_' + k] === '1' ? ' checked' : '') + '>' + k + '</label>';
+  const w = $('icWrap');
+  w.innerHTML = '<div class="sheet chgsheet icsheet on" id="ic_sheet">'
+    + '<div class="ic-top"><div class="ic-title">초기상담 기록지</div>'
+    +   '<table class="ic-pay"><tr><td>담당</td><td>센터장</td></tr><tr><td></td><td></td></tr></table></div>'
+    + '<table class="ic-tbl">'
+    + '<colgroup><col style="width:15%"><col style="width:19%"><col style="width:13%"><col style="width:20%"><col style="width:14%"><col></colgroup>'
+    + '<tr><th>관리번호</th><td class="auto">' + esc(child.manager_no || '') + '</td>'
+    +   '<th>성명</th><td class="auto">' + esc(child.name || '') + '</td>'
+    +   '<th>상담일시</th><td>' + ip('dt', '', '2026. 12. 15. (14:00)') + '</td></tr>'
+    + '<tr><th>생년월일</th><td class="auto">' + esc(icBirth(child.birth)) + '</td>'
+    +   '<th>상담 장소</th><td>■ 기관내방</td>'
+    +   '<th>전화번호</th><td>(집) ' + ip('tel_home', 'sm') + '<br>(H.P) ' + ip('tel_hp', 'sm') + '</td></tr>'
+    + '<tr><th>주소</th><td colspan="3">' + ip('addr') + '</td>'
+    +   '<th>보호자 연락처</th><td>' + ip('g_tel') + '</td></tr>'
+    + '<tr><th>보호자</th><td colspan="5">관계 ( ' + ip('g_rel', 'sm') + ' )</td></tr>'
+    + '<tr><th>대상구분</th><td colspan="3">' + IC_TG.map(ck).join('')
+    +   '<label><input type="checkbox" data-c="tg_기타"' + (d['tg_기타'] === '1' ? ' checked' : '') + '>기타 (</label>' + ip('tg_etc', 'sm') + ' )</td>'
+    +   '<th>서비스가격</th><td>본인부담금 ' + ip('self_pay', 'sm') + ' 원<br>정부지원금 ' + ip('gov_pay', 'sm') + ' 원</td></tr>'
+    + '<tr><th>상담내용</th><td colspan="5">' + tx('content', '주 호소 · 욕구 · 아동 특징 · 장애(예견) 등록 여부 등') + '</td></tr>'
+    + '<tr><th>상담결과 및<br>조치사항</th><td colspan="5">' + tx('result', '서술형으로 적어 주세요')
+    +   '<div class="ic-guide">욕구가 없으면 「특별한 욕구가 없으며 기본서비스 제공만 희망함」처럼 적어야 품질평가에서 인정됩니다. 여기 적은 욕구는 제공계획서에 반영합니다.</div></td></tr>'
+    + '<tr><td colspan="6"><b>&lt;안내사항&gt;</b>' + tx('notice', '안내한 내용 (미등록 영유아는 6세가 되는 달 뒤에도 미등록이면 이용이 중단된다는 안내 등)') + '</td></tr>'
+    + '</table>'
+    + '<div class="ic-foot"><div>제공기관 : 자라는나무 <span class="chg-ins" style="width:56px;height:20px;vertical-align:middle;">(인)<img class="chg-stamp" alt=""'
+    +     (CHG_STAMP ? ' src="' + CHG_STAMP + '" style="display:inline"' : '') + '></span></div>'
+    +   '<div>상담자 : ' + ip('counselor') + ' (서명)</div></div>'
+    + '<div class="ic-auto-note">파란 칸(관리번호 · 성명 · 생년월일)은 아동 정보에서 저절로 들어갑니다. 고치려면 아동 목록에서 고쳐 주세요.</div>'
+    + '<div class="chg-act no-print">'
+    +   '<span style="font-weight:600;">초기상담 기록지 [19호]</span>'
+    +   '<button type="button" class="chg-save' + (IC_DOC ? ' done' : '') + '" id="icSave">' + (IC_DOC ? '✓ 저장됨' : '저장 전') + '</button>'
+    +   '<button type="button" id="icPrint">인쇄</button>'
+    +   '<button type="button" id="icClose">닫기</button>'
+    + '</div></div>';
+  chgStamp();
+  IC_DIRTY = false; IC_OPEN = true;
+  const sh = $('ic_sheet');
+  const mark = e => {
+    const f = e.target && e.target.dataset ? e.target.dataset.f : '';
+    if (f) { const p = sh.querySelector('.ic-pr[data-p="' + f + '"]'); if (p) p.textContent = e.target.value; }
+    icDirty();
+  };
+  sh.addEventListener('input', mark);
+  sh.addEventListener('change', mark);
+  $('icSave').onclick = icSave;
+  $('icPrint').onclick = icPrint;
+  $('icClose').onclick = icClose;
+  w.style.display = 'block';
+  dlDraw();
+  w.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function icDirty() {
+  IC_DIRTY = true;
+  const b = $('icSave'); if (b) { b.classList.remove('done'); b.textContent = '저장 전'; b.disabled = false; }
+}
+function icClose() {
+  if (IC_DIRTY && !confirm('저장하지 않은 글이 있습니다. 그래도 닫을까요?')) return;
+  const w = $('icWrap'); w.style.display = 'none'; w.innerHTML = '';
+  IC_DIRTY = false; IC_OPEN = false; dlDraw();
+}
+async function icSave() {
+  const sh = $('ic_sheet'), b = $('icSave'); if (!sh) return;
+  const d = {};
+  sh.querySelectorAll('[data-f]').forEach(el => { d[el.dataset.f] = el.value; });
+  sh.querySelectorAll('[data-c]').forEach(el => { d[el.dataset.c] = el.checked ? '1' : ''; });
+  d.place = '기관내방';
+  const done = !!String(d.result || '').trim();
+  if (!done && !confirm('상담결과 및 조치사항이 비어 있습니다. 그래도 저장할까요?\n(상담결과를 적어야 라벨이 「작성 끝」으로 바뀝니다)')) return;
+  if (b) { b.disabled = true; b.textContent = '저장 중…'; }
+  const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+  const row = { child_id: Number(childId), doc_type: '초기상담', doc_key: 'intake', data: d,
+                done: done, done_on: done ? today : null,
+                updated_by: ME ? ME.id : null, updated_at: new Date().toISOString() };
+  try {
+    const { data, error } = await sb.from('nl_dev_docs')
+      .upsert(row, { onConflict: 'child_id,doc_type,doc_key' })
+      .select('id, doc_key, data, done, done_on, updated_at');
+    if (error) throw error;
+    if (!data || !data.length) throw new Error('저장된 줄을 돌려받지 못했습니다 (권한 확인)');
+    IC_DOC = data[0]; IC_DIRTY = false;
+    if (b) { b.disabled = false; b.classList.add('done'); b.textContent = '✓ 저장됨'; }
+    dlDraw();
+  } catch (e) {
+    alert('초기상담 기록지를 저장하지 못했습니다.\n' + (e.message || e));
+    if (b) { b.disabled = false; b.textContent = '저장 전'; b.classList.remove('done'); }
+  }
+}
+function icPrint() {
+  if (IC_DIRTY && !confirm('저장하지 않은 글이 있습니다. 화면 그대로 인쇄할까요?')) return;
+  document.querySelectorAll('.docwrap .chgsheet').forEach(sh => sh.classList.toggle('on', sh.id === 'ic_sheet'));
+  document.body.classList.add('print-chg');
+  const off = () => { document.body.classList.remove('print-chg'); window.removeEventListener('afterprint', off); };
+  window.addEventListener('afterprint', off);
+  window.print();
+  setTimeout(off, 1500);
+}
+window.addEventListener('beforeunload', e => { if (IC_DIRTY) { e.preventDefault(); e.returnValue = ''; } });
 
 // 사실 확인서 [서식 27호] (2026-10-09 은정님)
 //   ① 수업일과 결제일이 다름  ② 제공인력을 잘못 골라 결제  ③ 결제 금액 오류
@@ -3416,7 +3590,9 @@ function dlDraw() {
   // 정서·사회성 사전 · 사후 평가 (2026-12-15 은정님) — 적은 것이 있으면 초록 · 지금 연 쪽은 굵게
   const emoSt = k => (typeof EMO !== 'undefined' && Object.keys(EMO).some(n => emoHasData((EMO[n] || {})[k]))) ? 'done' : 'none';
   const emoLab = k => lab(emoSt(k), k + '평가', 'data-dl="emo' + k + '"' + (EMO_SHOW && EMO_KIND === k ? ' style="font-weight:700 !important;background:#FBF5EE !important;"' : ''));
-  let h = emoLab('사전');
+  // 초기상담 기록지 [19호] — 아동마다 한 장 · 맨 앞 (2026-12-15 은정님)
+  let h = lab(IC_DOC ? (IC_DOC.done ? 'done' : 'has') : 'none', '초기상담', 'data-dl="초기상담"' + (IC_OPEN ? ' style="font-weight:700 !important;background:#FBF5EE !important;"' : ''));
+  h += emoLab('사전');
   if (!eps.length) h += lab(DL_HAS['계획서'] ? 'has' : 'none', '계획서', 'data-dl="계획서"');
   eps.forEach((e, i) => { h += lab(dlPlanState(eps, i), '계획서' + (i ? (i + 1) : '') + ' · ' + (PL_SHORT[e.type] || '기타'), 'data-dl="계획서" data-ep="' + i + '"'); });
   erCases().forEach(c => {
@@ -3444,6 +3620,7 @@ function dlPlace() {
 }
 window.addEventListener('resize', dlPlace);
 async function dlOpen(t, epS) {
+  if (t === '초기상담') { icOpen(); return; }
   if (t === 'emo사전' || t === 'emo사후') {
     if (EMO_SHOW) emoRead();
     EMO_KIND = t.slice(3); EMO_SHOW = true; emoDraw();
