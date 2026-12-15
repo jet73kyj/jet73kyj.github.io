@@ -933,7 +933,8 @@ function printEmer(){
    매일 점검 39 「품질평가 - ○○교육 …」은 서버 nl_qe_edu_missing (안전 · 인권 · 규정 4/1 · 직무 10/1 · 입사자 30일 뒤) */
 const EDK = { safe: '안전', shr: '인권', srule: '규정', sjob: '직무', ssup: '치료지원', sdev: '발달재활', slaw: '법정' };   // 직무는 명단만 · 매일 점검 없음 (2026-12-15 은정님)
 const EDU = {
-  '안전': { t: '안전교육', doc: '안전교육 이수 명단', rule: 'A1.3 · 직원 90% 이상 참석 · 결과보고서(9호) · 서명 · 사진', pct: 90 },
+  '안전': { t: '안전교육', doc: '안전교육 이수 명단', rule: 'A1.3 · 직원 90% 이상 참석 · 결과보고서(9호) · 서명 · 사진', pct: 90,
+    who: '그해에 근무한 직원 (업무 계정 뺌)', subj: ['안전보건교육(산업안전보건교육)', '소방안전교육'] },
   '직무': { t: '직무교육', doc: '직무교육 이수 명단', rule: 'B2.2 · 1인 10시간 이상인 직원이 90% 이상(3점) · 80%(2점) · 70%(1점) · 법정의무교육은 시간에 넣지 않음 · 수료증에 시간 · 수료일', pct: 90, hours: 10,
     who: '그해에 근무한 직원 (업무 계정 뺌)', subj: ['아동상담의 첫걸음', '청년 신체건강의 이해', 'ADHD 아동지도방법', '아동발달의 이해'], sh: [2, 4, 2, 2] },
   '인권': { t: '인권교육', doc: '인권교육 이수 명단', rule: 'C3.4 · 직원 80% 이상 참석 · 외부 교육 또는 인권위 위촉 강사 · 결과보고서 · 서명 · 사진', pct: 80,
@@ -1171,7 +1172,7 @@ function drawMat(){
     + '<div class="note" style="margin-bottom:4px"><b>대상</b> ' + esc(e.who) + ' — ' + c.n + '명' + (ro.length > c.n ? ' (그해 퇴사 ' + (ro.length - c.n) + '명은 명단에만 · 이수율에서 뺌)' : '') + '</div>'
     + '<div class="note" style="margin-bottom:8px"><b>이수과목</b> ' + e.subj.map((sj, i) => (i + 1) + '. ' + esc(sj) + (e.sh ? ' (' + e.sh[i] + '시간)' : '')).join(' · ') + (e.sh ? ' — 합계 ' + e.sh.reduce((a, b) => a + b, 0) + '시간' : '') + '</div>'
     + (Y < 2027 ? '<div class="note" style="margin-bottom:8px">' + Y + '년 교육은 종이로 끝냈습니다. 이 명단은 2027년부터 씁니다.</div>' : '')
-    + '<div class="note" style="margin-bottom:8px">사람마다 과목 줄이 있습니다. 1분기에 수료증을 Claude 에게 주시면 넣어 드립니다. 매일 점검에는 뜨지 않습니다.</div>'
+    + '<div class="note" style="margin-bottom:8px">사람마다 과목 줄이 있습니다. 1분기에 수료증을 Claude 에게 주시면 넣어 드립니다. ' + (kd === '안전' || kd === '인권' ? '명단에 한 줄도 없는 직원은 매일 점검에 뜹니다 (4월 1일부터 · 입사자는 입사 30일 뒤부터).' : '매일 점검에는 뜨지 않습니다.') + '</div>'
     + '<div style="overflow-x:auto"><table class="lt mat">' + matRows(k, false) + '</table></div>'
     + '<div style="border:1px dashed var(--camB);border-radius:10px;padding:10px;margin-top:10px"><div style="font-weight:600;margin-bottom:6px">' + e.t + ' ' + (ed.id ? '고치기' : '넣기') + '</div>'
     + '<div class="row" style="gap:8px;flex-wrap:wrap"><select id="sf_st" style="width:150px"><option value="">직원 고르기</option>' + opt + '</select>'
