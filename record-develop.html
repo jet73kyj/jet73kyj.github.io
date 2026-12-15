@@ -326,6 +326,14 @@ body.print-chg .plsheet .pl-foot { line-height:1.55; margin-top:2mm; }
                          width:48px; height:auto; opacity:0.92; display:none;
                          -webkit-print-color-adjust:exact; print-color-adjust:exact; }
 .chgsheet .chg-signed { display:inline-block; padding:1px 8px; border-radius:10px; background:#EAF4EC; color:#2E6B3E; font-size:11.5px; }
+/* 계획서 위 초기상담 회색 글 (2026-12-15) */
+.pl-ichint { background:#F7F6F4 !important; color:#6b625a; font-size:12px; line-height:1.7; text-align:left !important; }
+.pl-ichint div { white-space:pre-wrap; margin:2px 0 0; }
+.pl-ichint span { display:inline-block; min-width:56px; font-weight:600; color:#8a7a68; }
+.pl-ichint .pl-ichint-n { color:#9a8a76; font-size:11.5px; }
+.pl-ichint button { width:auto !important; margin:0 0 0 8px !important; padding:2px 10px !important; font-size:12px !important;
+  background:#fff !important; color:#7E5530 !important; border:1px solid #D9C3A7 !important; border-radius:6px; cursor:pointer; }
+@media print { .pl-ichint { display:none !important; } }
 /* 초기상담 기록지 [서식 19호] (2026-12-15) */
 .icsheet { font-size:13px; }
 .icsheet .ic-top { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; margin:0 0 12px; }
@@ -2518,6 +2526,7 @@ async function icLoad(cid) {
     if (req !== IC_REQ) return;
     IC_DOC = (data && data[0]) || null;
   } catch (e) { console.warn('초기상담 기록지를 불러오지 못했습니다', e); }
+  if (typeof plIcFill === 'function') plIcFill();
   dlDraw();
 }
 // 서비스가격 — 지금 연 달 기록지의 서비스 비용(단가 × 회수)과 본인부담금(등급)으로 셈 (2026-12-15 은정님)
@@ -2650,6 +2659,7 @@ async function icSave() {
     if (error) throw error;
     if (!data || !data.length) throw new Error('저장된 줄을 돌려받지 못했습니다 (권한 확인)');
     IC_DOC = data[0]; IC_DIRTY = false;
+    plIcFill();
     if (b) { b.disabled = false; b.classList.add('done'); b.textContent = '✓ 저장됨'; }
     dlDraw();
   } catch (e) {
@@ -3428,6 +3438,7 @@ function plDraw() {
     + '<tr><th>월 이용액<br>(본인부담금)</th><td>' + inp('fee_month', 'width:45%;display:inline-block') + ' 원/월<br>( ' + inp('fee_self', 'width:40%;display:inline-block') + ' 원)</td><th>발급일</th><td>' + inp('issued_on') + '</td></tr>'
     + '</table>'
     + '<table class="pl-tbl"><colgroup><col style="width:8%"><col style="width:26%"><col style="width:24%"><col style="width:21%"><col style="width:21%"></colgroup>'
+    + '<tr class="no-print"><td colspan="5" id="plIcHint" class="pl-ichint" style="display:none;"></td></tr>'
     + '<tr><th class="cap" colspan="5">서비스 계획 수립</th></tr>'
     + '<tr><th>순번</th><th>주요 욕구</th><th>현행수준<br>(관찰, 평가 결과 등)</th><th>단기 목표</th><th>장기 목표</th></tr>'
     + pRow(1) + pRow(2) + pRow(3) + '</table>'
@@ -3465,7 +3476,35 @@ function plDraw() {
     if (bt) { bt.classList.remove('done'); bt.textContent = '저장 전'; bt.disabled = false; }
   });
   w.style.display = open ? 'block' : 'none';
+  plIcFill();
   dlDraw();
+}
+// 초기상담 결과 → 계획서 주요 욕구 (품질평가 C2.1 ② · 2026-12-15 은정님)
+//   회색 글로 보여 주고 [가져오기]를 누르면 주요 욕구 1에 채움 · 인쇄에는 안 나옴
+function plIcFill() {
+  const td = $('plIcHint'); if (!td) return;
+  const d = (typeof IC_DOC !== 'undefined' && IC_DOC && IC_DOC.data) || null;
+  const cn = d ? String(d.content || '').trim() : '', rs = d ? String(d.result || '').trim() : '';
+  if (!cn && !rs) {
+    td.innerHTML = '초기상담 기록지가 아직 없습니다 — 오른쪽 라벨 「초기상담」에서 먼저 적으면, 그 욕구를 여기 「주요 욕구」로 가져올 수 있습니다.';
+    td.style.display = ''; return;
+  }
+  td.innerHTML = '<b>초기상담 기록지</b> <button type="button" id="plIcTake">주요 욕구 1로 가져오기</button>'
+    + (cn ? '<div><span>상담내용</span> ' + esc(cn) + '</div>' : '')
+    + (rs ? '<div><span>상담결과</span> ' + esc(rs) + '</div>' : '')
+    + '<div class="pl-ichint-n">품질평가에서는 초기상담 욕구가 계획서에 반영됐는지 봅니다. 가져온 뒤 고쳐 쓰셔도 됩니다.</div>';
+  td.style.display = '';
+  $('plIcTake').onclick = () => {
+    const ta = document.querySelector('#pl_0 textarea[data-f="p1_need"]'); if (!ta) return;
+    const add = rs || cn;
+    if (ta.value.trim()) {
+      if (ta.value.indexOf(add) >= 0) { alert('이미 가져온 글입니다.'); return; }
+      if (!confirm('주요 욕구 1에 이미 글이 있습니다.\n뒤에 덧붙일까요?')) return;
+      ta.value = ta.value.replace(/\s+$/, '') + '\n' + add;
+    } else ta.value = add;
+    ta.dispatchEvent(new Event('input', { bubbles: true }));
+    ta.focus();
+  };
 }
 function plOpen() {
   const w = $('plWrap');
