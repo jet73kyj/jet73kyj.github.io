@@ -126,7 +126,7 @@ const KEY_ = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZ
 const sb = window.supabase.createClient(URL_, KEY_, { auth: { storage: nlStore, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
 const $ = id => document.getElementById(id);
 const CAN_SEE = [8, 19];
-const FORMS = [['meet', '정기회의 결과보고서', 'C3.2 · 분기 1회'], ['moni', '모니터링 결과보고서', 'C3.3 · 2 · 4분기', [2, 4]], ['edu', '교육 결과보고서', 'A1 · C3.4 · 1분기(2월 정리)', [1]], ['emo', '정서·사회성 정리', 'D4.1 · 4분기', [4]], ['emer', '비상연락체계', 'A1.3 · 1분기 (직원 저절로)', [1]], ['safe', '안전교육 명단', 'A1.3 · 1분기 · 참석 90%', [1]], ['shr', '인권교육 명단', 'C3.4 · 1분기 · 참석 80%', [1]], ['srule', '규정 공유 교육 명단', 'A1.1 · 1분기 · 해마다 1회', [1]], ['ledger', '고충·불만 처리 대장', 'B1.2 · C3.1 · 4분기 (1년 전체)', [4]], ['plck', '계획 점검', 'C2.1 · 4분기 (1년 전체)', [4]], ['endck', '서비스 종결 점검', 'C3.5 · 4분기 (1년 전체)', [4]], ['duty', '업무분장표', 'A1.1 별지 · 4분기 (직원 저절로)', [4]]];
+const FORMS = [['meet', '정기회의 결과보고서', 'C3.2 · 분기 1회'], ['moni', '모니터링 결과보고서', 'C3.3 · 2 · 4분기', [2, 4]], ['edu', '교육 결과보고서', 'A1 · C3.4 · 1분기(2월 정리)', [1]], ['emo', '정서·사회성 정리', 'D4.1 · 4분기', [4]], ['emer', '비상연락체계', 'A1.3 · 1분기 (직원 저절로)', [1]], ['safe', '안전교육 명단', 'A1.3 · 1분기 · 참석 90%', [1]], ['shr', '인권교육 명단', 'C3.4 · 1분기 · 참석 80%', [1]], ['srule', '규정 공유 교육 명단', 'A1.1 · 1분기 · 해마다 1회', [1]], ['sjob', '직무교육 10시간 이상', 'B2.2 · 1분기 · 1인 10시간 · 법정의무교육 제외', [1]], ['ledger', '고충·불만 처리 대장', 'B1.2 · C3.1 · 4분기 (1년 전체)', [4]], ['plck', '계획 점검', 'C2.1 · 4분기 (1년 전체)', [4]], ['endck', '서비스 종결 점검', 'C3.5 · 4분기 (1년 전체)', [4]], ['duty', '업무분장표', 'A1.1 별지 · 4분기 (직원 저절로)', [4]]];
 const CATS = ['이용자 만족도', '민원사항', '사례공유', '서비스 운영', '교육·공지', '기타'];
 const WD = ['일', '월', '화', '수', '목', '금', '토'];
 let FORM = sessionStorage.getItem('nl_qe_form') || '';
@@ -180,7 +180,7 @@ function draw(){
     + '<div class="row"><span class="note">정기회의 아동 이름은 「김○○」로 나옵니다</span><button id="fscore"' + (FORM === 'score' ? ' class="pri"' : '') + '>배점표</button></div></div></div>'
     + '<div class="fgrid" style="grid-template-columns:repeat(' + Math.min(FS.length, 4) + ', minmax(0,1fr))">' + cards + '</div>'
     + (Q === 1 && Y >= 2027 ? '<div class="note" style="background:#FBF5EE;border:1px solid #F0E4D6;border-radius:8px;padding:7px 12px;margin:-4px 0 14px">'
-      + '<b>법정의무교육</b> — 점수 없음 · 직무교육 10시간에 넣지 않음 (B2.2에서 빼라고 되어 있음) · 직무교육 명단은 만들지 않음 (' + Y + ')</div>' : '')
+      + '<b>법정의무교육</b> — 점수 없음 · 직무교육 10시간에 넣지 않음 (B2.2에서 빼라고 되어 있음) (' + Y + ')</div>' : '')
     + (FORM ? '<div class="card"><div id="tb"></div></div>' : '<div class="note" style="text-align:center">작성할 서식을 눌러 주세요.</div>');
   $('pv').onclick = () => { if (!leaveOk()) return; Q--; if (Q < 1) { Q = 4; Y--; } SH = null; DIRTY.clear(); loadMeet(); };
   $('nx').onclick = () => { if (!leaveOk()) return; Q++; if (Q > 4) { Q = 1; Y++; } SH = null; DIRTY.clear(); loadMeet(); };
@@ -931,13 +931,51 @@ function printEmer(){
    명단 = 그해에 근무한 직원 (STAFF · 업무 계정 11 · 19 뺌 · 그해 전에 퇴사한 사람 · 그해 뒤 입사자 뺌)
    직무 = 사람마다 시간 합 10시간 이상이면 이수 (법정의무교육은 넣지 않음)
    매일 점검 39 「품질평가 - ○○교육 …」은 서버 nl_qe_edu_missing (안전 · 인권 · 규정 4/1 · 직무 10/1 · 입사자 30일 뒤) */
-const EDK = { safe: '안전', shr: '인권', srule: '규정' };   // 직무교육은 명단 안 만듦 (2027 · 은정님)
+const EDK = { safe: '안전', shr: '인권', srule: '규정', sjob: '직무' };   // 직무는 명단만 · 매일 점검 없음 (2026-12-15 은정님)
 const EDU = {
   '안전': { t: '안전교육', doc: '안전교육 이수 명단', rule: 'A1.3 · 직원 90% 이상 참석 · 결과보고서(9호) · 서명 · 사진', pct: 90 },
   '직무': { t: '직무교육', doc: '직무교육 이수 명단', rule: 'B2.2 · 1인 10시간 이상인 직원이 90% 이상(3점) · 80%(2점) · 70%(1점) · 법정의무교육은 시간에 넣지 않음 · 수료증에 시간 · 수료일', pct: 90, hours: 10 },
   '인권': { t: '인권교육', doc: '인권교육 이수 명단', rule: 'C3.4 · 직원 80% 이상 참석 · 외부 교육 또는 인권위 위촉 강사 · 결과보고서 · 서명 · 사진', pct: 80 },
   '규정': { t: '규정 공유 교육', doc: '운영규정 및 지침 공유 교육 이수 명단', rule: 'A1.1 · 해마다 1회 · 직원이 함께 읽고 공유 · 결과보고서 · 서명 · 사진', pct: null }
 };
+/* 지침 원문 정리 — 화면에만 (업무 확인용 · 인쇄 안 됨) · 「27년도 사회서비스 품질평가 지표」 편람 (2026-12-15 원문 확인) */
+const EDU_GUIDE = {
+  '안전': { src: 'A1.3 시설 및 이용자 안전관리 · 편람 18~20쪽', g: [
+    '지표 적용 기간: 2025.1.1.~2026.12.31. · 배점 3점 — 평가항목 ①을 포함해 4개 충족 3점 · 3개 2점 · 2개 1점',
+    '평가항목: ① 안전보험 가입(필수) ② 비상연락체계 구축 ③ 연 1회 이상 제공인력 안전교육 실시 ④ 안전교육 참석 제공인력 비율 90% 이상',
+    '안전교육: 지표 적용 기간 동안 연 1회 이상 제공인력 대상으로 실시 · 진행 방식(대면/비대면)은 점수에 영향 없음',
+    '참석률: 안전교육 일자 기준 재직 중인 제공인력의 참석 비율 90% 이상 (해마다 셈해 평균 — 예: 2025년 90% · 2026년 94% → 92%)',
+    '자체교육과 외부 위탁교육 모두 인정 · 둘 중 하나만 해도 됨 (FAQ Q6)',
+    '기관장이 외부 위탁교육을 받고 제공인력에게 전달교육을 해도 인정 — 전달교육(자체교육) 결과보고서가 있어야 함 (FAQ Q7)',
+    '지역지원단에서 한 안전교육도 교육수료증으로 확인되면 인정 (FAQ Q8)',
+    '외부 위탁교육은 교육수료증이 있으면 B2.2 제공인력 교육시간으로 인정',
+    '평가자료: 교육결과보고서(사진 또는 교육자료 포함) · 교육수료증 — (자체) 일시 · 시간 · 장소 · 교육 내용 · 참석자 서명 · 사진 / (외부) 교육기관이 발행한 교육수료증 · 참고 [양식 09호]'] },
+  '인권': { src: 'C3.4 이용자 인권보장 ③ 이용자 인권 보장 노력 · 편람 57~58쪽', g: [
+    '지표 적용 기간: 2026.1.1.~2026.12.31. · 배점 4점 — 평가항목 3개(① 개인정보 보호 ② 자기결정권 ③ 인권보장 노력) 모두 4점 · 2개 3점 · 1개 1점',
+    '확인내용: 매년 이용자 인권보장을 위한 전체 제공인력 대상 교육을 실시했는지 확인',
+    '인정: 전체 제공인력 중 80% 이상 교육 시 「Y」',
+    '교육방법: 기관 자체교육(기관장 · 기관 내부 직원 · 외부 전문강사 초빙 등) 또는 외부 위탁교육 모두 인정',
+    '※ 기관 자체교육은 강사인 내부직원이 국가인권위원회로부터 위촉받은 인권 강사일 때만 교육으로 인정',
+    '교육 내용: 서비스를 이용하는 이용자의 인권보호에 대한 내용',
+    '교육기관 예시: 국가인권위원회 인권교육센터 · 중앙사회서비스원 · 지역사회서비스지원단 · 한국보건복지인재원 · 지자체 등',
+    '외부 위탁교육은 교육수료증이 있으면 B2.2 제공인력 교육시간으로 인정',
+    '평가자료: 교육 결과보고서(사진 또는 교육자료 포함) · 교육수료증 — (자체) 일시 · 시간 · 장소 · 교육 내용 · 참석자 서명 · 사진 / (외부) 교육기관이 발행한 교육수료증'] },
+  '직무': { src: 'B2.2 제공인력 교육 · 편람 32~33쪽', g: [
+    '지표 적용 기간: 2026.1.1.~2026.12.31.',
+    '배점: 교육수료 10시간 이상 제공인력 비율 90% 이상 3점 · 80~90% 2점 · 70~80% 1점',
+    '대상: 적용 기간 안의 퇴사자를 뺀 모든 제공인력 · 기관장 · 관리책임자는 빼지만, 제공인력 자격으로 서비스를 하면 넣음',
+    '인정: 국가자격증 유지를 위한 보수교육과 전문성 함양을 위한 직무 관련 교육',
+    '미인정: 법정의무교육 (개인정보보호교육 · 산업안전보건교육 · 직장 내 성희롱 예방 교육 · 직장 내 장애인 인식개선 교육 · 퇴직연금 교육 — 퇴직연금은 제도를 설정한 기관만)',
+    '대면 · 비대면 상관없이 증빙자료의 교육 수료 시간으로 평가',
+    '퇴사자 · 출산휴가 · 육아휴직자는 평가에서 뺌',
+    '함께 인정: A1.3 제공인력 안전교육 시간 · B1.2 제공인력 대상 외부 위탁 교육시간(이용자 부당행위 — 폭언 · 폭행 · 성희롱 · 성폭력 등 — 처리절차 · 지원사항 교육) · C3.4 제공인력 대상 외부 위탁 교육시간',
+    '※ 이 세 지표의 교육은 교육수료증(교육이수증 등)이 있을 때만 인정',
+    '평가자료: 교육수료증(교육이수증 등)'] }
+};
+function guideBox(kd){ const g = EDU_GUIDE[kd]; if (!g) return '';
+  return '<div style="margin-top:12px;border:1px solid #E6DFD6;border-radius:10px;padding:10px 14px;background:#FCFAF7">'
+    + '<div style="font-weight:600;margin-bottom:4px">지침 <span class="note" style="font-weight:400">— ' + esc(g.src) + ' · 업무 확인용 · 인쇄 안 됨</span></div>'
+    + '<ul style="margin:4px 0 0 18px;padding:0;font-size:13px;line-height:1.7;color:var(--tx)">' + g.g.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul></div>'; }
 let SAFE = null, SAFE_EDIT = null;
 function edK(k){ return EDK[k || FORM] || '안전'; }
 /* 직책 — 기본은 저절로(STAFF.auto) · 틀린 사람만 고친 직책(nl_qe_jobs)으로 · 품질평가 서류 모두 (2026-12-15 은정님) */
@@ -1004,8 +1042,8 @@ function safeLines(k){
 }
 function missTxt(l, k){
   const e = EDU[edK(k)];
-  if (l.short != null) return '합계 ' + l.short + '시간 · ' + (e.hours - l.short) + '시간 모자람 · 기한 ' + safeDue(l.t, k);
-  return (e.hours ? '10시간 중 0시간 · ' : '') + '제출 누락 · 기한 ' + safeDue(l.t, k) + (l.t.hired && l.t.hired >= Y + '-01-01' ? ' (' + l.t.hired + ' 입사)' : '');
+  if (l.short != null) return '합계 ' + l.short + '시간 · ' + (e.hours - l.short) + '시간 모자람';
+  return (e.hours ? '10시간 중 0시간 · 제출 누락' : '제출 누락 · 기한 ' + safeDue(l.t, k)) + (l.t.hired && l.t.hired >= Y + '-01-01' ? ' (' + l.t.hired + ' 입사)' : '');
 }
 async function drawSafe(){
   const k = FORM, kd = edK(k), e = EDU[kd];
@@ -1023,8 +1061,8 @@ async function drawSafe(){
     + jobBox()
     + '<div class="note" style="margin-bottom:6px"><b>기준</b> ' + esc(e.rule) + '</div>'
     + (Y < 2027 ? '<div class="note" style="margin-bottom:8px">' + Y + '년 교육은 종이로 끝냈습니다. 이 명단은 2027년부터 씁니다.</div>' : '')
-    + '<div class="note" style="margin-bottom:8px">1분기에 수료증을 Claude 에게 주시면 명단에 넣어 드립니다. 직원 이름은 그해에 근무한 직원으로 저절로 나옵니다 (업무 계정 뺌). 수료증 원본은 종이로 묶어 둡니다. 명단에 없는 직원은 매일 점검에 뜹니다 ('
-      + (kd === '직무' ? '10월 1일부터 · 10시간이 안 된 사람' : '4월 1일부터') + ' · 입사자는 입사 30일 뒤부터).</div>'
+    + '<div class="note" style="margin-bottom:8px">1분기에 수료증을 Claude 에게 주시면 명단에 넣어 드립니다. 직원 이름은 그해에 근무한 직원으로 저절로 나옵니다 (업무 계정 뺌). 수료증 원본은 종이로 묶어 둡니다. '
+      + (kd === '직무' ? '직무교육은 매일 점검에 뜨지 않습니다.' : '명단에 없는 직원은 매일 점검에 뜹니다 (4월 1일부터 · 입사자는 입사 30일 뒤부터).') + '</div>'
     + '<table class="lt"><tr><th style="width:40px">번호</th><th style="width:70px">직책</th><th style="width:80px">성명</th><th>교육명</th><th>교육기관</th><th style="width:50px">시간</th><th style="width:100px">수료일</th><th>메모</th><th style="width:80px"></th></tr>'
     + lines.map(l => { const n = l.short != null ? '' : ++no;
         return l.r
@@ -1039,7 +1077,8 @@ async function drawSafe(){
     + '<input id="sf_hr" placeholder="시간" inputmode="decimal" style="width:60px" value="' + esc(ed.hours == null ? '' : ed.hours) + '">'
     + '<input type="date" id="sf_on" style="width:160px" value="' + esc(ed.done_on || '') + '">'
     + '<input id="sf_me" placeholder="메모" maxlength="200" style="width:160px" value="' + esc(ed.memo || '') + '">'
-    + '<button class="pri" id="sf_save">' + (ed.id ? '고쳐 저장' : '저장') + '</button>' + (ed.id ? '<button id="sf_cancel">그만</button>' : '') + '</div></div>';
+    + '<button class="pri" id="sf_save">' + (ed.id ? '고쳐 저장' : '저장') + '</button>' + (ed.id ? '<button id="sf_cancel">그만</button>' : '') + '</div></div>'
+    + guideBox(kd);
   $('fclose').onclick = () => { SAFE_EDIT = null; FORM = ''; draw(); };
   $('sfprint').onclick = printSafe;
   bindJobBox(); bindWr();
