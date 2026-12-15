@@ -2690,6 +2690,8 @@ window.addEventListener('beforeunload', e => { if (IC_DIRTY) { e.preventDefault(
 //   ① 종료 안내 방법 · 날짜  ② 사후검사 — 정서·사회성 검사 상자에서 저절로  ③ 종료 상담 일 · 방법 · 내용 · 결과
 //   셋이 다 있으면 done (라벨 초록)
 let ES_DOC = null, ES_REQ = 0, ES_DIRTY = false, ES_OPEN = false;
+// 품질평가 「서비스 종결 점검」의 [기록지 ↗] (주소 doc=es) — 그 아동을 불러오면 종결 안내문을 한 번 바로 연다
+let ES_AUTO = (() => { const q = new URLSearchParams(location.search); return q.get('doc') === 'es' ? q.get('c') : null; })();
 function esKey() { return String(year); }
 function esReset() {
   ES_DOC = null; ES_REQ++; ES_DIRTY = false; ES_OPEN = false;
@@ -2705,6 +2707,7 @@ async function esLoad(cid) {
     ES_DOC = (data && data[0]) || null;
   } catch (e) { console.warn('종결 안내문을 불러오지 못했습니다', e); }
   dlDraw();
+  if (ES_AUTO && String(cid) === String(ES_AUTO)) { ES_AUTO = null; setTimeout(() => { if (req === ES_REQ && !ES_OPEN) esOpen(); }, 700); }
 }
 function esPost() {
   // 가장 늦은 「사후」가 있는 검사 묶음

@@ -126,7 +126,7 @@ const KEY_ = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZ
 const sb = window.supabase.createClient(URL_, KEY_, { auth: { storage: nlStore, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
 const $ = id => document.getElementById(id);
 const CAN_SEE = [8, 19];
-const FORMS = [['meet', '정기회의 결과보고서', 'C3.2 · 분기 1회'], ['moni', '모니터링 결과보고서', 'C3.3 · 2 · 4분기', [2, 4]], ['edu', '교육 결과보고서', 'A1 · C3.4 · 1분기(2월 정리)', [1]], ['emo', '정서·사회성 정리', 'D4.1 · 4분기', [4]], ['emer', '비상연락체계', 'A1.3 · 1분기 (직원 저절로)', [1]], ['ledger', '고충·불만 처리 대장', 'B1.2 · C3.1 · 4분기 (1년 전체)', [4]]];
+const FORMS = [['meet', '정기회의 결과보고서', 'C3.2 · 분기 1회'], ['moni', '모니터링 결과보고서', 'C3.3 · 2 · 4분기', [2, 4]], ['edu', '교육 결과보고서', 'A1 · C3.4 · 1분기(2월 정리)', [1]], ['emo', '정서·사회성 정리', 'D4.1 · 4분기', [4]], ['emer', '비상연락체계', 'A1.3 · 1분기 (직원 저절로)', [1]], ['ledger', '고충·불만 처리 대장', 'B1.2 · C3.1 · 4분기 (1년 전체)', [4]], ['endck', '서비스 종결 점검', 'C3.5 · 4분기 (1년 전체)', [4]]];
 const CATS = ['이용자 만족도', '민원사항', '사례공유', '서비스 운영', '교육·공지', '기타'];
 const WD = ['일', '월', '화', '수', '목', '금', '토'];
 let FORM = sessionStorage.getItem('nl_qe_form') || '';
@@ -162,7 +162,7 @@ function attText(list){ return list.map(p => (p.job ? p.job + ' ' : '') + p.name
 function formState(k){
   if (k === 'meet') return MEETS.length ? { ok: true, t: '저장됨 ' + MEETS[0].meet_on.slice(5).replace('-', '/') } : { ok: false, t: '작성 전' };
   if (k === 'moni') return MONI && MONI.id && MONI.year === Y && MONI.half === moHalf() ? { ok: true, t: '저장됨' } : { ok: false, t: '작성 전' };
-  if (k === 'emer' || k === 'ledger') return { ok: true, t: '나무링크에서 저절로' };
+  if (k === 'emer' || k === 'ledger' || k === 'endck') return { ok: true, t: '나무링크에서 저절로' };
   return { ok: false, t: '빈 양식' };
 }
 function draw(){
@@ -188,6 +188,7 @@ function draw(){
   else if (FORM === 'moni') drawMoni();
   else if (FORM === 'emer') drawEmer();
   else if (FORM === 'ledger') drawLedger();
+  else if (FORM === 'endck') drawEndck();
   else if (FORM) { $('tb').innerHTML = '<div class="stop"><button id="fclose">닫기</button></div><div class="note" style="margin-bottom:10px">' + ({
     moni: '2026 하반기 학부모 모니터링(상·하반기 각 1회) — 설문지를 인쇄해 받고, 결과보고서에 정리합니다. 화면에 바로 적는 서식은 다음 차례에 만듭니다.',
     edu: '규정 공유(해마다 1회) · 안전교육(참석 90% 이상) · 인권교육(참석 80% 이상) — 결과보고서와 참석자 서명 명부를 인쇄합니다. 화면에 바로 적는 서식은 다음 차례에 만듭니다.',
@@ -844,9 +845,74 @@ function printEmer(){
   setTimeout(() => { window.print(); document.title = t; }, 150);
 }
 
+/* ---------- 서비스 종결 점검 (C3.5 · 4분기 · 2026-12-15 은정님) ----------
+   대상 = 그 해에 발달재활(사업 2) 수업이 살아 있던 아동 — 그 해 종결 + 재계약(계속) 모두
+   ① 종료 안내 · ③ 종료 상담 = 발달 기록지 「종결 안내문」(nl_dev_docs 종결안내 · doc_key 연도)
+   ② 사후검사 = 정서·사회성 검사(nl_emo_tests) 사후 날짜가 그 해
+   종결 보고서 = nl_dev_docs 종결보고(11-1호 · 그 해) 「작성 끝」
+   보기만 — 고치기는 「기록지 ↗」에서 (주소 doc=es 로 종결 안내문이 바로 열림) */
+let ENDQ = null;
+async function drawEndck(){
+  $('tb').innerHTML = '<div class="dim">불러오는 중…</div>';
+  const y = Y, a = y + '-01-01', z = y + '-12-31';
+  const [tr, dr, er] = await Promise.all([
+    readAll(() => sb.from('nl_therapies').select('id, child_id, started_on, ended_on, end_cat').eq('support_type_id', 2).order('id')),
+    readAll(() => sb.from('nl_dev_docs').select('child_id, doc_type, doc_key, data, done').in('doc_type', ['종결안내', '종결보고']).eq('doc_key', String(y)).order('id')),
+    readAll(() => sb.from('nl_emo_tests').select('child_id, kind, test_on').eq('kind', '사후').gte('test_on', a).lte('test_on', z).order('id'))
+  ]);
+  if (FORM !== 'endck' || y !== Y) return;
+  const e0 = tr.error || dr.error || er.error;
+  if (e0) { $('tb').innerHTML = '<div class="msg err">읽지 못했습니다. ' + esc(e0.message) + '</div>'; return; }
+  const T = {};
+  tr.data.forEach(t => {
+    const st = t.started_on ? String(t.started_on).slice(0, 10) : '', en = t.ended_on ? String(t.ended_on).slice(0, 10) : '';
+    if ((st && st > z) || (en && en < a)) return;          // 그 해에 살아 있던 수업만
+    const o = T[t.child_id] = T[t.child_id] || { live: false, end: '', cat: '' };
+    if (!en || en > z) o.live = true;
+    else if (en > o.end) { o.end = en; o.cat = t.end_cat || ''; }
+  });
+  const ES = {}, RPD = {}, POST = {};
+  dr.data.forEach(d => { if (d.doc_type === '종결안내') ES[d.child_id] = d; else RPD[d.child_id] = d; });
+  er.data.forEach(e => { if (!POST[e.child_id] || e.test_on > POST[e.child_id]) POST[e.child_id] = e.test_on; });
+  const md = d => d ? Number(d.slice(5, 7)) + '/' + Number(d.slice(8, 10)) : '';
+  const rows = Object.keys(T).map(Number).sort((p, q) => p - q).map(id => {
+    const o = T[id], d = (ES[id] && ES[id].data) || {};
+    const n1 = !!(d.notice_how && d.notice_on), n2 = !!POST[id], n3 = !!(d.talk_on && String(d.talk || '').trim());
+    const rp = !!(RPD[id] && RPD[id].done);
+    const miss = [n1 ? '' : '종료 안내', n2 ? '' : '사후검사', n3 ? '' : '종료 상담'].filter(Boolean);
+    return { id, ended: !o.live, end: o.live ? '' : o.end, cat: o.live ? '' : o.cat,
+      n1, n1t: n1 ? esc(d.notice_how) + ' ' + md(d.notice_on) : '', n2, n2t: md(POST[id]), n3, n3t: n3 ? esc(d.talk_how || '') + ' ' + md(d.talk_on) : '',
+      rp, miss, ok: !miss.length };
+  });
+  const ended = rows.filter(r => r.ended), live = rows.filter(r => !r.ended);
+  ENDQ = { y, rows };
+  const okN = l => l.filter(r => r.ok).length;
+  const card = (l, v, hi) => '<div style="background:' + (hi ? '#EAF3DE' : '#F6F2EC') + ';border-radius:8px;padding:10px 12px"><div style="font-size:12px;color:' + (hi ? '#27500A' : 'var(--dim)') + '">' + l + '</div><div style="font-size:20px;font-weight:600;' + (hi ? 'color:#27500A' : '') + '">' + v + '</div></div>';
+  const ck = (on, t) => on ? '<span style="color:#27500A">✓</span> <span style="font-size:12px">' + t + '</span>' : '<span style="color:#c62828;font-weight:600">빈칸</span>';
+  const tbl = (title, list) => !list.length ? '' : '<h3 style="margin:14px 0 6px;font-size:14px">' + title + ' · ' + list.length + '명 (다 갖춤 ' + okN(list) + '명)</h3>'
+    + '<table class="lt"><tr><th>번호</th><th>아동</th><th>' + (list[0].ended ? '종결일 · 사유' : '구분') + '</th><th>① 종료 안내</th><th>② 사후검사</th><th>③ 종료 상담</th><th>종결 보고서 (11-1호)</th><th></th></tr>'
+    + list.map(r => { const k = KMAP[r.id] || {};
+        const mk = r.ended ? r.end.slice(0, 7) : y + '-12';
+        return '<tr' + (r.ok ? '' : ' style="background:#FFF6F3"') + '><td>' + r.id + '</td><td>' + esc(k.name || '') + '</td>'
+          + '<td>' + (r.ended ? md(r.end) + (r.cat ? ' · ' + esc(r.cat) : '') : '재계약 (계속)') + '</td>'
+          + '<td>' + ck(r.n1, r.n1t) + '</td><td>' + ck(r.n2, r.n2t) + '</td><td>' + ck(r.n3, r.n3t) + '</td>'
+          + '<td>' + (r.rp ? '<span style="color:#27500A">작성 끝</span>' : '<span style="color:var(--dim)">작성 전</span>') + '</td>'
+          + '<td><a href="record-develop.html?c=' + r.id + '&m=' + mk + '&doc=es" target="_blank" style="font-size:12px;white-space:nowrap">기록지 ↗</a></td></tr>'; }).join('')
+    + '</table>';
+  $('tb').innerHTML = '<div class="stop"><span class="note">' + y + '년 발달재활 아동 ' + rows.length + '명</span><button id="ekre">다시 읽기</button><button id="fclose">닫기</button></div>'
+    + '<div class="note" style="margin-bottom:10px">평가자는 종결 아동 가운데 몇 명을 골라 ① 종료 안내 · ② 사후검사 · ③ 종료 상담이 다 있는지 봅니다. 재계약 아동도 종료 절차를 거친 뒤 다시 초기상담을 합니다. 빈칸은 「기록지 ↗」에서 적어 주세요 (종결 안내문이 바로 열립니다).</div>'
+    + '<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:6px">'
+    + card('종결 아동', ended.length + '명') + card('종결 아동 · 다 갖춤', okN(ended) + '명', true)
+    + card('재계약 아동', live.length + '명') + card('재계약 아동 · 다 갖춤', okN(live) + '명') + '</div>'
+    + tbl('그 해 종결한 아동', ended) + tbl('계속 다니는 아동 (재계약)', live)
+    + (rows.length ? '' : '<div class="note">' + y + '년 발달재활 아동이 없습니다.</div>');
+  $('fclose').onclick = () => { FORM = ''; draw(); };
+  $('ekre').onclick = drawEndck;
+}
+
 /* ---------- 고충 · 불만 처리 대장 (B1.2 · C3.1 · 4분기 · 2026-12-15) ----------
    그 해 1~12월 업무일지(nl_work_notes) 학부모 민원 = 이용자 · 치료사 민원 = 제공인력
-   처리일 done_on(「끝」 누를 때 저절로) · 결과 회신 reply_how · reply_on · 낸 사람(선생님) from_name
+   처리일 done_on(「끝」 누를 때 저절로) · 결과 회신 reply_how · reply_on · 민원인(선생님) from_name
    빠진 칸은 빨갛게 — 이 화면에서 채울 수 있음 (지난 민원용) */
 const RHOW = ['문자', '대면', '전화', '서명'];
 let LED = null;
@@ -860,17 +926,17 @@ async function drawLedger(){
   drawLedgerTb();
 }
 function ledWho(n){ if (n.kind === '학부모 민원') return n.child_id != null && KMAP[n.child_id] ? initial(KMAP[n.child_id].name) + ' 보호자 (' + n.child_id + '번)' : '보호자'; return n.from_name ? n.from_name + ' 선생님' : ''; }
-function ledMiss(n){ const m = []; if (n.state !== '끝') m.push('끝 아님'); if (!n.result) m.push('처리 내용'); if (!n.done_on) m.push('처리일'); if (!n.reply_how || !n.reply_on) m.push('회신'); if (n.kind === '치료사 민원' && !n.from_name) m.push('낸 사람'); return m; }
+function ledMiss(n){ const m = []; if (n.state !== '끝') m.push('끝 아님'); if (!n.result) m.push('처리 내용'); if (!n.done_on) m.push('처리일'); if (!n.reply_how || !n.reply_on) m.push('회신'); if (n.kind === '치료사 민원' && !n.from_name) m.push('민원인'); return m; }
 function drawLedgerTb(){
   const L = LED || [], bad = L.filter(n => ledMiss(n).length).length;
   const nP = L.filter(n => n.kind === '학부모 민원').length, nT = L.length - nP;
   $('tb').innerHTML = '<div class="stop"><span class="note">' + Y + '년 1~12월 · 이용자 ' + nP + '건 · 제공인력 ' + nT + '건</span><button class="pri" id="ldprint">인쇄</button><button id="fclose">닫기</button></div>'
     + '<div class="note" style="margin-bottom:8px">업무일지(할 일 목록)의 학부모 · 치료사 민원이 저절로 들어갑니다. ' + (bad ? '<b style="color:#c62828">빈 칸이 있는 민원 ' + bad + '건 — 인쇄 전에 채워 주세요.</b>' : '모든 칸이 채워져 있습니다.')
     + (nP ? '' : ' <b style="color:#c62828">이용자 불만 · 건의가 한 건도 없으면 C3.1은 0점입니다.</b>') + '</div>'
-    + (L.length ? '<table class="lt"><tr><th>연번</th><th>구분</th><th>접수일</th><th>낸 사람</th><th>내용</th><th>처리 내용</th><th>처리일</th><th>결과 회신</th></tr>'
+    + (L.length ? '<table class="lt"><tr><th>연번</th><th>구분</th><th>접수일</th><th>민원인</th><th>내용</th><th>처리 내용</th><th>처리일</th><th>결과 회신</th></tr>'
       + L.map((n, i) => { const m = ledMiss(n), red = 'style="background:#FCEFEA"';
         return '<tr' + (m.length ? ' title="빈 칸: ' + esc(m.join(', ')) + '"' : '') + '><td>' + (i + 1) + '</td><td>' + (n.kind === '학부모 민원' ? '이용자' : '제공인력') + '</td><td>' + esc(n.note_date.slice(5).replace('-', '/')) + '</td>'
-          + '<td ' + (m.indexOf('낸 사람') >= 0 ? red : '') + '>' + (n.kind === '치료사 민원' ? '<input data-lf="' + n.id + '" value="' + esc(n.from_name || '') + '" placeholder="선생님 이름" style="width:110px">' : esc(ledWho(n))) + '</td>'
+          + '<td ' + (m.indexOf('민원인') >= 0 ? red : '') + '>' + (n.kind === '치료사 민원' ? '<input data-lf="' + n.id + '" value="' + esc(n.from_name || '') + '" placeholder="선생님 이름" style="width:110px">' : esc(ledWho(n))) + '</td>'
           + '<td style="white-space:pre-wrap;max-width:260px">' + esc(n.content) + '</td>'
           + '<td ' + (!n.result || n.state !== '끝' ? red : '') + ' style="white-space:pre-wrap;max-width:260px">' + esc(n.result || '') + (n.state !== '끝' ? '<div style="color:#c62828;font-size:12px">상태: ' + esc(n.state || '접수') + ' (할 일 목록에서 「끝」)</div>' : '') + '</td>'
           + '<td ' + (!n.done_on ? red : '') + '><input type="date" data-ld="' + n.id + '" value="' + esc(n.done_on || '') + '" style="width:140px"></td>'
@@ -896,7 +962,7 @@ function printLedger(){
   const pad = Array.from({ length: Math.max(0, 8 - L.length) }, () => '<tr><td style="height:9mm"></td>' + '<td></td>'.repeat(9) + '</tr>').join('');
   $('pr').innerHTML = '<div class="pp pland"><h2>고충 · 불만 처리 대장 (' + Y + '년)</h2>'
     + '<div style="font-size:9.5pt;margin-bottom:4px">기관명 : ' + esc(o.org) + '　　기간 : ' + Y + '. 1. 1. ~ ' + Y + '. 12. 31.　　구분 — 이용자(보호자) · 제공인력</div>'
-    + '<table class="lg2"><tr><th style="width:4%">연번</th><th style="width:6%">구분</th><th style="width:6%">접수일</th><th style="width:11%">낸 사람</th><th>내용</th><th>처리 내용</th><th style="width:6%">처리일</th><th style="width:9%">결과 회신</th><th style="width:6%">담당</th><th style="width:6%">센터장</th></tr>' + rows + pad + '</table>'
+    + '<table class="lg2"><tr><th style="width:4%">연번</th><th style="width:6%">구분</th><th style="width:6%">접수일</th><th style="width:11%">민원인</th><th>내용</th><th>처리 내용</th><th style="width:6%">처리일</th><th style="width:9%">결과 회신</th><th style="width:6%">담당</th><th style="width:6%">센터장</th></tr>' + rows + pad + '</table>'
     + '<div style="font-size:8.5pt;margin-top:4px">· 처리 기한 — 접수한 날부터 15일 안 (운영규정 제18 · 19조) · 결과 회신 — 문자는 발송 내용을 붙이고, 서명은 결과 안내서를 붙인다.</div>'
     + '<div class="lg"><img src="img/nl-logo.png" alt=""></div></div>';
   const t = document.title; document.title = Y + ' 고충 불만 처리 대장';
