@@ -960,10 +960,13 @@ function drawDuty(){
   if (!DUTY_META.to) DUTY_META.to = Y + '-12-31';
   if (!DUTY_META.writer) DUTY_META.writer = ME_NAME || '';
   const g = dutyGroups();
-  $('tb').innerHTML = '<div class="stop"><span class="note">작성일</span><input type="date" id="dyon" value="' + DUTY_ON + '" style="width:160px">'
-    + '<span class="note">작성자</span><input id="dywr" value="' + esc(DUTY_META.writer) + '" style="width:120px">'
-    + '<span class="note">적용 기간</span><input type="date" id="dyfr" value="' + DUTY_META.from + '" style="width:160px"><span class="note">~</span><input type="date" id="dyto" value="' + DUTY_META.to + '" style="width:160px">'
-    + '<button id="dyauto">성명 — 직원 정보로 다시 채우기</button><button id="dysave">' + (DUTY_DIRTY ? '저장 전' : (DUTY_SAVED ? '✓ 저장됨' : '저장 전')) + '</button><button class="pri" id="dyprint">인쇄</button><button id="fclose">닫기</button></div>'
+  $('tb').innerHTML = '<div style="display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 16px;margin-bottom:10px">'
+    + '<label class="dyf"><span>작성일</span><input type="date" id="dyon" value="' + DUTY_ON + '" style="width:160px"></label>'
+    + '<label class="dyf"><span>작성자</span><input id="dywr" value="' + esc(DUTY_META.writer) + '" style="width:120px"></label>'
+    + '<label class="dyf"><span>적용 기간</span><span style="display:flex;align-items:center;gap:6px"><input type="date" id="dyfr" value="' + DUTY_META.from + '" style="width:160px"><span>~</span><input type="date" id="dyto" value="' + DUTY_META.to + '" style="width:160px"></span></label>'
+    + '<span style="flex:1"></span>'
+    + '<span style="display:flex;gap:6px;white-space:nowrap"><button id="dyauto" style="white-space:nowrap">성명 다시 채우기</button><button id="dysave" style="white-space:nowrap">' + (DUTY_DIRTY ? '저장 전' : (DUTY_SAVED ? '✓ 저장됨' : '저장 전')) + '</button><button class="pri" id="dyprint" style="white-space:nowrap">인쇄</button><button id="fclose" style="white-space:nowrap">닫기</button></span></div>'
+    + '<style>.dyf{display:flex;flex-direction:column;gap:3px;font-size:12px;color:#8a7f74;white-space:nowrap}.dyf>span:first-child{font-weight:600}</style>'
     + '<div class="note" style="margin-bottom:8px">직원 이름은 나무링크 직원 정보(재직자)에서 저절로 들어갑니다. 업무 계정(데스크 · 행정 업무용)과 퇴사자는 넣지 않습니다. 담당 업무는 직책마다 한 번 적고 저장하면 내년에도 그대로 쓰입니다.</div>'
     + '<table class="lt"><tr><th style="width:80px">직책</th><th style="width:28%">성명</th><th>담당 업무</th></tr>'
     + DUTY_JOBS.map(j => '<tr><td>' + j + '</td><td><textarea class="dyna" data-j="' + j + '" placeholder="없음" style="width:100%;min-height:70px">' + esc(dutyNameText(j, g)) + '</textarea></td>'
