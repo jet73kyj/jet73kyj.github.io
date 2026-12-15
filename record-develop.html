@@ -4663,16 +4663,20 @@ $('pw').addEventListener('keydown', e => { if (e.key === 'Enter') $('btn').click
 //   종이 원본은 따로 보관 · 인쇄에는 안 나옴 · 기록지 저장(DIRTY)과 따로 저장 (이 상자의 「검사 저장」)
 // ─────────────────────────────────────────────
 let EMO = {}, EMO_CID = null, EMO_DIRTY = false, EMO_SAVING = false, EMO_REQ = 0;
-let EMO_TOOLS = null, EMO_TAB = {}, EMO_SC = {}, EMO_VD = {};
+let EMO_TOOLS = null, EMO_TAB = {}, EMO_SC = {}, EMO_VD = {}, EMO_THS = null;
 async function emoTools() {
   if (EMO_TOOLS) return EMO_TOOLS;
-  const [t, a, i, g] = await Promise.all([
+  const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+  const [t, a, i, g, th] = await Promise.all([
     sb.from('nl_emo_tools').select('*').order('id'),
     sb.from('nl_emo_tool_areas').select('*').order('tool_id').order('sort_no'),
     sb.from('nl_emo_tool_items').select('*').order('area_id').order('sort_no'),
-    sb.from('nl_emo_tool_grades').select('*').order('tool_id').order('sort_no')
+    sb.from('nl_emo_tool_grades').select('*').order('tool_id').order('sort_no'),
+    sb.from('nl_therapists').select('id, name, role, active, left_on').order('id')
   ]);
-  const er = t.error || a.error || i.error || g.error; if (er) throw er;
+  const er = t.error || a.error || i.error || g.error || th.error; if (er) throw er;
+  // 검사자 = 재직 중인 치료사 (퇴사일이 지났거나 재직 꺼진 분은 뺌)
+  EMO_THS = (th.data || []).filter(x => x.role === '치료사' && x.active !== false && (!x.left_on || String(x.left_on).slice(0, 10) >= today)).map(x => x.id);
   const T = {};
   (t.data || []).forEach(x => { T[x.id] = Object.assign({ areas: [], grades: [] }, x); });
   const A = {};
@@ -4713,7 +4717,8 @@ async function emoLoad(cid) {
   }
 }
 function emoThOpts(sel) {
-  const ids = Object.keys(THERAPISTS);
+  const ids = (EMO_THS || Object.keys(THERAPISTS).map(Number)).map(String);
+  if (sel && !ids.includes(String(sel)) && THERAPISTS[sel]) ids.push(String(sel));   // 이미 적힌 검사자는 그 줄에만
   return '<option value="">—</option>' + ids.map(k => '<option value="' + k + '"' + (String(sel) === String(k) ? ' selected' : '') + '>' + esc(THERAPISTS[k]) + '</option>').join('');
 }
 function emoRow(n, k) { const g = (EMO[n] = EMO[n] || {}); return (g[k] = g[k] || { ans: {}, res: {} }); }
@@ -4731,8 +4736,8 @@ function emoDraw() {
     const r = tab === '사전' ? pre : post, tool = emoToolOf(n);
     const lockTool = emoHasData(post);
     h += '<div class="emo-set" data-set="' + n + '">' + (sets.length > 1 ? '<div class="emo-sn">' + n + '번째 검사</div>' : '')
-      + '<div class="emo-tabs">' + ['사전', '사후'].map(k => '<button type="button" class="emo-tab' + (tab === k ? ' on' : '') + '" data-tab="' + k + '">' + k + ' 평가'
-        + (emoHasData(emoRow(n, k)) ? ' ✓' : '') + '</button>').join('') + '</div>'
+      + '<div class="emo-wrap"><div class="emo-tabs">' + ['사전', '사후'].map(k => '<button type="button" class="emo-tab' + (tab === k ? ' on' : '') + '" data-tab="' + k + '"><span class="emo-tl">' + k + ' 평가</span>'
+        + (emoHasData(emoRow(n, k)) ? '<span class="emo-ck">✓</span>' : '') + '</button>').join('') + '</div><div class="emo-body">'
       + '<div class="emo-top">'
       + '<label>검사 도구 ' + (tab === '사전'
         ? '<select class="emo-tool"' + (lockTool ? ' disabled title="사후 평가를 이미 적어 도구를 바꿀 수 없습니다"' : '') + '><option value="">— 고르세요 —</option>'
@@ -4749,7 +4754,7 @@ function emoDraw() {
         + ['향상', '유지', '저하'].map(x => '<button type="button" class="emo-v' + (v === x ? ' on' : '') + '" data-v="' + x + '">' + x + '</button>').join('')
         + '<span class="emo-note">' + sug + (vd.suggest && v && v !== vd.suggest ? ' · <b style="color:#c62828">제안과 다름</b>' : '') + '</span></div>';
     }
-    h += '</div>';
+    h += '</div></div></div>';
   });
   h += '<div class="emo-foot"><button type="button" id="emoAdd" class="emo-btn">＋ 새 검사 묶음</button><span id="emoMsg" class="emo-msg"></span>'
     + '<button type="button" id="emoSave" class="emo-btn emo-pri">' + (EMO_DIRTY ? '검사 저장 전' : '✓ 검사 저장됨') + '</button></div></div>';
@@ -4887,9 +4892,15 @@ async function emoSave() {
   st.textContent = '#emoBox .emo-card{background:#fff;border:1px solid #E6DCCF;border-left:3px solid #8FB39A;border-radius:0;padding:12px 14px;margin:0 0 12px;font-size:13px}'
     + '#emoBox .emo-head{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;margin-bottom:8px}#emoBox .emo-sub{font-size:12px;color:#8a817a}'
     + '#emoBox .emo-set{margin-bottom:12px;border-top:1px solid #EFE8DF;padding-top:8px}#emoBox .emo-sn{font-size:12px;color:#6b5a48;margin:4px 0}'
-    + '#emoBox .emo-tabs{display:flex;gap:0;border-bottom:1px solid #E6DCCF;margin-bottom:8px}'
-    + '#emoBox button.emo-tab{width:auto !important;margin:0 !important;padding:6px 16px !important;font-size:13px !important;border:none !important;border-bottom:2px solid transparent !important;background:none !important;color:#8a817a !important;cursor:pointer;border-radius:0 !important}'
-    + '#emoBox button.emo-tab.on{color:#B07A4A !important;border-bottom-color:#B07A4A !important;font-weight:600}'
+    // 사전 · 사후 라벨 — 상자 오른쪽 옆면 세로 글씨 (좁은 화면은 위쪽 가로)
+    + '#emoBox .emo-wrap{display:flex;flex-direction:row-reverse;align-items:flex-start;gap:0}'
+    + '#emoBox .emo-body{flex:1;min-width:0;border:1px solid #E6DCCF;padding:10px 12px;min-height:240px}'
+    + '#emoBox .emo-tabs{display:flex;flex-direction:column;gap:4px;padding-top:12px}'
+    + '#emoBox button.emo-tab{width:34px !important;margin:0 !important;padding:12px 0 !important;font-size:13px !important;writing-mode:vertical-rl;letter-spacing:2px;border:1px solid #E6DCCF !important;border-left:none !important;background:#F6F2EC !important;color:#8a817a !important;cursor:pointer;border-radius:0 8px 8px 0 !important;display:flex;align-items:center;gap:6px}'
+    + '#emoBox button.emo-tab.on{background:#B07A4A !important;border-color:#B07A4A !important;color:#fff !important;font-weight:600}'
+    + '#emoBox .emo-ck{writing-mode:horizontal-tb;font-size:12px}'
+    + '@media (max-width:640px){#emoBox .emo-wrap{flex-direction:column}#emoBox .emo-tabs{flex-direction:row;padding-top:0;order:-1}'
+    + '#emoBox button.emo-tab{width:auto !important;writing-mode:horizontal-tb;padding:6px 14px !important;border:1px solid #E6DCCF !important;border-bottom:none !important;border-radius:8px 8px 0 0 !important;letter-spacing:0}}'
     + '#emoBox .emo-top{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-bottom:8px}#emoBox .emo-top label{display:flex;gap:6px;align-items:center}'
     + '#emoBox .emo-top select,#emoBox .emo-top input{width:auto !important;margin:0 !important;padding:4px 6px;font:inherit;font-size:13px;border:1px solid #DDD6CE;border-radius:6px}'
     + '#emoBox .emo-area{margin:6px 0}#emoBox .emo-ah{display:flex;gap:8px;align-items:baseline;background:#F6F2EC;padding:5px 8px}#emoBox .emo-cnt{margin-left:auto;font-size:12px;color:#6b5a48}'
