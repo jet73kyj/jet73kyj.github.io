@@ -64,7 +64,8 @@
 <script src="nl-survey.js"></script>
 <script>
 /* 링크로 여는 모니터링 설문 (앱을 쓰지 않는 집 · 2026-12-15)
-   주소 survey.html?k=열쇠 · 열쇠 하나에 한 번만 · 로그인하지 않음 · 누가 답했는지 저장하지 않음 */
+   주소 survey.html?k=열쇠 · 열쇠 하나에 한 번만 · 로그인하지 않음 · 누가 답했는지 저장하지 않음
+   발달재활 아동마다 링크 하나 (형제도 아이마다) · 아이 이름은 가운데를 가려 보여 줌 (child_label) */
 const URL_ = 'https://mrezaqgfyvgdtukzkidb.supabase.co';
 const KEY_ = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1yZXphcWdmeXZnZHR1a3praWRiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE3MjMxNjEsImV4cCI6MjA5NzI5OTE2MX0.xNWlRG9XajOg4cE6SgeVne8kFiO8ZiQCatJHRymT6nc';
 const sb = window.supabase.createClient(URL_, KEY_, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
@@ -81,7 +82,7 @@ function show(big, t) { $('app').innerHTML = '<div class="box done"><div class="
   if (r.st === '답함') return show('✓', '이미 답해 주셨습니다.\n고맙습니다.');
   if (r.st === '마감') return show('', '설문이 마감되었습니다.\n고맙습니다.');
   $('app').innerHTML = '<div class="box"><h1>' + esc(r.title) + '</h1><div class="sub">자라는나무 아동발달센터 서비스를 더 좋게 하기 위한 설문입니다.\n'
-    + '이름을 적지 않으며, 누가 답했는지는 저장하지 않습니다. 3분쯤 걸립니다.' + (r.close_on ? '\n마감: ' + esc(r.close_on) : '') + '</div></div>'
+    + (r.child_label ? esc(r.child_label) + ' 아동 수업을 생각하며 답해 주세요.\n' : '') + '이름을 적지 않으며, 누가 답했는지는 저장하지 않습니다. 3분쯤 걸립니다.' + (r.close_on ? '\n마감: ' + esc(r.close_on) : '') + '</div></div>'
     + '<div class="box" id="sv"></div>';
   $('app').querySelector('.sub').style.whiteSpace = 'pre-wrap';
   NLSurvey.render($('sv'), async a => {

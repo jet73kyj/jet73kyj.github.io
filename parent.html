@@ -895,46 +895,61 @@ function waitPopClear() {
   });
 }
 // ── 모니터링 설문 (품질평가 · 2026-12-15) ─────────────────
-// 센터가 설문을 열면, 아직 답하지 않은 집에 들어올 때마다 뜬다 (「나중에」를 누르면 다음에 다시)
-// 누가 답했는지는 저장하지 않는다 — 「답함」 표시만 따로 남아 한 집에 한 번
+// 대상은 발달재활 아동 — 형제가 모두 발달재활이면 아이마다 한 번씩 (서버가 아이 목록을 줌)
+// 센터가 설문을 열면, 아직 답하지 않은 아이가 있는 집에 들어올 때마다 뜬다 (「나중에」를 누르면 다음에 다시)
+// 누가 답했는지는 저장하지 않는다 — 「답함」 표시(아이마다)만 따로 남아 한 아이에 한 번
 async function showSurvey() {
   if (!window.NLSurvey) return;
   const { data, error } = await sb.rpc('nl_survey_open_app');
   if (error || !data || !data.length) return;
-  const r = data[0];
+  const list = data;
   await waitPopClear();
   const w = document.createElement('div');
   w.className = 'popwrap';
+  const box = () => w.querySelector('.popbox');
+  const kname = r => esc(r.child_name || '') + ' 아동';
   w.innerHTML = '<div class="popbox">'
     + '<div class="poptag">모니터링 설문</div>'
-    + '<div class="poptitle">' + esc(r.title) + '</div>'
-    + '<div class="popbody">자라는나무 서비스를 더 좋게 하기 위한 설문입니다.\n이름을 적지 않으며, 누가 답했는지는 저장하지 않습니다.\n3분쯤 걸립니다.' + (r.close_on ? '\n마감: ' + esc(r.close_on) : '') + '</div>'
-    + '<div id="svBox"></div>'
+    + '<div class="poptitle">' + esc(list[0].title) + '</div>'
+    + '<div class="popbody">자라는나무 서비스를 더 좋게 하기 위한 설문입니다.\n대상: ' + list.map(kname).join(' · ')
+    + (list.length > 1 ? '\n발달재활을 받는 아이마다 한 번씩 답해 주세요.' : '')
+    + '\n이름을 적지 않으며, 누가 답했는지는 저장하지 않습니다.\n아이 한 명에 3분쯤 걸립니다.' + (list[0].close_on ? '\n마감: ' + esc(list[0].close_on) : '') + '</div>'
     + '<button class="fixbtn" id="svGo">지금 답하기</button>'
     + '<button class="fixbtn gray" id="svLater">나중에</button>'
     + '</div>';
   document.body.appendChild(w);
-  $('svLater').onclick = () => {
+  const later = () => {
     const n = w.querySelectorAll('.sv-o button.on').length + [...w.querySelectorAll('.nlsv textarea')].filter(t => t.value.trim()).length;
     if (n && !confirm('고르신 답은 저장되지 않습니다. 닫을까요?\n(다음에 앱을 열면 다시 답하실 수 있습니다)')) return;
     w.remove();
   };
-  $('svGo').onclick = () => {
-    $('svGo').remove(); $('svLater').textContent = '닫기 (나중에 다시)';
-    w.querySelector('.popbody').style.display = 'none';
-    w.querySelector('.popbox').style.maxWidth = '560px';
-    w.querySelector('.popbox').style.maxHeight = '90vh';
+  $('svLater').onclick = later;
+  const one = i => {
+    const r = list[i];
+    box().style.maxWidth = '560px';
+    box().style.maxHeight = '90vh';
+    box().innerHTML = '<div class="poptag">모니터링 설문' + (list.length > 1 ? ' · ' + (i + 1) + '/' + list.length : '') + '</div>'
+      + '<div class="poptitle">' + kname(r) + '</div>'
+      + '<div id="svBox"></div>'
+      + '<button class="fixbtn gray" id="svLater">닫기 (나중에 다시)</button>';
+    $('svLater').onclick = later;
     NLSurvey.render($('svBox'), async a => {
-      const { data: m, error: e } = await sb.rpc('nl_survey_submit_app', { p_round: r.round_id, p_answers: a });
+      const { data: m, error: e } = await sb.rpc('nl_survey_submit_app', { p_round: r.round_id, p_answers: a, p_child: r.child_id });
       if (e) return '보내지 못했습니다. ' + (e.message || '');
       if (m !== '받았습니다') return m || '보내지 못했습니다.';
-      w.querySelector('.popbox').innerHTML = '<div class="poptag">모니터링 설문</div><div class="poptitle">보내 주셔서 고맙습니다</div>'
-        + '<div class="popbody">주신 의견은 서비스를 고치는 데 쓰겠습니다.</div><button class="fixbtn" id="svEnd">닫기</button>';
+      const nx = list[i + 1];
+      box().innerHTML = '<div class="poptag">모니터링 설문</div><div class="poptitle">' + kname(r) + ' 설문을 받았습니다</div>'
+        + '<div class="popbody">' + (nx ? '이어서 ' + kname(nx) + ' 설문도 부탁드립니다.' : '주신 의견은 서비스를 고치는 데 쓰겠습니다.') + '</div>'
+        + (nx ? '<button class="fixbtn" id="svNext">' + kname(nx) + ' 설문 하기</button><button class="fixbtn gray" id="svEnd">나중에</button>'
+              : '<button class="fixbtn" id="svEnd">닫기</button>');
+      if (nx) $('svNext').onclick = () => one(i + 1);
       $('svEnd').onclick = () => w.remove();
+      box().scrollTop = 0;
       return true;
     });
-    w.querySelector('.popbox').scrollTop = 0;
+    box().scrollTop = 0;
   };
+  $('svGo').onclick = () => one(0);
 }
 
 async function showSchool() {
