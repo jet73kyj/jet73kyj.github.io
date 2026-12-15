@@ -578,6 +578,13 @@ async function svLoad(){
   SV = { round, answers: an.data.map(x => x.answers), tot: rows.length, appN: rows.length - noApp.length, noApp, links, done };
   svDraw();
 }
+// 시작 단추는 보고 있는 반기가 지금 반기일 때만 (상반기 1~6월 · 하반기 7~12월) — 미리 시작하면 그 반기 저절로 시작이 막힘
+function svNowHalf(){ const ty = Number(TODAY.slice(0, 4)), th = Number(TODAY.slice(5, 7)) <= 6 ? 1 : 2; return Y === ty && moHalf() === th; }
+function svHalfNote(){
+  const ty = Number(TODAY.slice(0, 4)), th = Number(TODAY.slice(5, 7)) <= 6 ? 1 : 2, h = moHalf();
+  if (Y < ty || (Y === ty && h < th)) return '지난 반기라 설문을 시작할 수 없습니다.';
+  return '이 반기 설문은 ' + Y + '년 ' + (h === 1 ? '6월 1일' : '11월 1일') + ' 아침에 저절로 시작됩니다. 지금은 시작할 수 없습니다 (그 반기 안에서만 시작 단추가 보입니다).';
+}
 function svDraw(){
   const box = $('svPanel'); if (!box || !SV) return;
   const R = SV.round, hn = moHalf() === 1 ? '상반기' : '하반기';
@@ -589,7 +596,9 @@ function svDraw(){
   if (!R) {
     const d = new Date(Date.now() + 9 * 3600e3 + 14 * 864e5).toISOString().slice(0, 10);
     h += '<div class="note" style="margin:8px 0">대상은 발달재활 아동 ' + tot + '명입니다 (형제도 아이마다 따로). 학부모 앱을 쓰는 ' + SV.appN + '명은 앱 알림, 앱을 쓰지 않는 ' + SV.noApp.length + '명은 카톡 링크로 받습니다. 6월 1일 · 11월 1일 아침에는 저절로 시작되고, 7일째 아침에 아직 안 한 아동 보호자께 앱 알림이 한 번 더 갑니다. 응답은 누가 답했는지 없이 저장됩니다.</div>'
-      + (MONI && MONI.id && !SV.force
+      + (!svNowHalf()
+        ? '<div class="note">' + svHalfNote() + '</div>'
+        : MONI && MONI.id && !SV.force
         ? '<div class="note">이번 반기 결과보고서가 이미 저장되어 있어 설문 단추를 감췄습니다 (다른 방법으로 조사함). <a href="#" id="svForce">그래도 학부모 설문 시작</a></div>'
         : '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">마감일 <input type="date" id="svClose" value="' + d + '" style="width:170px"><button class="pri" id="svStart">학부모 모니터링 요청 (앱 알림)</button><span class="msg" id="svMsg"></span></div>');
   } else {
