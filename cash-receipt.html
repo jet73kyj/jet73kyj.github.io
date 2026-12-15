@@ -197,7 +197,6 @@
     <input id="q" type="search" placeholder="아동 이름" style="width:150px;">
     <button id="load">불러오기</button>
     <span class="vseg"><button type="button" id="vList">발행 리스트</button><button type="button" id="vCard">아동별 내역</button></span>
-    <button type="button" id="xls">엑셀로 저장</button>
     <span class="allsum" id="allsum"></span>
   </div>
 
@@ -699,28 +698,7 @@ async function setIssued(cid, box) {
     alert('발행 완료 표시를 저장하지 못했습니다.\n' + (e.message || e));
   }
 }
-async function saveXlsx() {
-  if (!PAYS.length) { alert('먼저 불러오기를 눌러 주세요.'); return; }
-  if (!window.XLSX) {
-    await new Promise((ok, no) => { const sc = document.createElement('script');
-      sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); })
-      .catch(() => {});
-    if (!window.XLSX) { alert('엑셀 도구를 불러오지 못했습니다.'); return; }
-  }
-  const y = $('year').value;
-  const rows = [['구분', '번호', '아동명', '생년월일', '현금영수증', '연락처', '메모', '연간 현금영수증 금액', '발행 완료', '발행일', '발행번호']];
-  const order = LASTIDS.filter(id => !isEnded(id)).concat(LASTIDS.filter(id => isEnded(id)));
-  order.forEach(id => {
-    const c = NAMES[id] || {}, rec = RECS[id] || {}, g = LASTBY[id];
-    rows.push([isEnded(id) ? '종결' : '진행 중', Number(id), c.name || '', bd6(c.birth), rec.id_no ? (rec.id_kind || '') : '', rec.id_no ? idFmt(rec.id_kind, rec.id_no) : '',
-               rec.memo || '', g.bank, rec.issued_on ? 'O' : '', rec.issued_on || '', rec.receipt_no || '']);
-  });
-  const ws = XLSX.utils.aoa_to_sheet(rows);
-  ws['!cols'] = [{ wch: 7 }, { wch: 6 }, { wch: 10 }, { wch: 9 }, { wch: 9 }, { wch: 15 }, { wch: 20 }, { wch: 14 }, { wch: 8 }, { wch: 11 }, { wch: 14 }];
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, y + '년');
-  XLSX.writeFile(wb, '현금영수증 발행 리스트 ' + y + '.xlsx');
-}
+// 엑셀로 저장은 뺐음 (2026-12-15 은정님 — 개인정보)
 function setView(v) {
   VIEW = v;
   $('vCard').classList.toggle('on', v === 'card'); $('vList').classList.toggle('on', v === 'list');
@@ -805,7 +783,6 @@ $('year').onchange = () => {
 $('filt').onchange = () => { if (PAYS.length) render(); };
 $('vList').onclick = () => setView('list');
 $('vCard').onclick = () => setView('card');
-$('xls').onclick = saveXlsx;
 $('vCard').classList.toggle('on', VIEW === 'card'); $('vList').classList.toggle('on', VIEW === 'list');
 $('q').addEventListener('input', () => { if (PAYS.length) render(); });
 
