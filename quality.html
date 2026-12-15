@@ -181,8 +181,6 @@ function draw(){
     + '<div class="row"><button id="pv">‹</button><span class="per">' + Y + '년 ' + Q + '분기</span><button id="nx">›</button></div>'
     + '<div class="row"><span class="note">정기회의 아동 이름은 「김○○」로 나옵니다</span><button id="fscore"' + (FORM === 'score' ? ' class="pri"' : '') + '>배점표</button></div></div></div>'
     + '<div class="fgrid" style="grid-template-columns:repeat(' + Math.min(FS.length, 4) + ', minmax(0,1fr))">' + cards + '</div>'
-    + (Q === 1 && Y >= 2027 ? '<div class="note" style="background:#FBF5EE;border:1px solid #F0E4D6;border-radius:8px;padding:7px 12px;margin:-4px 0 14px">'
-      + '<b>법정의무교육</b> — 점수 없음 · 직무교육 10시간에 넣지 않음 (B2.2에서 빼라고 되어 있음) (' + Y + ')</div>' : '')
     + (FORM ? '<div class="card"><div id="tb"></div></div>' : '<div class="note" style="text-align:center">작성할 서식을 눌러 주세요.</div>');
   $('pv').onclick = () => { if (!leaveOk()) return; Q--; if (Q < 1) { Q = 4; Y--; } SH = null; DIRTY.clear(); loadMeet(); };
   $('nx').onclick = () => { if (!leaveOk()) return; Q++; if (Q > 4) { Q = 1; Y++; } SH = null; DIRTY.clear(); loadMeet(); };
@@ -1139,7 +1137,7 @@ function matRows(k, pr){
       h += '<td' + (l.off ? ' style="color:#8A817A"' : '') + '>' + esc(l.sj) + (e.sh && !l.off ? ' <span style="color:#8A817A">(' + e.sh[e.subj.indexOf(l.sj)] + '시간)</span>' : '') + '</td>';
       if (l.r) h += '<td>' + esc(l.r.course) + '</td><td>' + esc(l.r.org || '') + '</td><td style="' + c + '">' + esc(l.r.hours == null ? '' : l.r.hours) + '</td><td style="' + c + '">' + esc(pr ? l.r.done_on.replace(/-/g, '. ') + '.' : l.r.done_on) + '</td><td>' + esc(l.r.memo || '') + '</td>'
         + (pr ? '' : '<td style="white-space:nowrap"><button class="sfed" data-id="' + l.r.id + '">고치기</button> <button class="sfdel" data-id="' + l.r.id + '">✕</button></td>');
-      else h += pr ? '<td></td><td></td><td></td><td></td><td style="' + c + '">미이수</td>' : '<td colspan="5" style="color:#c62828">미이수</td><td></td>';
+      else h += pr ? '<td></td><td></td><td></td><td></td><td style="' + c + '">미이수</td>' : '<td style="color:#c62828">미이수</td><td></td><td></td><td></td><td></td><td></td>';
       h += '</tr>'; });
   });
   return h;
