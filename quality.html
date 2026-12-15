@@ -942,8 +942,12 @@ async function loadDuty(){
     DUTY_SAVED = !!(data && data.length);
   } catch (e) {}
 }
+function dutyM1(){ return String(DUTY_ON || TODAY).slice(0, 7) + '-01'; }
+function dutyMEnd(){ const m1 = dutyM1(), y = +m1.slice(0, 4), m = +m1.slice(5, 7); return m1.slice(0, 8) + String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, '0'); }
 function dutyGroups(){
-  const st = emerStaff(), g = { '센터장': [], '행정': [], '치료사': [], '홍보': [] };
+  // 작성일이 든 달에 근무한 직원 (그 달 안에 퇴사하는 사람도 넣음 · 2026-12-15 은정님)
+  const m1 = dutyM1();
+  const st = STAFF.filter(t => !t.left || t.left >= m1).slice().sort((a, b) => (Number(a.id) === 8 ? -1 : Number(b.id) === 8 ? 1 : 0) || (a.job || '').localeCompare(b.job || '') || Number(a.id) - Number(b.id)), g = { '센터장': [], '행정': [], '치료사': [], '홍보': [] };
   st.forEach(t => {
     if (t.job === '센터장') g['센터장'].push(t.name);
     else if (t.job === '행정') g['행정'].push(t.name);
@@ -956,8 +960,8 @@ function dutyNameText(j, g){ return DUTY_NAMES[j] ? DUTY_NAMES[j] : (g[j] || [])
 function dutyText(j){ return DUTIES[j] != null && DUTIES[j] !== '' ? DUTIES[j] : DUTY_DEF[j]; }
 function drawDuty(){
   if (!DUTY_ON) DUTY_ON = TODAY;
-  if (!DUTY_META.from) DUTY_META.from = Y + '-01-01';
-  if (!DUTY_META.to) DUTY_META.to = Y + '-12-31';
+  if (!DUTY_META.from) DUTY_META.from = dutyM1();
+  if (!DUTY_META.to) DUTY_META.to = dutyMEnd();
   if (!DUTY_META.writer) DUTY_META.writer = ME_NAME || '';
   const g = dutyGroups();
   $('tb').innerHTML = '<div style="display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 16px;margin-bottom:10px">'
@@ -967,7 +971,7 @@ function drawDuty(){
     + '<span style="flex:1"></span>'
     + '<span style="display:flex;gap:6px;white-space:nowrap"><button id="dyauto" style="white-space:nowrap">성명 다시 채우기</button><button id="dysave" style="white-space:nowrap">' + (DUTY_DIRTY ? '저장 전' : (DUTY_SAVED ? '✓ 저장됨' : '저장 전')) + '</button><button class="pri" id="dyprint" style="white-space:nowrap">인쇄</button><button id="fclose" style="white-space:nowrap">닫기</button></span></div>'
     + '<style>.dyf{display:flex;flex-direction:column;gap:3px;font-size:12px;color:#8a7f74;white-space:nowrap}.dyf>span:first-child{font-weight:600}</style>'
-    + '<div class="note" style="margin-bottom:8px">직원 이름은 나무링크 직원 정보(재직자)에서 저절로 들어갑니다. 업무 계정(데스크 · 행정 업무용)과 퇴사자는 넣지 않습니다. 담당 업무는 직책마다 한 번 적고 저장하면 내년에도 그대로 쓰입니다.</div>'
+    + '<div class="note" style="margin-bottom:8px">직원 이름은 작성일이 든 달에 근무한 직원(그 달 퇴사자 포함)으로 저절로 들어갑니다. 업무 계정(데스크 · 행정 업무용)과 퇴사자는 넣지 않습니다. 담당 업무는 직책마다 한 번 적고 저장하면 내년에도 그대로 쓰입니다.</div>'
     + '<table class="lt"><tr><th style="width:80px">직책</th><th style="width:28%">성명</th><th>담당 업무</th></tr>'
     + DUTY_JOBS.map(j => '<tr><td>' + j + '</td><td><textarea class="dyna" data-j="' + j + '" placeholder="없음" style="width:100%;min-height:70px">' + esc(dutyNameText(j, g)) + '</textarea></td>'
       + '<td><textarea class="dyta" data-j="' + j + '" style="width:100%;min-height:70px">' + esc(dutyText(j)) + '</textarea></td></tr>').join('') + '</table>';
@@ -977,7 +981,7 @@ function drawDuty(){
   $('dyfr').onchange = () => { DUTY_META.from = $('dyfr').value; dyMark(); };
   $('dyto').onchange = () => { DUTY_META.to = $('dyto').value; dyMark(); };
   document.querySelectorAll('.dyta, .dyna').forEach(t => t.oninput = () => { DUTY_DIRTY = true; $('dysave').textContent = '저장 전'; });
-  $('dyauto').onclick = () => { if (!confirm('성명 칸을 직원 정보(재직자)대로 다시 채울까요?\n고쳐 둔 성명은 지워집니다. 「저장」을 눌러야 남습니다.')) return;
+  $('dyauto').onclick = () => { if (!confirm('성명 칸을 작성일이 든 달의 근무자로 다시 채울까요?\n고쳐 둔 성명은 지워집니다. 「저장」을 눌러야 남습니다.')) return;
     document.querySelectorAll('.dyna').forEach(t => { t.value = (g[t.dataset.j] || []).join(', '); }); DUTY_DIRTY = true; $('dysave').textContent = '저장 전'; };
   $('dysave').onclick = saveDuty;
   $('dyprint').onclick = () => { if (DUTY_DIRTY && !confirm('저장하지 않은 글이 있습니다. 화면 그대로 인쇄할까요?')) return; printDuty(); };
@@ -1002,7 +1006,7 @@ function printDuty(){
   const body = '<div style="font-size:10.5pt;margin-top:4px">적용 기간 : ' + dd(DUTY_META.from) + ' ~ ' + dd(DUTY_META.to) + '</div>'
     + '<table class="mt2" style="margin-top:10px"><tr><th style="width:12%">직책</th><th style="width:26%">성명</th><th>담당 업무</th></tr>'
     + DUTY_JOBS.map(j => '<tr><td style="text-align:center">' + j + '</td><td style="white-space:pre-wrap">' + esc(nm[j] != null ? nm[j] : dutyNameText(j, g)) + '</td><td style="white-space:pre-wrap">' + esc(cur[j] != null ? cur[j] : dutyText(j)) + '</td></tr>').join('') + '</table>'
-    + '<div style="font-size:9pt;margin-top:4px">※ 운영규정 별지 · 직원이 바뀌면 다시 인쇄한다. 퇴사자는 넣지 않는다.</div>';
+    + '<div style="font-size:9pt;margin-top:4px">※ 운영규정 별지 · 작성일이 든 달의 근무자 기준 · 직원이 바뀌면 새로 작성한다.</div>';
   prDoc('업무분장표', body, { date: esc((DUTY_ON || TODAY).replace(/-/g, '. ')) + '.', writer: esc(DUTY_META.writer || '') });
 }
 
