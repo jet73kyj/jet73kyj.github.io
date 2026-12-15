@@ -75,6 +75,7 @@
   .mtabs button { position:relative; height:38px; padding:0 16px; font-size:14px; border-radius:10px; border:1px solid #DDD6CE; }
   .mtabs button.k0 { background:#fff; color:#444441; }
   .mtabs button.on { outline:2px solid #6b4a2b; outline-offset:1px; font-weight:700; }
+  .mtabs button.mw { margin-left:auto; background:#fff; color:var(--cam,#B07A4A); border-color:var(--cam,#B07A4A); font-weight:600; }
   .mtabs .rdot { position:absolute; top:-7px; right:-7px; min-width:18px; height:18px; padding:0 5px; border-radius:9px; background:#c62828; color:#fff; font-size:11px; line-height:18px; text-align:center; }
   .cal .todo { color:#854F0B; font-weight:700; }
   .cal { display:grid; grid-template-columns:repeat(6, minmax(0, 1fr)); gap:6px; font-size:12px; }
@@ -389,7 +390,7 @@ function noteRow(n){
 function formHtml(){
   const ed = FORM.note ? NOTES.find(x => x.id === FORM.note) : null;
   const t = FORM.task !== 'free' ? TASKS.concat(LATE).find(x => x.id === FORM.task) : null;
-  const kind = ed ? ed.kind : (t ? '업무' : '학부모 민원');
+  const kind = ed ? ed.kind : (t ? '업무' : (FORM.kind || '학부모 민원'));
   return '<div class="nf" style="background:#FBF7F2;border:1px solid var(--camB);border-radius:10px;padding:10px 12px;margin:6px 0 4px">'
      + '<div style="grid-column:1/-1;font-size:13px;font-weight:600;color:#7E5530">' + (ed ? '업무일지 고치기' : t ? '업무일지 · ' + esc(t.title) : '추가 업무') + '</div>'
      + '<div><label>갈래</label><select id="wkind">' + KINDS.map(k => '<option' + (kind === k ? ' selected' : '') + '>' + k + '</option>').join('') + '</select></div>'
@@ -563,7 +564,8 @@ function mtabsHtml(){
     const open = isComplaint(k) ? L.filter(n => n.state !== '끝').length : 0;
     return '<button type="button" data-mk="' + k + '" class="' + (k === 'all' ? 'k0' : (KCL[k] || 'k4')) + (MKIND === k ? ' on' : '') + '">' + (k === 'all' ? '전체' : k) + ' <b>' + L.length + '</b>'
       + (open ? '<span class="rdot">' + open + '</span>' : '') + '</button>';
-  }).join('');
+  }).join('')
+  + (MKIND !== 'all' ? '<button type="button" class="addr mw" data-mw="' + MKIND + '">＋ ' + esc(MKIND) + ' 적기 (' + esc(dlab(DAY)) + ')</button>' : '');
 }
 function monthHeadCnt(){
   const ml = MNOTES.filter(n => (WHO === 'all' || Number(n.staff_id) === Number(WHO)) && isComplaint(n.kind));
@@ -745,7 +747,10 @@ function bind(){
   if ($('wsel')) $('wsel').onchange = () => { if (!leaveOk()) { $('wsel').value = WHO; return; } FORM = null; WHO = $('wsel').value; draw(); };
   document.querySelectorAll('details.fold').forEach(dt => dt.addEventListener('toggle', () => { FOLD[dt.dataset.fold] = dt.open; saveFold(); }));
   const mtb = document.querySelector('.mtabs');
-  if (mtb) mtb.onclick = e => { const b = e.target.closest('button[data-mk]'); if (!b) return;
+  if (mtb) mtb.onclick = e => {
+    const w = e.target.closest('button[data-mw]');
+    if (w) { openForm({ task: 'free', note: null, kind: w.dataset.mw }); setTimeout(() => { const f = $('wcontent'); if (f) { f.scrollIntoView({ behavior: 'smooth', block: 'center' }); f.focus(); } }, 50); return; }
+    const b = e.target.closest('button[data-mk]'); if (!b) return;
     if (resDraft() && !confirm('저장하지 않은 민원 처리 결과가 있습니다.\n저장하지 않고 넘어갈까요?')) return;
     MKIND = b.dataset.mk;
     mtb.innerHTML = mtabsHtml();
