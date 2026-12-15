@@ -158,9 +158,12 @@
 .apprWarn button { width:auto !important; margin:3px 4px 0 0 !important; padding:2px 8px !important; font-size:11px !important;
   background:#fff !important; color:#c0392b !important; border:1px solid #c0392b !important; border-radius:4px !important; cursor:pointer; }
   /* 계획서 · 보고서 라벨 — 세로 책갈피 · 흰 바탕 · 써야 하면 빨간 점 (2026-11-18 은정님 「가」) */
-  #docLabs { position:fixed; top:200px; display:flex; flex-direction:column; gap:5px; z-index:34; border-left:2px solid #B07A4A; }
+  #docLabs { position:fixed; top:90px; display:flex; flex-direction:column; gap:5px; z-index:34; border-left:2px solid #B07A4A;
+    max-height:calc(100vh - 100px); overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain; scrollbar-width:thin; padding-bottom:4px; }
+  /* 라벨이 많아 화면 아래로 넘치면 라벨 칸만 위아래로 굴림 (2026-12-15 은정님) */
+  #docLabs button.dl { flex-shrink:0; }
   #docLabs button.dl { position:relative; writing-mode:vertical-rl; text-orientation:mixed; letter-spacing:1px; white-space:nowrap;
-    width:auto !important; margin:0 !important; padding:14px 8px !important; line-height:1.2;
+    width:auto !important; margin:0 !important; padding:11px 7px !important; line-height:1.2;
     background:#fff !important; color:#7E5530 !important; font-weight:500 !important; font-size:13px !important;
     border:1px solid #E2D4C2 !important; border-left:none !important;
     border-radius:0 8px 8px 0 !important; box-shadow:none !important; cursor:pointer; }
@@ -169,7 +172,7 @@
   #docLabs button.dl .dot { position:absolute; top:9px; left:50%; transform:translateX(-50%); width:8px; height:8px; border-radius:50%; background:#D93A2B; }
   #docLabs button.dl.done { color:#3B6D11 !important; }
   #docLabs button.dl.none { border-style:dashed dashed dashed none !important; color:#B8ADA2 !important; }
-  @media (max-width:900px) { #docLabs { top:auto; bottom:10px; right:8px; left:auto !important; flex-direction:row; border-left:none; }
+  @media (max-width:900px) { #docLabs { top:auto; bottom:10px; right:8px; left:8px !important; flex-direction:row; border-left:none; max-height:none; overflow-x:auto; overflow-y:hidden; }
     #docLabs button.dl { writing-mode:horizontal-tb; padding:6px 10px !important; border-radius:8px !important; border-left:1px solid #E2D4C2 !important; }
     #docLabs button.dl.need { padding-top:6px !important; padding-left:22px !important; }
     #docLabs button.dl .dot { top:50%; left:9px; transform:translateY(-50%); }
