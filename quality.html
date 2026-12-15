@@ -953,8 +953,17 @@ const EDU = {
 let GRPTH = { sup: new Set(), dev: new Set() };
 function eduRoster(k){ const e = EDU[edK(k)], ro = safeRoster(); return e.grp ? ro.filter(t => GRPTH[e.grp].has(Number(t.id))) : ro; }
 function subjOf(r){ return r.subject || r.course; }
-function subjRecs(k, id, sj){ return eduRows(k).filter(r => Number(r.staff_id) === Number(id) && subjOf(r) === sj).sort((a, b) => a.done_on < b.done_on ? -1 : 1); }
-function subjDone(k, id, sj){ return eduRows(k).filter(r => Number(r.staff_id) === Number(id) && subjOf(r) === sj).sort((a, b) => a.done_on < b.done_on ? 1 : -1)[0] || null; }
+/* 같은 교육을 여러 명단이 요구할 때 — 수료증 한 장(한 줄)을 모든 명단에 함께 보임 (2026-12-15 은정님)
+   저장은 넣은 명단에 한 줄만 · 다른 명단은 읽어서 보여 줌 · 고치기 · 지우기도 그 한 줄 */
+const SHARE = [
+  { nm: '개인정보보호', ks: [['치료지원', '개인정보보호'], ['발달재활', '개인정보보호'], ['법정', '개인정보보호교육']] }
+];
+function shareGrp(kd, sj){ return SHARE.find(g => g.ks.some(p => p[0] === kd && p[1] === sj)) || null; }
+function shareKindNm(kd){ return { '치료지원': '치료지원', '발달재활': '발달재활', '법정': '법정의무' }[kd] || kd; }
+function subjRecs(k, id, sj){ const kd = edK(k), g = shareGrp(kd, sj);
+  if (g) return (SAFE ? SAFE.rows : []).filter(r => Number(r.staff_id) === Number(id) && g.ks.some(p => (r.kind || '안전') === p[0] && subjOf(r) === p[1])).sort((a, b) => a.done_on < b.done_on ? -1 : 1);
+  return eduRows(k).filter(r => Number(r.staff_id) === Number(id) && subjOf(r) === sj).sort((a, b) => a.done_on < b.done_on ? -1 : 1); }
+function subjDone(k, id, sj){ return subjRecs(k, id, sj).slice().reverse()[0] || null; }
 /* 지침 원문 정리 — 화면에만 (업무 확인용 · 인쇄 안 됨) · 「27년도 사회서비스 품질평가 지표」 편람 (2026-12-15 원문 확인) */
 const EDU_GUIDE = {
   '안전': { src: 'A1.3 시설 및 이용자 안전관리 · 편람 18~20쪽', g: [
@@ -1139,7 +1148,7 @@ function matRows(k, pr){
       if (j === 0) h += '<td rowspan="' + n + '" style="' + c + '">' + (i + 1) + '</td><td rowspan="' + n + '" style="' + c + '">' + esc(t.job) + '</td><td rowspan="' + n + '" style="' + c + '">' + esc(t.name)
         + leftTag(t, pr) + '<div style="font-size:' + (pr ? '8pt' : '12px') + ';margin-top:3px;color:' + (ok ? '#27500A' : leftIn(t) ? '#8A817A' : '#c62828') + '">' + got + ' / ' + e.subj.length + (e.hours ? ' · ' + hrsOf(k, t.id) + '시간' : '') + '</div></td>';
       h += '<td' + (l.off ? ' style="color:#8A817A"' : '') + '>' + esc(l.sj) + (e.sh && !l.off ? ' <span style="color:#8A817A">(' + e.sh[e.subj.indexOf(l.sj)] + '시간)</span>' : '') + '</td>';
-      if (l.r) h += '<td>' + esc(l.r.course) + '</td><td>' + esc(l.r.org || '') + '</td><td style="' + c + '">' + esc(l.r.hours == null ? '' : l.r.hours) + '</td><td style="' + c + '">' + esc(pr ? l.r.done_on.replace(/-/g, '. ') + '.' : l.r.done_on) + '</td><td>' + esc(l.r.memo || '') + '</td>'
+      if (l.r) h += '<td>' + esc(l.r.course) + ((l.r.kind || '안전') !== edK(k) ? '<div style="font-size:' + (pr ? '8pt' : '11px') + ';color:#8A817A">공통 · ' + shareKindNm(l.r.kind) + ' 명단에서 넣음</div>' : (shareGrp(edK(k), l.sj) && !pr ? '<div style="font-size:11px;color:#8A817A">공통 · 다른 명단에도 함께 보임</div>' : '')) + '</td><td>' + esc(l.r.org || '') + '</td><td style="' + c + '">' + esc(l.r.hours == null ? '' : l.r.hours) + '</td><td style="' + c + '">' + esc(pr ? l.r.done_on.replace(/-/g, '. ') + '.' : l.r.done_on) + '</td><td>' + esc(l.r.memo || '') + '</td>'
         + (pr ? '' : '<td style="white-space:nowrap"><button class="sfed" data-id="' + l.r.id + '">고치기</button> <button class="sfdel" data-id="' + l.r.id + '">✕</button></td>');
       else { const w = leftIn(t) ? '퇴사' : '미이수'; h += pr ? '<td></td><td></td><td></td><td></td><td style="' + c + '">' + w + '</td>' : '<td style="color:' + (leftIn(t) ? '#8A817A' : '#c62828') + '">' + w + '</td><td></td><td></td><td></td><td></td><td></td>'; }
       h += '</tr>'; });
@@ -1181,7 +1190,8 @@ function drawMat(){
   if ($('sf_cancel')) $('sf_cancel').onclick = () => { SAFE_EDIT = null; drawSafe(); };
   document.querySelectorAll('.sfed').forEach(b => b.onclick = () => { SAFE_EDIT = SAFE.rows.find(r => String(r.id) === b.dataset.id) || null; drawSafe(); });
   document.querySelectorAll('.sfdel').forEach(b => b.onclick = async () => {
-    if (!confirm('이 줄을 지울까요?')) return;
+    const dr = SAFE.rows.find(r => String(r.id) === b.dataset.id);
+    if (!confirm(dr && shareGrp(dr.kind, subjOf(dr)) ? '이 수료 기록은 다른 명단에도 함께 보입니다.\n지우면 모든 명단에서 사라집니다. 지울까요?' : '이 줄을 지울까요?')) return;
     const { data, error } = await sb.from('nl_qe_safety').delete().eq('id', b.dataset.id).select('id');
     if (error || !data || !data.length) { alert('지우지 못했습니다.\n' + (error ? error.message : '권한을 확인해 주세요')); return; }
     await loadSafe(); drawSafe(); });
@@ -1207,7 +1217,7 @@ async function saveSafe(){
   if (!v.staff_id) { alert('직원을 골라 주세요.'); return; }
   if (!v.course) { alert('교육명을 적어 주세요.'); return; }
   if (!v.done_on) { alert('수료일을 넣어 주세요.'); return; }
-  if (EDU[kd].subj && !SAFE_EDIT && subjDone(FORM, v.staff_id, v.subject) && !confirm('이 직원은 「' + v.subject + '」 이수 기록이 이미 있습니다. 한 줄 더 넣을까요?')) return;
+  if (EDU[kd].subj && !SAFE_EDIT && subjDone(FORM, v.staff_id, v.subject) && !confirm('이 직원은 「' + v.subject + '」 이수 기록이 이미 있습니다' + (shareGrp(kd, v.subject) ? ' (다른 명단에서 넣은 공통 기록 포함 — 이미 이 명단에도 보입니다)' : '') + '. 한 줄 더 넣을까요?')) return;
   if (kd === '직무' && v.hours == null) { alert('직무교육은 시간을 꼭 적어 주세요 (10시간을 셉니다).'); return; }
   if (v.hours != null && !(v.hours > 0 && v.hours <= 100)) { alert('시간은 0보다 크고 100 이하인 숫자로 적어 주세요.'); return; }
   if (v.done_on > TODAY) { alert('수료일이 오늘보다 뒤입니다.'); return; }
