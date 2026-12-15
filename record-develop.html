@@ -1261,7 +1261,7 @@ async function loadOne() {
   try {
     const [t, g, v, lg, ss] = await Promise.all([
       sb.from('nl_therapies')
-        .select('id, therapy_type_id, started_on, ended_on, nl_therapy_schedules(id, weekday, start_time, therapist_id, duration, from_month, to_month, from_date, to_date)')
+        .select('id, therapy_type_id, started_on, ended_on, end_cat, end_reason, nl_therapy_schedules(id, weekday, start_time, therapist_id, duration, from_month, to_month, from_date, to_date)')
         .eq('child_id', cid).eq('support_type_id', 2),
       sb.from('nl_child_grades').select('*').eq('child_id', cid),
       sb.from('nl_voucher_rows').select('*').eq('child_id', cid).eq('month_key', mk)
@@ -2724,15 +2724,88 @@ function esEndDefault() {
   return e && e.slice(0, 4) === String(year) ? e : year + '-12-31';
 }
 function esDot(iso) { const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[1] + '. ' + Number(m[2]) + '. ' + Number(m[3]) + '.' : ''; }
-function esOpen() {
+// 기존 서식에서 가져오기 (2026-12-15 은정님) — 저장한 칸이 비어 있을 때만 채움 · 고쳐 쓰면 그 글이 남음
+//   서비스 내용 · 종결 상황 · 종료 상담 · 담당자 의견 ← 그해 종결 보고서[11-1호] (없으면 중간 보고서)
+//   초기 상황 ← 초기상담 기록지[19호] 상담내용 + 제공 계획서[8호] 현재 수준 · 목표
+//   종결 사유 · 결과 ← 수업 종결일 · 종결 사유 / 작성자 ← 담당 선생님
+const ES_FROM = {};   // 칸 → 가져온 서식 이름
+async function esAuto() {
+  const y = String(year), cid = Number(childId), out = {};
+  let fin = {}, mid = {}, plan = {};
+  try {
+    const [f, m, pq] = await Promise.all([
+      sb.from('nl_dev_docs').select('data').eq('child_id', cid).eq('doc_type', '종결보고').eq('doc_key', y).maybeSingle(),
+      sb.from('nl_dev_docs').select('data').eq('child_id', cid).eq('doc_type', '중간보고').eq('doc_key', y).maybeSingle(),
+      sb.from('nl_dev_docs').select('doc_key, data').eq('child_id', cid).eq('doc_type', '계획서').lte('doc_key', y + '-12')
+        .order('doc_key', { ascending: false }).limit(1)
+    ]);
+    fin = (f && f.data && f.data.data) || {}; mid = (m && m.data && m.data.data) || {};
+    plan = (pq && pq.data && pq.data[0] && pq.data[0].data) || {};
+  } catch (e) { console.warn('종료 보고서 — 기존 서식을 읽지 못했습니다', e); }
+  const t = x => String(x == null ? '' : x).trim();
+  const put = (k, v, from) => { if (t(v)) { out[k] = t(v); ES_FROM[k] = from; } };
+  const pick = (k, from) => { if (t(fin[k])) return [fin[k], '종결 보고서'];
+                              if (t(mid[k])) return [mid[k], '중간 보고서']; return ['', '']; };
+  let r;
+  r = pick('act');    put('content', r[0], r[1]);
+  if (!out.content) {
+    const area = ($('s1_area') && $('s1_area').value) || '';
+    put('content', (area ? area + ' · ' : '') + '월 ' + SESSIONS + '회 (수업 40분 + 보호자 상담 10분)', '제공 기록지');
+  }
+  r = pick('change'); put('after', r[0], r[1]);
+  if (t(fin.talk))    put('talk', fin.talk, '종결 보고서');
+  if (t(fin.opinion)) put('opinion', fin.opinion, '종결 보고서');
+  // 초기 상황 — 초기상담 · 계획서 (현재 수준 · 장단기 목표)
+  const b = [], src = [];
+  const ic = (IC_DOC && IC_DOC.data) || {};
+  if (t(ic.content)) { b.push('[초기 상담] ' + t(ic.content)); src.push('초기상담'); }
+  const now = [1, 2, 3].map(n => t(plan['p' + n + '_now'])).filter(Boolean);
+  const lg  = [1, 2, 3].map(n => t(plan['p' + n + '_long'])).filter(Boolean);
+  const sh  = [1, 2, 3].map(n => t(plan['p' + n + '_short'])).filter(Boolean);
+  if (!lg.length && t(plan.goal_long)) lg.push(t(plan.goal_long));
+  if (!sh.length && t(plan.goal_short)) sh.push(t(plan.goal_short));
+  if (now.length) b.push('[현재 수준] ' + now.join(' / '));
+  if (lg.length)  b.push('[장기 목표] ' + lg.join(' / '));
+  if (sh.length)  b.push('[단기 목표] ' + sh.join(' / '));
+  if (now.length || lg.length || sh.length) src.push('계획서');
+  if (b.length) put('before', b.join('\n'), src.join(' · '));
+  // 종결 사유 · 결과
+  const tl = (TL || []).slice().sort((a, b2) => String(b2.ended_on || '9999').localeCompare(String(a.ended_on || '9999')));
+  const live = tl.some(x => !x.ended_on || String(x.ended_on).slice(0, 4) > y);
+  const ended = tl.find(x => x.ended_on && String(x.ended_on).slice(0, 4) === y);
+  if (live) { put('why', '재계약(연장)', '수업 진행 중'); put('result', '서비스 연장', '수업 진행 중'); }
+  else if (ended) {
+    const cat = t(ended.end_cat);
+    const MAP = { '지원 사업 변동': '바우처 지원기간 만료', '이사': '개인 사정', '타기관 이동': '개인 사정', '보호자 사정': '개인 사정',
+                  '아동 적응 어려움': '개인 사정', '결석 잦음': '개인 사정', '치료사 관련': '개인 사정' };
+    if (cat) {
+      if (MAP[cat]) put('why', MAP[cat], '수업 종결 사유');
+      else { put('why', '기타', '수업 종결 사유'); put('why_etc', cat + (t(ended.end_reason) ? ' · ' + t(ended.end_reason) : ''), '수업 종결 사유'); }
+    }
+    put('result', cat === '타기관 이동' ? '서비스 연계' : '서비스 종결', '수업 종결');
+  }
+  put('writer', schedThNames(thrName), '담당 선생님');
+  return out;
+}
+function esFromTag(f) {
+  return ES_FROM[f] ? ' <span class="no-print es-from" data-from="' + f + '" style="font-size:10.5px;color:#B07A4A;white-space:nowrap;">' + esc(ES_FROM[f]) + '에서 불러옴</span>' : '';
+}
+async function esOpen() {
   if (!child) { alert('아동을 먼저 불러와 주세요.'); return; }
   if (ES_OPEN) { $('esWrap').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
-  const d = (ES_DOC && ES_DOC.data) || {};
+  const req = ES_REQ;
+  const saved = (ES_DOC && ES_DOC.data) || {};
+  Object.keys(ES_FROM).forEach(k => delete ES_FROM[k]);
+  const auto = await esAuto();
+  if (req !== ES_REQ || ES_OPEN) return;   // 그사이 다른 아동 · 달로 넘어감
+  const d = Object.assign({}, saved);
+  Object.keys(auto).forEach(k => { if (String(saved[k] == null ? '' : saved[k]).trim()) delete ES_FROM[k]; else d[k] = auto[k]; });
+  const filled = Object.keys(ES_FROM).length > 0;
   const v = f => esc(d[f] != null ? d[f] : '');
-  const tx = (f, ph) => '<textarea data-f="' + f + '" maxlength="2000" placeholder="' + esc(ph) + '">' + v(f) + '</textarea><div class="ic-pr" data-p="' + f + '">' + v(f) + '</div>';
-  const ip = (f, ph, w) => '<input type="text" data-f="' + f + '" maxlength="100"' + (w ? ' style="width:' + w + '"' : '') + (ph ? ' placeholder="' + esc(ph) + '"' : '') + ' value="' + v(f) + '">';
+  const tx = (f, ph) => esFromTag(f) + '<textarea data-f="' + f + '" maxlength="2000" placeholder="' + esc(ph) + '">' + v(f) + '</textarea><div class="ic-pr" data-p="' + f + '">' + v(f) + '</div>';
+  const ip = (f, ph, w) => '<input type="text" data-f="' + f + '" maxlength="100"' + (w ? ' style="width:' + w + '"' : '') + (ph ? ' placeholder="' + esc(ph) + '"' : '') + ' value="' + v(f) + '">' + esFromTag(f);
   const dt = (f, def) => '<input type="date" data-f="' + f + '" value="' + esc(d[f] || def || '') + '">';
-  const rd = (f, opts) => opts.map(o => '<label style="margin-right:10px"><input type="radio" name="es_' + f + '" data-r="' + f + '" value="' + o + '"' + (d[f] === o ? ' checked' : '') + '>' + o + '</label>').join('');
+  const rd = (f, opts) => opts.map(o => '<label style="margin-right:10px"><input type="radio" name="es_' + f + '" data-r="' + f + '" value="' + o + '"' + (d[f] === o ? ' checked' : '') + '>' + o + '</label>').join('') + esFromTag(f);
   const th = SCHED && SCHED[0] ? thrName(SCHED[0].therapist_id) : '';
   const st = therapy && therapy.started_on ? String(therapy.started_on).slice(0, 10) : '';
   const w = $('esWrap');
@@ -2758,7 +2831,7 @@ function esOpen() {
     +     (CHG_STAMP ? ' src="' + CHG_STAMP + '" style="display:inline"' : '') + '></span></div>'
     +   '<div class="ic-cs">작성자 : ' + ip('writer', '', '120px') + ' (서명)</div></div>'
     + '<div class="sheetlogo"><img src="img/nl-logo.png" alt="자라는나무"></div>'
-    + '<div class="ic-auto-note">파란 칸은 저절로 들어갑니다. ① 종료 안내 · ② 사후검사 · ③ 종료 상담이 모두 있어야 품질평가 C3.5에서 인정되고 라벨이 초록이 됩니다. 재계약 아동도 「재계약(연장)」으로 작성합니다.</div>'
+    + '<div class="ic-auto-note">파란 칸은 저절로 들어갑니다. 「○○에서 불러옴」 칸은 종결 · 중간 보고서 · 초기상담 · 계획서에서 가져온 글이니 고쳐 쓰고 저장해 주세요. ① 종료 안내 · ② 사후검사 · ③ 종료 상담이 모두 있어야 품질평가 C3.5에서 인정되고 라벨이 초록이 됩니다. 재계약 아동도 「재계약(연장)」으로 작성합니다.</div>'
     + '<div class="chg-act no-print"><span style="font-weight:600;">종결 안내문 · 종료 상담 [30 · 31호]</span>'
     +   '<button type="button" class="chg-save' + (ES_DOC ? ' done' : '') + '" id="esSave">' + (ES_DOC ? '✓ 저장됨' : '저장 전') + '</button>'
     +   '<button type="button" id="esPrintN">안내문 인쇄 (30호)</button><button type="button" id="esPrint">보고서 인쇄</button><button type="button" id="esClose">닫기</button></div></div>'
@@ -2766,8 +2839,10 @@ function esOpen() {
   chgStamp();
   ES_DIRTY = false; ES_OPEN = true;
   const sh = $('es_sheet');
-  const mark = e => { const f = e.target && e.target.dataset ? e.target.dataset.f : '';
-    if (f) { const p = sh.querySelector('.ic-pr[data-p="' + f + '"]'); if (p) p.textContent = e.target.value; }
+  if (filled) { ES_DIRTY = true; const b0 = $('esSave'); if (b0) { b0.classList.remove('done'); b0.textContent = '저장 전'; } }
+  const mark = e => { const f = e.target && e.target.dataset ? (e.target.dataset.f || e.target.dataset.r) : '';
+    if (f) { const tg = sh.querySelector('.es-from[data-from="' + f + '"]'); if (tg) tg.remove(); }
+    if (f && e.target.dataset.f) { const p = sh.querySelector('.ic-pr[data-p="' + f + '"]'); if (p) p.textContent = e.target.value; }
     ES_DIRTY = true; const b = $('esSave'); if (b) { b.classList.remove('done'); b.textContent = '저장 전'; b.disabled = false; } };
   sh.addEventListener('input', mark); sh.addEventListener('change', mark);
   $('esSave').onclick = esSave; $('esPrint').onclick = () => esPrintSheet('es_sheet'); $('esPrintN').onclick = () => { esNoticeFill(); esPrintSheet('es_notice'); };
