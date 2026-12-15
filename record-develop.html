@@ -2808,6 +2808,8 @@ async function esOpen() {
   const tx = (f, ph) => esFromTag(f) + '<textarea data-f="' + f + '" maxlength="2000" placeholder="' + esc(ph) + '">' + v(f) + '</textarea><div class="ic-pr" data-p="' + f + '">' + v(f) + '</div>';
   const ip = (f, ph, w) => '<input type="text" data-f="' + f + '" maxlength="100"' + (w ? ' style="width:' + w + '"' : '') + (ph ? ' placeholder="' + esc(ph) + '"' : '') + ' value="' + v(f) + '">' + esFromTag(f);
   const dt = (f, def, w) => '<input type="date" data-f="' + f + '"' + (w ? ' style="width:' + w + '"' : '') + ' value="' + esc(d[f] || def || '') + '">';
+  // 종이 서류로 이미 있음 (2026-12-15 은정님 — 지난 종결 아동은 종이로 해 둔 것이 많음) · 인쇄에는 안 나옴
+  const pp = f => ' <label class="no-print" style="margin-left:12px;font-size:12px;color:#7E5530;white-space:nowrap"><input type="checkbox" data-c="' + f + '"' + (d[f] ? ' checked' : '') + ' style="width:auto;vertical-align:middle"> 종이 서류로 있음</label>';
   const rd = (f, opts) => opts.map(o => '<label style="margin-right:10px"><input type="radio" name="es_' + f + '" data-r="' + f + '" value="' + o + '"' + (d[f] === o ? ' checked' : '') + '>' + o + '</label>').join('') + esFromTag(f);
   const th = SCHED && SCHED[0] ? thrName(SCHED[0].therapist_id) : '';
   const st = therapy && therapy.started_on ? String(therapy.started_on).slice(0, 10) : '';
@@ -2823,9 +2825,9 @@ async function esOpen() {
     + '<tr><th>서비스 내용</th><td colspan="3">' + tx('content', '제공한 서비스 내용') + '</td></tr>'
     + '<tr><th>초기 상황<br><small>계획 · 목표</small></th><td colspan="3">' + tx('before', '처음 상태와 목표') + '</td></tr>'
     + '<tr><th>종결 상황<br><small>목표 달성 · 진전</small></th><td colspan="3">' + tx('after', '목표 달성 정도와 변화') + '</td></tr>'
-    + '<tr><th>사후검사</th><td colspan="3" class="auto" id="esPost">' + esPostText() + '</td></tr>'
-    + '<tr><th>① 종료 안내</th><td colspan="3">' + rd('notice_how', ['문자', '안내문', '전화']) + ' 날짜 ' + dt('notice_on') + '</td></tr>'
-    + '<tr><th>③ 종료 상담</th><td colspan="3">상담일 ' + dt('talk_on') + ' &nbsp; ' + rd('talk_how', ['대면', '전화'])
+    + '<tr><th>사후검사</th><td colspan="3" class="auto"><span id="esPost">' + esPostText() + '</span>' + pp('paper2') + '</td></tr>'
+    + '<tr><th>① 종료 안내</th><td colspan="3">' + rd('notice_how', ['문자', '안내문', '전화']) + ' 날짜 ' + dt('notice_on') + pp('paper1') + '</td></tr>'
+    + '<tr><th>③ 종료 상담</th><td colspan="3">상담일 ' + dt('talk_on') + ' &nbsp; ' + rd('talk_how', ['대면', '전화']) + pp('paper3')
     +   tx('talk', '상담 내용 — 서비스 효과, 사전 · 사후 검사 결과를 보호자께 안내한 내용') + '</td></tr>'
     + '<tr><th>담당자 의견</th><td colspan="3">' + tx('opinion', '가정에서 이어 갈 점 등') + '</td></tr>'
     + '<tr><th>결과</th><td colspan="3">' + rd('result', ['서비스 연장', '서비스 종결', '서비스 연계']) + ip('link_to', '연계 서비스', '180px') + '</td></tr>'
@@ -2834,7 +2836,7 @@ async function esOpen() {
     +     (CHG_STAMP ? ' src="' + CHG_STAMP + '" style="display:inline"' : '') + '></span></div>'
     +   '<div class="ic-cs">작성자 : ' + ip('writer', '', '120px') + ' (서명)</div></div>'
     + '<div class="sheetlogo"><img src="img/nl-logo.png" alt="자라는나무"></div>'
-    + '<div class="ic-auto-note">파란 칸은 저절로 들어갑니다. 「○○에서 불러옴」 칸은 종결 · 중간 보고서 · 초기상담 · 계획서에서 가져온 글이니 고쳐 쓰고 저장해 주세요. ① 종료 안내 · ② 사후검사 · ③ 종료 상담이 모두 있어야 품질평가 C3.5에서 인정되고 라벨이 초록이 됩니다. 재계약 아동도 「재계약(연장)」으로 작성합니다.</div>'
+    + '<div class="ic-auto-note">파란 칸은 저절로 들어갑니다. 「○○에서 불러옴」 칸은 종결 · 중간 보고서 · 초기상담 · 계획서에서 가져온 글이니 고쳐 쓰고 저장해 주세요. ① 종료 안내 · ② 사후검사 · ③ 종료 상담이 모두 있어야 품질평가 C3.5에서 인정되고 라벨이 초록이 됩니다. 종이로 이미 해 둔 것은 「종이 서류로 있음」을 체크하세요 (인쇄에는 안 나옴). 재계약 아동도 「재계약(연장)」으로 작성합니다.</div>'
     + '<div class="chg-act no-print"><span style="font-weight:600;">종결 안내문 · 종료 상담 [30 · 31호]</span>'
     +   '<button type="button" class="chg-save' + (ES_DOC ? ' done' : '') + '" id="esSave">' + (ES_DOC ? '✓ 저장됨' : '저장 전') + '</button>'
     +   '<button type="button" id="esPrintN">안내문 인쇄 (30호)</button><button type="button" id="esPrint">보고서 인쇄</button><button type="button" id="esClose">닫기</button></div></div>'
@@ -2857,13 +2859,15 @@ function esVals() {
   const sh = $('es_sheet'), d = {}; if (!sh) return d;
   sh.querySelectorAll('[data-f]').forEach(el => { d[el.dataset.f] = el.value; });
   sh.querySelectorAll('[data-r]').forEach(el => { if (el.checked) d[el.dataset.r] = el.value; else if (!(el.dataset.r in d)) d[el.dataset.r] = ''; });
+  sh.querySelectorAll('[data-c]').forEach(el => { d[el.dataset.c] = el.checked ? '1' : ''; });
   return d;
 }
 async function esSave() {
   const b = $('esSave'); if (!$('es_sheet')) return;
   const d = esVals(), p = esPost();
   if (p) { d.post_on = p.post; d.post_verdict = p.verdict; }
-  const done = !!(d.notice_how && d.notice_on && p && d.talk_on && String(d.talk || '').trim());
+  // 셋 다 있어야 끝 — 나무링크에 적었거나 「종이 서류로 있음」
+  const done = !!(((d.notice_how && d.notice_on) || d.paper1) && (p || d.paper2) && ((d.talk_on && String(d.talk || '').trim()) || d.paper3));
   if (b) { b.disabled = true; b.textContent = '저장 중…'; }
   const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
   const row = { child_id: Number(childId), doc_type: '종결안내', doc_key: esKey(), data: d, done: done, done_on: done ? today : null,

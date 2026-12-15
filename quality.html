@@ -877,11 +877,13 @@ async function drawEndck(){
   const md = d => d ? Number(d.slice(5, 7)) + '/' + Number(d.slice(8, 10)) : '';
   const rows = Object.keys(T).map(Number).sort((p, q) => p - q).map(id => {
     const o = T[id], d = (ES[id] && ES[id].data) || {};
-    const n1 = !!(d.notice_how && d.notice_on), n2 = !!POST[id], n3 = !!(d.talk_on && String(d.talk || '').trim());
+    // 나무링크에 적었거나 「종이 서류로 있음」(paper1~3)
+    const w1 = !!(d.notice_how && d.notice_on), w2 = !!POST[id], w3 = !!(d.talk_on && String(d.talk || '').trim());
+    const n1 = w1 || !!d.paper1, n2 = w2 || !!d.paper2, n3 = w3 || !!d.paper3;
     const rp = !!(RPD[id] && RPD[id].done);
     const miss = [n1 ? '' : '종료 안내', n2 ? '' : '사후검사', n3 ? '' : '종료 상담'].filter(Boolean);
     return { id, ended: !o.live, end: o.live ? '' : o.end, cat: o.live ? '' : o.cat,
-      n1, n1t: n1 ? esc(d.notice_how) + ' ' + md(d.notice_on) : '', n2, n2t: md(POST[id]), n3, n3t: n3 ? esc(d.talk_how || '') + ' ' + md(d.talk_on) : '',
+      n1, n1t: w1 ? esc(d.notice_how) + ' ' + md(d.notice_on) : n1 ? '종이' : '', n2, n2t: w2 ? md(POST[id]) : n2 ? '종이' : '', n3, n3t: w3 ? esc(d.talk_how || '') + ' ' + md(d.talk_on) : n3 ? '종이' : '',
       rp, miss, ok: !miss.length };
   });
   const ended = rows.filter(r => r.ended), live = rows.filter(r => !r.ended);
@@ -900,7 +902,7 @@ async function drawEndck(){
           + '<td><a href="record-develop.html?c=' + r.id + '&m=' + mk + '&doc=es" target="_blank" style="font-size:12px;white-space:nowrap">기록지 ↗</a></td></tr>'; }).join('')
     + '</table>';
   $('tb').innerHTML = '<div class="stop"><span class="note">' + y + '년 발달재활 아동 ' + rows.length + '명</span><button id="ekre">다시 읽기</button><button id="fclose">닫기</button></div>'
-    + '<div class="note" style="margin-bottom:10px">평가자는 종결 아동 가운데 몇 명을 골라 ① 종료 안내 · ② 사후검사 · ③ 종료 상담이 다 있는지 봅니다. 재계약 아동도 종료 절차를 거친 뒤 다시 초기상담을 합니다. 빈칸은 「기록지 ↗」에서 적어 주세요 (종결 안내문이 바로 열립니다).</div>'
+    + '<div class="note" style="margin-bottom:10px">평가자는 종결 아동 가운데 몇 명을 골라 ① 종료 안내 · ② 사후검사 · ③ 종료 상담이 다 있는지 봅니다. 재계약 아동도 종료 절차를 거친 뒤 다시 초기상담을 합니다. 빈칸은 「기록지 ↗」에서 적어 주세요 (종결 안내문이 바로 열립니다). 종이로 해 둔 것은 종결 안내문에서 「종이 서류로 있음」을 체크하면 ✓ 종이로 보입니다.</div>'
     + '<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:6px">'
     + card('종결 아동', ended.length + '명') + card('종결 아동 · 다 갖춤', okN(ended) + '명', true)
     + card('재계약 아동', live.length + '명') + card('재계약 아동 · 다 갖춤', okN(live) + '명') + '</div>'
