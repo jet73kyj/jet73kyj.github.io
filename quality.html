@@ -931,8 +931,9 @@ function plkEps(list){   // record-develop.html planEps 와 같은 셈
   const rows = list.map(t => {
     const fr = (t.nl_therapy_schedules || []).map(sc => String(sc.from_date || '')).filter(x => /^\d{4}-\d{2}-\d{2}/.test(x)).sort()[0] || '';
     const st = /^\d{4}-\d{2}-\d{2}/.test(String(t.started_on || '')) ? String(t.started_on).slice(0, 10) : fr;
-    return { type: Number(t.therapy_type_id) || 0, st, en: String(t.ended_on || '').slice(0, 10) };
-  }).filter(x => x.st).sort((a, b) => a.st < b.st ? -1 : a.st > b.st ? 1 : 0);
+    // 시작일이 비어 있는 옛 수업(8월 전 옮겨 온 자료)은 「시작일 없음」(0000-01-01)으로 넣음 — 빼면 「수업 없음」이 됨
+    return { type: Number(t.therapy_type_id) || 0, st: st || '0000-01-01', en: String(t.ended_on || '').slice(0, 10) };
+  }).sort((a, b) => a.st < b.st ? -1 : a.st > b.st ? 1 : 0);
   const mEnd = st => { const t = new Date(plkAddMonth(st) + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() - 1); return t.toISOString().slice(0, 10); };
   const keep = rows.filter((x, i) => !(x.en && x.en < mEnd(x.st) && i < rows.length - 1));
   const eps = [];
@@ -970,24 +971,28 @@ async function drawPlck(){
   const md = d => d ? Number(d.slice(5, 7)) + '/' + Number(d.slice(8, 10)) : '';
   const rows = Object.keys(live).map(Number).sort((p, q) => p - q).map(id => {
     const eps = plkEps(TL[id] || []), docs = PD[id] || [];
-    const first = eps.length ? eps[0].st : '';
+    const first = eps.length ? eps[0].st : '';   // 0000-01-01 = 시작일 없음
     const n1 = !!(IC[id] && IC[id].done);
     const plans = eps.map(e => { const d = plkDocOf(eps, e.i, docs); return { e, d, st: d ? (d.done ? 'ok' : 'unsigned') : 'none' }; });
     const n3 = plans.length > 0 && plans.every(p => p.st === 'ok');
-    const need = d => d && d.data && [1, 2, 3].some(n => String(d.data['p' + n + '_need'] || '').trim());
+    const need = d => d && d.data && (d.data.paper || [1, 2, 3].some(n => String(d.data['p' + n + '_need'] || '').trim()));
     const n2 = plans.length > 0 && plans.every(p => need(p.d));
     const newKid = first >= a;
     const n4 = !!PRE[id];
     const miss = [n1 ? '' : '초기상담', n2 ? '' : '계획서 반영', n3 ? '' : '계획서', (n4 || !newKid) ? '' : '사전검사'].filter(Boolean);
     const bad = plans.find(p => p.st !== 'ok');
-    return { id, first, newKid, n1, n2, n3, n4, pre: PRE[id], plans, ok: !miss.length, mk: bad ? bad.e.mk : (eps.length ? eps[eps.length - 1].mk : y + '-12') };
+    // 기록지 ↗ 달 — 계획서가 빠진 영역의 시작 달 · 시작일 없는 옛 수업이면 그 수업이 끝난 달 (없으면 12월)
+    const lastEnd = (TL[id] || []).map(t => String(t.ended_on || '').slice(0, 7)).filter(x => x && x.slice(0, 4) === String(y)).sort().pop();
+    let mk = bad ? bad.e.mk : (eps.length ? eps[eps.length - 1].mk : y + '-12');
+    if (mk.slice(0, 4) === '0000' || mk < y + '-01') mk = lastEnd || y + '-12';
+    return { id, first, newKid, n1, n2, n3, n4, pre: PRE[id], plans, ok: !miss.length, mk };
   });
   const nNew = rows.filter(r => r.newKid).length, okN = rows.filter(r => r.ok).length;
   const multi = rows.filter(r => r.plans.length > 1), multiBad = multi.filter(r => !r.n3).length;
   const card = (l, v, hi) => '<div style="background:' + (hi ? '#EAF3DE' : '#F6F2EC') + ';border-radius:8px;padding:10px 12px"><div style="font-size:12px;color:' + (hi ? '#27500A' : 'var(--dim)') + '">' + l + '</div><div style="font-size:20px;font-weight:600;' + (hi ? 'color:#27500A' : '') + '">' + v + '</div></div>';
   const ok = t => '<span style="color:#27500A">✓</span>' + (t ? ' <span style="font-size:12px">' + t + '</span>' : '');
   const no = t => '<span style="color:#c62828;font-weight:600">' + (t || '빈칸') + '</span>';
-  const planTxt = r => !r.plans.length ? no('수업 없음') : r.plans.map((p, i) => '<div style="white-space:nowrap">' + (r.plans.length > 1 ? (i + 1) + '. ' : '') + esc(PLK_SHORT[p.e.type] || '기타') + ' ' + md(p.e.st) + ' — '
+  const planTxt = r => !r.plans.length ? no('수업 없음') : r.plans.map((p, i) => '<div style="white-space:nowrap">' + (r.plans.length > 1 ? (i + 1) + '. ' : '') + esc(PLK_SHORT[p.e.type] || '기타') + ' ' + (p.e.st === '0000-01-01' ? '' : md(p.e.st)) + ' — '
       + (p.st === 'ok' ? ok('서명') : p.st === 'unsigned' ? '<span style="color:#B07A2A;font-weight:600">서명 전</span>' : no('계획서 없음')) + '</div>').join('');
   $('tb').innerHTML = '<div class="stop"><span class="note">' + y + '년 발달재활 아동 ' + rows.length + '명</span><button id="pkre">다시 읽기</button><button id="fclose">닫기</button></div>'
     + '<div class="note" style="margin-bottom:10px">평가자는 무작위 10명을 골라 ① 초기상담(상담결과 서술) ② 초기상담 욕구를 계획서에 반영 ③ 이용자별 계획서 ④ 사전검사(' + y + '년 신규 아동)를 봅니다. 치료 영역이 바뀌면 계획서를 새로 씁니다. 빈칸은 「기록지 ↗」에서 적어 주세요.</div>'
@@ -997,8 +1002,8 @@ async function drawPlck(){
     + (rows.length ? '<table class="lt"><tr><th>번호</th><th>아동</th><th>첫 발달재활</th><th>① 초기상담</th><th>② 계획서 반영</th><th>③ 영역마다 계획서</th><th>④ 사전검사</th><th></th></tr>'
       + rows.map(r => { const k = KMAP[r.id] || {};
           return '<tr' + (r.ok ? '' : ' style="background:#FFF6F3"') + '><td>' + r.id + '</td><td>' + esc(k.name || '') + '</td>'
-            + '<td>' + esc(r.first ? r.first.replace(/-/g, '.') : '') + (r.newKid ? ' <span class="bdg">신규</span>' : '') + '</td>'
-            + '<td>' + (r.n1 ? ok('') : no()) + '</td><td>' + (r.n2 ? ok('주요 욕구') : no()) + '</td><td>' + planTxt(r) + '</td>'
+            + '<td>' + (r.first === '0000-01-01' ? '<span style="color:var(--dim);font-size:12px">시작일 없음 (옛 자료)</span>' : esc(r.first ? r.first.replace(/-/g, '.') : '')) + (r.newKid ? ' <span class="bdg">신규</span>' : '') + '</td>'
+            + '<td>' + (r.n1 ? ok(IC[r.id] && IC[r.id].data && IC[r.id].data.paper && !String(IC[r.id].data.result || '').trim() ? '종이' : '') : no()) + '</td><td>' + (r.n2 ? ok(r.plans.every(p => p.d && p.d.data && p.d.data.paper) ? '종이' : '주요 욕구') : no()) + '</td><td>' + planTxt(r) + '</td>'
             + '<td>' + (r.n4 ? ok(md(r.pre)) : r.newKid ? no() : '<span style="color:var(--dim);font-size:12px">참고 (이전 시작)</span>') + '</td>'
             + '<td><a href="record-develop.html?c=' + r.id + '&m=' + r.mk + '" target="_blank" style="font-size:12px;white-space:nowrap">기록지 ↗</a></td></tr>'; }).join('')
       + '</table>' : '<div class="note">' + y + '년 발달재활 아동이 없습니다.</div>');
