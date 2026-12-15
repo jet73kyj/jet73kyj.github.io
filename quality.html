@@ -1289,7 +1289,7 @@ async function loadRule(){
 function ruleAtt(id){ return (SAFE ? SAFE.rows : []).filter(r => (r.kind || '') === '규정' && Number(r.share_id) === Number(id)).map(r => Number(r.staff_id)); }
 function ruleLeave(){ return !RS || !RS.dirty || confirm('저장하지 않은 결과보고서가 있습니다. 나갈까요?'); }
 function ruleNew(){
-  const rv = Object.keys(RULE_SUMMARY).filter(d => d.slice(0, 4) === String(Y)).sort().pop();
+  const rv = Object.keys(RULE_SUMMARY).filter(d => d.slice(0, 4) <= String(Y)).sort().pop();
   const day = TODAY.slice(0, 4) === String(Y) ? TODAY : Y + '-12-31';
   const att = staffOn(day).filter(t => !t.hired || t.hired <= day).slice().sort((a, b) => (Number(a.id) === 8 ? -1 : Number(b.id) === 8 ? 1 : 0) || (a.job || '').localeCompare(b.job || '') || Number(a.id) - Number(b.id)).map(t => ({ job: t.job, name: t.name }));
   return { title: '운영규정 및 지침 공유 교육', held_on: '', att: att, content: rv ? RULE_SUMMARY[rv] : '', writer: '' };
@@ -1318,17 +1318,14 @@ async function drawRule(){
   const live = safeRoster().filter(t => !leftIn(t)), c = safeCount('srule');
   Object.keys(EDK).forEach(f => { const st = document.querySelector('[data-f="' + f + '"] .st'); if (st) { const cc = safeCount(f); st.textContent = cc.got + ' / ' + cc.n + '명'; st.classList.toggle('ok', eduOk(f, cc)); } });
   const miss = live.filter(t => !eduDone('srule', t.id));
+  if (!RS.ed) { const last = RS.list[RS.list.length - 1]; RS.ed = last ? Object.assign({}, last, { att: attParse(last.attendees) }) : ruleNew(); RS.slots = 0; RS.dirty = false; }
   const ed = RS.ed;
   let h = '<div class="stop"><span class="note">' + Y + '년 규정 공유 교육 · 참석 <b>' + c.got + ' / ' + c.n + '명</b>' + (miss.length ? ' <b style="color:#c62828">미참석 ' + miss.length + '명</b>' : '') + '</span>'
-    + (ed ? (ed.id ? '<button class="red" id="rsdel">이 보고서 지우기</button>' : '') + '<button id="rsback">목록으로</button><button id="rsprint">인쇄</button><button class="pri" id="rssave">' + (RS.dirty || !ed.id ? '저장 전' : '✓ 저장됨') + '</button>' : '<button class="pri" id="rsnew">＋ 새 결과보고서</button>')
+    + (ed.id ? '<button class="red" id="rsdel">이 보고서 지우기</button>' : '') + '<button id="rsprint">인쇄</button><button class="pri" id="rssave">' + (RS.dirty || !ed.id ? '저장 전' : '✓ 저장됨') + '</button>'
     + '<button id="fclose">닫기</button></div>'
     + (RS.err ? '<div class="err">읽지 못했습니다. ' + esc(RS.err) + '</div>' : '')
     + (miss.length ? '<div class="note" style="margin-bottom:8px;color:#c62828">아직 참석 안 한 직원 — ' + miss.map(t => esc(t.job + ' ' + t.name)).join(', ') + ' (4월 1일부터 매일 점검에 뜹니다 · 입사자는 입사 30일 뒤부터)</div>' : '');
-  if (!ed) {
-    h += '<table class="lt"><tr><th style="width:40px">번호</th><th style="width:110px">일시</th><th>교육명</th><th style="width:140px">장소</th><th style="width:80px">참석</th><th style="width:60px">사진</th><th style="width:70px"></th></tr>'
-      + (RS.list.length ? RS.list.map((r, i) => '<tr><td>' + (i + 1) + '</td><td>' + esc(r.held_on) + '</td><td>' + esc(r.title) + '</td><td>' + esc(r.place || '') + '</td><td>' + attParse(r.attendees).length + '명</td><td>' + ((TASKS.ph['rule_' + r.id] || []).length) + '장</td><td><button class="rsopen" data-id="' + r.id + '">열기</button></td></tr>').join('')
-        : '<tr><td colspan="7" class="note">' + Y + '년 결과보고서가 아직 없습니다. 「＋ 새 결과보고서」를 눌러 주세요.</td></tr>') + '</table>';
-  } else {
+  {
     RS.slots = Math.max(RS.slots || 8, Math.ceil(ed.att.length / 2) * 2, 8);
     const ph = ed.id ? (TASKS.ph['rule_' + ed.id] || []) : [];
     h += '<div class="sheet">' + kjScreen() + '<h2>운영규정 및 지침 공유 교육 결과보고서</h2><table class="st">'
@@ -1352,11 +1349,6 @@ async function drawRule(){
   }
   $('tb').innerHTML = h + guideBox('규정');
   $('fclose').onclick = () => { if (!ruleLeave()) return; RS.ed = null; RS.dirty = false; FORM = ''; draw(); };
-  if (!ed) {
-    $('rsnew').onclick = () => { RS.ed = ruleNew(); RS.slots = 0; RS.dirty = true; drawRule(); };
-    document.querySelectorAll('.rsopen').forEach(b => b.onclick = () => { const r = RS.list.find(x => String(x.id) === b.dataset.id); RS.ed = Object.assign({}, r, { att: attParse(r.attendees) }); RS.slots = 0; RS.dirty = false; drawRule(); });
-    return;
-  }
   document.querySelectorAll('img[data-p]').forEach(async im => { im.src = await phUrl(im.dataset.p); });
   const ta = $('rs_content'), grow = () => { ta.style.height = 'auto'; ta.style.height = (ta.scrollHeight + 4) + 'px'; };
   ta.style.overflow = 'hidden'; ta.style.resize = 'none'; grow();
@@ -1364,7 +1356,6 @@ async function drawRule(){
   $('tb').querySelectorAll('.sheet input, .sheet textarea').forEach(el => { if (el.id === 'rsup') return; el.addEventListener('input', () => { mark(); if (el === ta) grow(); }); el.addEventListener('change', mark); });
   document.querySelectorAll('.raj, .ran').forEach(x => x.addEventListener('input', () => { rsRead(); $('rs_cnt').textContent = RS.ed.att.length ? '총 ' + RS.ed.att.length + '명' : '아래 표에 참석한 분을 적어 주세요'; }));
   $('rs_addrow').onclick = () => { rsRead(); RS.slots = (RS.slots || 8) + 2; const d = RS.dirty; drawRule(); RS.dirty = d; if (d) $('rssave').textContent = '저장 전'; };
-  $('rsback').onclick = () => { if (!ruleLeave()) return; RS.ed = null; RS.dirty = false; drawRule(); };
   $('rsprint').onclick = () => { rsRead(); if (RS.dirty && !confirm('저장하지 않은 칸이 있습니다. 화면에 적힌 그대로 인쇄할까요? (인쇄 뒤 저장을 꼭 눌러 주세요)')) return; printRule(); };
   $('rssave').onclick = saveRule;
   if ($('rsdel')) $('rsdel').onclick = delRule;
