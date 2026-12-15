@@ -2515,6 +2515,15 @@ async function icLoad(cid) {
   } catch (e) { console.warn('초기상담 기록지를 불러오지 못했습니다', e); }
   dlDraw();
 }
+// 서비스가격 — 지금 연 달 기록지의 서비스 비용(단가 × 회수)과 본인부담금(등급)으로 셈 (2026-12-15 은정님)
+//   정부지원금 = 총 금액 − 본인부담금
+function icPrice() {
+  const self = Number(String(_selfPay() || '').replace(/[^0-9]/g, '')) || 0;
+  const total = (Number(UNIT) || 0) * (Number(SESSIONS) || 0);
+  if (!GRADE && !total) return '<span style="color:#B5402A">등급 · 단가 없음</span>';
+  const gov = Math.max(0, total - self);
+  return '본인부담금 : ' + self.toLocaleString() + ' 원<br>정부지원금 : ' + gov.toLocaleString() + ' 원';
+}
 function icBirth(b) {
   const m = String(b || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
   return m ? m[1] + '. ' + Number(m[2]) + '. ' + Number(m[3]) + '.' : '';
@@ -2542,11 +2551,11 @@ function icOpen() {
     +   '<th>상담 장소</th><td>■ 기관내방</td>'
     +   '<th>전화번호</th><td>(집) ' + ip('tel_home', 'sm') + '<br>(H.P) ' + ip('tel_hp', 'sm') + '</td></tr>'
     + '<tr><th>주소</th><td colspan="3">' + ip('addr') + '</td>'
-    +   '<th>보호자 연락처</th><td>' + ip('g_tel') + '</td></tr>'
+    +   '<th>보호자 연락처</th><td class="auto" id="icGTel">불러오는 중…</td></tr>'
     + '<tr><th>보호자</th><td colspan="5">관계 ( ' + ip('g_rel', 'sm') + ' )</td></tr>'
     + '<tr><th>대상구분</th><td colspan="3">' + IC_TG.map(ck).join('')
     +   '<label><input type="checkbox" data-c="tg_기타"' + (d['tg_기타'] === '1' ? ' checked' : '') + '>기타 (</label>' + ip('tg_etc', 'sm') + ' )</td>'
-    +   '<th>서비스가격</th><td>본인부담금 ' + ip('self_pay', 'sm') + ' 원<br>정부지원금 ' + ip('gov_pay', 'sm') + ' 원</td></tr>'
+    +   '<th>서비스가격</th><td class="auto">' + icPrice() + '</td></tr>'
     + '<tr><th>상담내용</th><td colspan="5">' + tx('content', '주 호소 · 욕구 · 아동 특징 · 장애(예견) 등록 여부 등') + '</td></tr>'
     + '<tr><th>상담결과 및<br>조치사항</th><td colspan="5">' + tx('result', '서술형으로 적어 주세요')
     +   '<div class="ic-guide">욕구가 없으면 「특별한 욕구가 없으며 기본서비스 제공만 희망함」처럼 적어야 품질평가에서 인정됩니다. 여기 적은 욕구는 제공계획서에 반영합니다.</div></td></tr>'
@@ -2555,7 +2564,7 @@ function icOpen() {
     + '<div class="ic-foot"><div>제공기관 : 자라는나무 <span class="chg-ins" style="width:56px;height:20px;vertical-align:middle;">(인)<img class="chg-stamp" alt=""'
     +     (CHG_STAMP ? ' src="' + CHG_STAMP + '" style="display:inline"' : '') + '></span></div>'
     +   '<div>상담자 : ' + ip('counselor') + ' (서명)</div></div>'
-    + '<div class="ic-auto-note">파란 칸(관리번호 · 성명 · 생년월일)은 아동 정보에서 저절로 들어갑니다. 고치려면 아동 목록에서 고쳐 주세요.</div>'
+    + '<div class="ic-auto-note">파란 칸은 저절로 들어갑니다 — 관리번호 · 성명 · 생년월일 · 보호자 연락처는 아동 정보, 서비스가격은 지금 연 달 기록지의 서비스 비용 · 등급에서.</div>'
     + '<div class="chg-act no-print">'
     +   '<span style="font-weight:600;">초기상담 기록지 [19호]</span>'
     +   '<button type="button" class="chg-save' + (IC_DOC ? ' done' : '') + '" id="icSave">' + (IC_DOC ? '✓ 저장됨' : '저장 전') + '</button>'
@@ -2563,6 +2572,7 @@ function icOpen() {
     +   '<button type="button" id="icClose">닫기</button>'
     + '</div></div>';
   chgStamp();
+  icFillTel(child.id);
   IC_DIRTY = false; IC_OPEN = true;
   const sh = $('ic_sheet');
   const mark = e => {
@@ -2578,6 +2588,32 @@ function icOpen() {
   w.style.display = 'block';
   dlDraw();
   w.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+// 보호자 연락처 — 아동 표 대표 연락처 + 보호자 표(읽을 수 있는 계정만) · 같은 번호는 한 번 (2026-12-15 은정님)
+async function icFillTel(cid) {
+  const nums = [], seen = {};
+  const put = (rel, ph) => {
+    const k = String(ph || '').replace(/\D/g, ''); if (!k || seen[k]) return; seen[k] = 1;
+    nums.push((rel && rel !== '미상' ? '(' + rel + ') ' : '') + String(ph).trim());
+  };
+  try {
+    const { data } = await sb.from('nl_children').select('phone').eq('id', Number(cid)).limit(1);
+    if (data && data[0]) put('', data[0].phone);
+  } catch (e) {}
+  try {
+    const { data } = await sb.from('nl_guardians').select('relation, phone, is_primary').eq('child_id', Number(cid));
+    (data || []).sort((a, b) => (b.is_primary ? 1 : 0) - (a.is_primary ? 1 : 0)).forEach(g => {
+      const k = String(g.phone || '').replace(/\D/g, '');
+      if (seen[k] && g.relation && g.relation !== '미상') {      // 대표 번호에 관계를 붙여 줌
+        const i = nums.findIndex(x => x.replace(/\D/g, '').endsWith(k) && !/^\(/.test(x));
+        if (i >= 0) nums[i] = '(' + g.relation + ') ' + nums[i];
+        return;
+      }
+      put(g.relation, g.phone);
+    });
+  } catch (e) {}
+  const td = $('icGTel'); if (!td || !IC_OPEN) return;
+  td.innerHTML = nums.length ? nums.map(esc).join('<br>') : '<span style="color:#B5402A">번호 없음 · 아동 목록에서 넣어 주세요</span>';
 }
 function icDirty() {
   IC_DIRTY = true;
