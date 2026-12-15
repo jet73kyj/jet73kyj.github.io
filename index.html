@@ -384,8 +384,9 @@ async function calcCheck(meId){
   } catch (e) { return; }
   // 품질평가 안전관리교육 제출 누락 (2026-12-15)
   try {
-    const { data: sf } = await sb.rpc('nl_qe_safety_missing');
-    (sf || []).forEach(x => rows.push({ '항목': '39 품질평가 - 안전관리교육 제출 누락', '아동': null, _who: x.staff_name }));
+    const { data: sf } = await sb.rpc('nl_qe_edu_missing');
+    const EL = { '안전': '안전관리교육', '인권': '인권교육', '규정': '규정 공유 교육' };
+    (sf || []).forEach(x => rows.push({ '항목': '39 품질평가 - ' + (EL[x.kind] || x.kind) + (' 제출 누락'), '아동': null, _who: x.staff_name }));
   } catch (e) {}
   if (!rows.length) return;
 
