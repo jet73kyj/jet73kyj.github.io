@@ -3413,7 +3413,10 @@ function dlDraw() {
   const eps = planEps().filter(e => e.mk <= mkNow());
   const lab = (st, nm, attr) => '<button type="button" class="dl ' + st + '" ' + attr + ' title="' + nm + ' — ' + tip[st] + '">'
                                + (st === 'need' ? '<i class="dot"></i>' : '') + nm + '</button>';
-  let h = '';
+  // 정서·사회성 사전 · 사후 평가 (2026-12-15 은정님) — 적은 것이 있으면 초록 · 지금 연 쪽은 굵게
+  const emoSt = k => (typeof EMO !== 'undefined' && Object.keys(EMO).some(n => emoHasData((EMO[n] || {})[k]))) ? 'done' : 'none';
+  const emoLab = k => lab(emoSt(k), k + '평가', 'data-dl="emo' + k + '"' + (EMO_SHOW && EMO_KIND === k ? ' style="font-weight:700 !important;background:#FBF5EE !important;"' : ''));
+  let h = emoLab('사전');
   if (!eps.length) h += lab(DL_HAS['계획서'] ? 'has' : 'none', '계획서', 'data-dl="계획서"');
   eps.forEach((e, i) => { h += lab(dlPlanState(eps, i), '계획서' + (i ? (i + 1) : '') + ' · ' + (PL_SHORT[e.type] || '기타'), 'data-dl="계획서" data-ep="' + i + '"'); });
   erCases().forEach(c => {
@@ -3423,6 +3426,7 @@ function dlDraw() {
   });
   h += lab(chgLabState(), '변경계약서', 'data-dl="변경계약"');
   h += lab(dlState('중간보고'), '중간 보고서', 'data-dl="중간보고"');
+  h += emoLab('사후');
   h += lab(dlState('종결보고'), '종결 보고서', 'data-dl="종결보고"');
   box.innerHTML = h;
   box.style.display = '';
@@ -3440,6 +3444,12 @@ function dlPlace() {
 }
 window.addEventListener('resize', dlPlace);
 async function dlOpen(t, epS) {
+  if (t === 'emo사전' || t === 'emo사후') {
+    if (EMO_SHOW) emoRead();
+    EMO_KIND = t.slice(3); EMO_SHOW = true; emoDraw();
+    const b = $('emoBox'); if (b) b.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return;
+  }
   if (t === '사유서') { erOpen(Number(epS)); return; }
   if (t === '변경계약') { if (!CHG.length) chgNew(); else chgOpen(); return; }
   if (t === '계획서') {
@@ -4663,7 +4673,9 @@ $('pw').addEventListener('keydown', e => { if (e.key === 'Enter') $('btn').click
 //   종이 원본은 따로 보관 · 인쇄에는 안 나옴 · 기록지 저장(DIRTY)과 따로 저장 (이 상자의 「검사 저장」)
 // ─────────────────────────────────────────────
 let EMO = {}, EMO_CID = null, EMO_DIRTY = false, EMO_SAVING = false, EMO_REQ = 0;
-let EMO_TOOLS = null, EMO_TAB = {}, EMO_SC = {}, EMO_VD = {}, EMO_THS = null;
+let EMO_TOOLS = null, EMO_SC = {}, EMO_VD = {}, EMO_THS = null;
+// 사전 · 사후는 기록지 오른쪽 책갈피 라벨로 연다 (2026-12-15 은정님) — 상자 안 탭 없음
+let EMO_KIND = '사전', EMO_SHOW = false;
 async function emoTools() {
   if (EMO_TOOLS) return EMO_TOOLS;
   const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
@@ -4687,8 +4699,10 @@ async function emoTools() {
 }
 async function emoLoad(cid) {
   const box = $('emoBox'); if (!box) return;
-  const req = ++EMO_REQ; EMO_CID = Number(cid);
-  box.style.display = 'block';
+  const req = ++EMO_REQ;
+  if (EMO_CID !== Number(cid)) EMO_SHOW = false;     // 다른 아동이면 닫힌 채로
+  EMO_CID = Number(cid);
+  box.style.display = EMO_SHOW ? 'block' : 'none';
   try {
     await emoTools();
     const { data, error } = await sb.from('nl_emo_tests').select('*').eq('child_id', cid).order('set_no').order('kind');
@@ -4729,15 +4743,14 @@ function emoDraw() {
   const sets = Object.keys(EMO).map(Number).sort((a, b) => a - b);
   const st = typeof therapy !== 'undefined' && therapy && therapy.started_on ? String(therapy.started_on).slice(0, 10) : '';
   const tools = Object.values(EMO_TOOLS);
-  let h = '<div class="emo-card"><div class="emo-head"><b>정서·사회성 검사</b><span class="emo-sub">품질평가 D4.1 · 종이 원본은 따로 보관 · 인쇄에는 안 나옵니다'
-    + (st ? ' · 발달재활 시작 ' + st : '') + '</span></div>';
+  let h = '<div class="emo-card"><div class="emo-head"><b>정서·사회성 ' + EMO_KIND + ' 평가</b><span class="emo-sub">품질평가 D4.1 · 종이 원본은 따로 보관 · 인쇄에는 안 나옵니다'
+    + (st ? ' · 발달재활 시작 ' + st : '') + '</span><button type="button" id="emoClose" class="emo-btn" style="margin-left:auto !important;">닫기</button></div>';
   sets.forEach(n => {
-    const tab = EMO_TAB[n] || '사전', pre = emoRow(n, '사전'), post = emoRow(n, '사후');
+    const tab = EMO_KIND, pre = emoRow(n, '사전'), post = emoRow(n, '사후');
     const r = tab === '사전' ? pre : post, tool = emoToolOf(n);
     const lockTool = emoHasData(post);
     h += '<div class="emo-set" data-set="' + n + '">' + (sets.length > 1 ? '<div class="emo-sn">' + n + '번째 검사</div>' : '')
-      + '<div class="emo-wrap"><div class="emo-tabs">' + ['사전', '사후'].map(k => '<button type="button" class="emo-tab' + (tab === k ? ' on' : '') + '" data-tab="' + k + '"><span class="emo-tl">' + k + ' 평가</span>'
-        + (emoHasData(emoRow(n, k)) ? '<span class="emo-ck">✓</span>' : '') + '</button>').join('') + '</div><div class="emo-body">'
+      + '<div class="emo-body">'
       + '<div class="emo-top">'
       + '<label>검사 도구 ' + (tab === '사전'
         ? '<select class="emo-tool"' + (lockTool ? ' disabled title="사후 평가를 이미 적어 도구를 바꿀 수 없습니다"' : '') + '><option value="">— 고르세요 —</option>'
@@ -4754,24 +4767,26 @@ function emoDraw() {
         + ['향상', '유지', '저하'].map(x => '<button type="button" class="emo-v' + (v === x ? ' on' : '') + '" data-v="' + x + '">' + x + '</button>').join('')
         + '<span class="emo-note">' + sug + (vd.suggest && v && v !== vd.suggest ? ' · <b style="color:#c62828">제안과 다름</b>' : '') + '</span></div>';
     }
-    h += '</div></div></div>';
+    h += '</div></div>';
   });
   h += '<div class="emo-foot"><button type="button" id="emoAdd" class="emo-btn">＋ 새 검사 묶음</button><span id="emoMsg" class="emo-msg"></span>'
     + '<button type="button" id="emoSave" class="emo-btn emo-pri">' + (EMO_DIRTY ? '검사 저장 전' : '✓ 검사 저장됨') + '</button></div></div>';
   box.innerHTML = h;
-  box.querySelectorAll('.emo-tab').forEach(b => b.onclick = () => { emoRead(); EMO_TAB[Number(b.closest('.emo-set').dataset.set)] = b.dataset.tab; emoDraw(); });
+  box.style.display = EMO_SHOW ? 'block' : 'none';
+  $('emoClose').onclick = () => { emoRead(); EMO_SHOW = false; emoDraw(); };
+  if (typeof dlDraw === 'function') dlDraw();      // 오른쪽 라벨 ✓ 다시
   box.querySelectorAll('.emo-tool').forEach(s => s.onchange = () => {
     emoRead(); const n = Number(s.closest('.emo-set').dataset.set), pre = emoRow(n, '사전');
     if (emoHasData(pre) && !confirm('검사 도구를 바꾸면 사전 평가에 체크한 답이 지워집니다. 바꿀까요?')) { emoDraw(); return; }
     pre.tool_id = s.value ? Number(s.value) : null; pre.ans = {}; pre.res = {}; EMO_DIRTY = true; emoDraw();
   });
   box.querySelectorAll('.emo-sc button').forEach(b => b.onclick = () => {
-    emoRead(); const set = b.closest('.emo-set'), n = Number(set.dataset.set), r = emoRow(n, EMO_TAB[n] || '사전');
+    emoRead(); const set = b.closest('.emo-set'), n = Number(set.dataset.set), r = emoRow(n, EMO_KIND);
     const it = Number(b.closest('.emo-item').dataset.item), v = Number(b.dataset.v);
     if (r.ans[it] === v) delete r.ans[it]; else r.ans[it] = v; EMO_DIRTY = true; emoDraw();
   });
   box.querySelectorAll('.emo-gr button').forEach(b => b.onclick = () => {
-    emoRead(); const n = Number(b.closest('.emo-set').dataset.set), r = emoRow(n, EMO_TAB[n] || '사전');
+    emoRead(); const n = Number(b.closest('.emo-set').dataset.set), r = emoRow(n, EMO_KIND);
     const ar = Number(b.closest('.emo-area').dataset.area), g = Number(b.dataset.g), cur = r.res[ar] || {};
     r.res[ar] = { score: null, grade_id: cur.grade_id === g ? null : g }; EMO_DIRTY = true; emoDraw();
   });
@@ -4815,7 +4830,7 @@ function emoAreasHtml(tool, r, tab) {
 }
 function emoRead() {
   document.querySelectorAll('#emoBox .emo-set').forEach(set => {
-    const n = Number(set.dataset.set), r = emoRow(n, EMO_TAB[n] || '사전');
+    const n = Number(set.dataset.set), r = emoRow(n, EMO_KIND);
     const on = set.querySelector('.emo-on'), th = set.querySelector('.emo-th');
     if (on) r.test_on = on.value || null;
     if (th) r.tester_id = th.value ? Number(th.value) : null;
@@ -4892,15 +4907,7 @@ async function emoSave() {
   st.textContent = '#emoBox .emo-card{background:#fff;border:1px solid #E6DCCF;border-left:3px solid #8FB39A;border-radius:0;padding:12px 14px;margin:0 0 12px;font-size:13px}'
     + '#emoBox .emo-head{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;margin-bottom:8px}#emoBox .emo-sub{font-size:12px;color:#8a817a}'
     + '#emoBox .emo-set{margin-bottom:12px;border-top:1px solid #EFE8DF;padding-top:8px}#emoBox .emo-sn{font-size:12px;color:#6b5a48;margin:4px 0}'
-    // 사전 · 사후 라벨 — 상자 오른쪽 옆면 세로 글씨 (좁은 화면은 위쪽 가로)
-    + '#emoBox .emo-wrap{display:flex;flex-direction:row-reverse;align-items:flex-start;gap:0}'
-    + '#emoBox .emo-body{flex:1;min-width:0;border:1px solid #E6DCCF;padding:10px 12px;min-height:240px}'
-    + '#emoBox .emo-tabs{display:flex;flex-direction:column;gap:4px;padding-top:12px}'
-    + '#emoBox button.emo-tab{width:34px !important;margin:0 !important;padding:12px 0 !important;font-size:13px !important;writing-mode:vertical-rl;letter-spacing:2px;border:1px solid #E6DCCF !important;border-left:none !important;background:#F6F2EC !important;color:#8a817a !important;cursor:pointer;border-radius:0 8px 8px 0 !important;display:flex;align-items:center;gap:6px}'
-    + '#emoBox button.emo-tab.on{background:#B07A4A !important;border-color:#B07A4A !important;color:#fff !important;font-weight:600}'
-    + '#emoBox .emo-ck{writing-mode:horizontal-tb;font-size:12px}'
-    + '@media (max-width:640px){#emoBox .emo-wrap{flex-direction:column}#emoBox .emo-tabs{flex-direction:row;padding-top:0;order:-1}'
-    + '#emoBox button.emo-tab{width:auto !important;writing-mode:horizontal-tb;padding:6px 14px !important;border:1px solid #E6DCCF !important;border-bottom:none !important;border-radius:8px 8px 0 0 !important;letter-spacing:0}}'
+    + '#emoBox .emo-body{border-top:1px solid #EFE8DF;padding-top:8px}'
     + '#emoBox .emo-top{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-bottom:8px}#emoBox .emo-top label{display:flex;gap:6px;align-items:center}'
     + '#emoBox .emo-top select,#emoBox .emo-top input{width:auto !important;margin:0 !important;padding:4px 6px;font:inherit;font-size:13px;border:1px solid #DDD6CE;border-radius:6px}'
     + '#emoBox .emo-area{margin:6px 0}#emoBox .emo-ah{display:flex;gap:8px;align-items:baseline;background:#F6F2EC;padding:5px 8px}#emoBox .emo-cnt{margin-left:auto;font-size:12px;color:#6b5a48}'
