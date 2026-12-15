@@ -4655,104 +4655,251 @@ $('pw').addEventListener('keydown', e => { if (e.key === 'Enter') $('btn').click
 })();
 
 // ─────────────────────────────────────────────
-// 정서·사회성 사전 · 사후 검사 (품질평가 D4.1 · 2026-12-14 은정님)
-//   종이 검사지는 따로 보관하고 결과만 적는다 · 표 nl_emo_tests (아동 · 묶음 · 사전/사후 한 줄)
-//   인쇄에는 안 나옴 · 기록지 저장(DIRTY)과 따로 저장 (이 상자의 「검사 저장」)
+// 정서·사회성 사전 · 사후 검사 (품질평가 D4.1 · 2026-12-14 · 문항형 2026-12-15 은정님)
+//   아동마다 · 묶음마다 [사전 평가] [사후 평가] · 사전에서 검사 도구를 고르면 사후는 같은 도구로 잠김 (서버 장치)
+//   도구 nl_emo_tools · 영역 nl_emo_tool_areas · 문항 nl_emo_tool_items(거꾸로 셈) · 등급 nl_emo_tool_grades
+//   답 nl_emo_answers(문항형) · nl_emo_area_results(등급형 · 점수형)
+//   점수 · 판정 제안은 서버 한 곳 (nl_emo_area_scores · nl_emo_verdicts) — 화면은 체크한 개수만 셈
+//   종이 원본은 따로 보관 · 인쇄에는 안 나옴 · 기록지 저장(DIRTY)과 따로 저장 (이 상자의 「검사 저장」)
 // ─────────────────────────────────────────────
 let EMO = {}, EMO_CID = null, EMO_DIRTY = false, EMO_SAVING = false, EMO_REQ = 0;
+let EMO_TOOLS = null, EMO_TAB = {}, EMO_SC = {}, EMO_VD = {};
+async function emoTools() {
+  if (EMO_TOOLS) return EMO_TOOLS;
+  const [t, a, i, g] = await Promise.all([
+    sb.from('nl_emo_tools').select('*').order('id'),
+    sb.from('nl_emo_tool_areas').select('*').order('tool_id').order('sort_no'),
+    sb.from('nl_emo_tool_items').select('*').order('area_id').order('sort_no'),
+    sb.from('nl_emo_tool_grades').select('*').order('tool_id').order('sort_no')
+  ]);
+  const er = t.error || a.error || i.error || g.error; if (er) throw er;
+  const T = {};
+  (t.data || []).forEach(x => { T[x.id] = Object.assign({ areas: [], grades: [] }, x); });
+  const A = {};
+  (a.data || []).forEach(x => { A[x.id] = Object.assign({ items: [] }, x); if (T[x.tool_id]) T[x.tool_id].areas.push(A[x.id]); });
+  (i.data || []).forEach(x => { if (A[x.area_id]) A[x.area_id].items.push(x); });
+  (g.data || []).forEach(x => { if (T[x.tool_id]) T[x.tool_id].grades.push(x); });
+  return (EMO_TOOLS = T);
+}
 async function emoLoad(cid) {
   const box = $('emoBox'); if (!box) return;
   const req = ++EMO_REQ; EMO_CID = Number(cid);
-  const { data, error } = await sb.from('nl_emo_tests').select('*').eq('child_id', cid).order('set_no').order('kind');
-  if (req !== EMO_REQ) return;
   box.style.display = 'block';
-  if (error) { box.innerHTML = '<div class="emo-card"><b>정서·사회성 검사</b> — 읽지 못했습니다. ' + esc(error.message) + '</div>'; return; }
-  EMO = {};
-  (data || []).forEach(r => { (EMO[r.set_no] = EMO[r.set_no] || {})[r.kind] = r; });
-  if (!Object.keys(EMO).length) EMO[1] = {};
-  EMO_DIRTY = false; emoDraw();
+  try {
+    await emoTools();
+    const { data, error } = await sb.from('nl_emo_tests').select('*').eq('child_id', cid).order('set_no').order('kind');
+    if (error) throw error;
+    const ids = (data || []).map(r => r.id);
+    const [an, rs, sc, vd] = await Promise.all([
+      ids.length ? sb.from('nl_emo_answers').select('*').in('test_id', ids) : Promise.resolve({ data: [] }),
+      ids.length ? sb.from('nl_emo_area_results').select('*').in('test_id', ids) : Promise.resolve({ data: [] }),
+      sb.rpc('nl_emo_area_scores', { p_child: Number(cid) }),
+      sb.rpc('nl_emo_verdicts', { p_child: Number(cid) })
+    ]);
+    const er = an.error || rs.error || sc.error || vd.error; if (er) throw er;
+    if (req !== EMO_REQ) return;
+    EMO = {}; EMO_SC = {}; EMO_VD = {};
+    const byId = {};
+    (data || []).forEach(r => { r.ans = {}; r.res = {}; byId[r.id] = r; (EMO[r.set_no] = EMO[r.set_no] || {})[r.kind] = r; });
+    (an.data || []).forEach(x => { if (byId[x.test_id]) byId[x.test_id].ans[x.item_id] = x.val; });
+    (rs.data || []).forEach(x => { if (byId[x.test_id]) byId[x.test_id].res[x.area_id] = { score: x.score, grade_id: x.grade_id }; });
+    (sc.data || []).forEach(x => { EMO_SC[x.test_id + '|' + x.area_id] = x; });
+    (vd.data || []).forEach(x => { EMO_VD[x.set_no] = x; });
+    if (!Object.keys(EMO).length) EMO[1] = {};
+    EMO_DIRTY = false; emoDraw();
+  } catch (e) {
+    if (req !== EMO_REQ) return;
+    box.innerHTML = '<div class="emo-card"><b>정서·사회성 검사</b> — 읽지 못했습니다. ' + esc(e.message || String(e)) + '</div>';
+  }
 }
 function emoThOpts(sel) {
   const ids = Object.keys(THERAPISTS);
   return '<option value="">—</option>' + ids.map(k => '<option value="' + k + '"' + (String(sel) === String(k) ? ' selected' : '') + '>' + esc(THERAPISTS[k]) + '</option>').join('');
 }
+function emoRow(n, k) { const g = (EMO[n] = EMO[n] || {}); return (g[k] = g[k] || { ans: {}, res: {} }); }
+function emoHasData(r) { return !!r && (Object.keys(r.ans || {}).length || Object.values(r.res || {}).some(x => x && (x.score != null || x.grade_id))); }
+function emoToolOf(n) { const pre = emoRow(n, '사전'); return pre.tool_id ? EMO_TOOLS[pre.tool_id] : null; }
 function emoDraw() {
-  const box = $('emoBox'); if (!box) return;
+  const box = $('emoBox'); if (!box || !EMO_TOOLS) return;
   const sets = Object.keys(EMO).map(Number).sort((a, b) => a - b);
-  const st = therapy && therapy.started_on ? String(therapy.started_on).slice(0, 10) : '';
-  let h = '<div class="emo-card"><div class="emo-head"><b>정서·사회성 검사</b><span class="emo-sub">품질평가 D4.1 · 종이 검사지 원본은 따로 보관 · 인쇄에는 안 나옵니다'
+  const st = typeof therapy !== 'undefined' && therapy && therapy.started_on ? String(therapy.started_on).slice(0, 10) : '';
+  const tools = Object.values(EMO_TOOLS);
+  let h = '<div class="emo-card"><div class="emo-head"><b>정서·사회성 검사</b><span class="emo-sub">품질평가 D4.1 · 종이 원본은 따로 보관 · 인쇄에는 안 나옵니다'
     + (st ? ' · 발달재활 시작 ' + st : '') + '</span></div>';
   sets.forEach(n => {
-    const g = EMO[n] || {}, pre = g['사전'] || {}, post = g['사후'] || {};
-    const row = (k, r) => '<tr data-set="' + n + '" data-kind="' + k + '"><td class="emo-k">' + k + '</td>'
-      + '<td><input type="date" class="emo-on" value="' + esc(r.test_on || '') + '"></td>'
-      + '<td><input class="emo-tool" maxlength="60" value="' + esc(r.tool || '') + '" placeholder="검사 도구"></td>'
-      + '<td><input class="emo-score" maxlength="20" value="' + esc(r.score || '') + '" placeholder="점수"></td>'
-      + '<td><select class="emo-th">' + emoThOpts(r.tester_id || (r.id ? '' : (ME && ME.id))) + '</select></td></tr>';
-    const v = post.verdict || '';
-    h += '<div class="emo-set">' + (sets.length > 1 ? '<div class="emo-sn">' + n + '번째 검사</div>' : '')
-      + '<table class="emo-tbl"><tr><th style="width:60px">구분</th><th style="width:150px">검사일</th><th>검사 도구</th><th style="width:90px">점수</th><th style="width:120px">검사자</th></tr>'
-      + row('사전', pre) + row('사후', post) + '</table>'
-      + '<div class="emo-vd" data-set="' + n + '"><span>판정</span>'
-      + ['향상', '유지', '저하'].map(x => '<button type="button" class="emo-v' + (v === x ? ' on' : '') + '" data-v="' + x + '">' + x + '</button>').join('')
-      + '<span class="emo-note">사후 검사를 적은 뒤 고릅니다</span></div></div>';
+    const tab = EMO_TAB[n] || '사전', pre = emoRow(n, '사전'), post = emoRow(n, '사후');
+    const r = tab === '사전' ? pre : post, tool = emoToolOf(n);
+    const lockTool = emoHasData(post);
+    h += '<div class="emo-set" data-set="' + n + '">' + (sets.length > 1 ? '<div class="emo-sn">' + n + '번째 검사</div>' : '')
+      + '<div class="emo-tabs">' + ['사전', '사후'].map(k => '<button type="button" class="emo-tab' + (tab === k ? ' on' : '') + '" data-tab="' + k + '">' + k + ' 평가'
+        + (emoHasData(emoRow(n, k)) ? ' ✓' : '') + '</button>').join('') + '</div>'
+      + '<div class="emo-top">'
+      + '<label>검사 도구 ' + (tab === '사전'
+        ? '<select class="emo-tool"' + (lockTool ? ' disabled title="사후 평가를 이미 적어 도구를 바꿀 수 없습니다"' : '') + '><option value="">— 고르세요 —</option>'
+          + tools.filter(t => t.active || t.id === pre.tool_id).map(t => '<option value="' + t.id + '"' + (t.id === pre.tool_id ? ' selected' : '') + '>' + esc(t.name) + '</option>').join('') + '</select>'
+        : '<b class="emo-toolname">' + (tool ? esc(tool.name) + ' <span class="emo-note">(사전과 같은 도구)</span>' : '<span class="emo-note">사전 평가에서 검사 도구를 먼저 고르세요</span>') + '</b>') + '</label>'
+      + '<label>검사일 <input type="date" class="emo-on" value="' + esc(r.test_on || '') + '"></label>'
+      + '<label>검사자 <select class="emo-th">' + emoThOpts(r.tester_id || (r.id ? '' : (ME && ME.id))) + '</select></label></div>';
+    if (tool) h += emoAreasHtml(tool, r, tab);
+    if (tab === '사후') {
+      const v = post.verdict || '', vd = EMO_VD[n] || {};
+      const sug = vd.suggest ? '제안 <b>' + esc(vd.suggest) + '</b> (판정에 셈 영역 합 ' + vd.pre_val + ' → ' + vd.post_val + ')'
+        : '사전 · 사후를 모두 적고 저장하면 서버가 판정을 제안합니다';
+      h += '<div class="emo-vd" data-set="' + n + '"><span>판정</span>'
+        + ['향상', '유지', '저하'].map(x => '<button type="button" class="emo-v' + (v === x ? ' on' : '') + '" data-v="' + x + '">' + x + '</button>').join('')
+        + '<span class="emo-note">' + sug + (vd.suggest && v && v !== vd.suggest ? ' · <b style="color:#c62828">제안과 다름</b>' : '') + '</span></div>';
+    }
+    h += '</div>';
   });
   h += '<div class="emo-foot"><button type="button" id="emoAdd" class="emo-btn">＋ 새 검사 묶음</button><span id="emoMsg" class="emo-msg"></span>'
     + '<button type="button" id="emoSave" class="emo-btn emo-pri">' + (EMO_DIRTY ? '검사 저장 전' : '✓ 검사 저장됨') + '</button></div></div>';
   box.innerHTML = h;
+  box.querySelectorAll('.emo-tab').forEach(b => b.onclick = () => { emoRead(); EMO_TAB[Number(b.closest('.emo-set').dataset.set)] = b.dataset.tab; emoDraw(); });
+  box.querySelectorAll('.emo-tool').forEach(s => s.onchange = () => {
+    emoRead(); const n = Number(s.closest('.emo-set').dataset.set), pre = emoRow(n, '사전');
+    if (emoHasData(pre) && !confirm('검사 도구를 바꾸면 사전 평가에 체크한 답이 지워집니다. 바꿀까요?')) { emoDraw(); return; }
+    pre.tool_id = s.value ? Number(s.value) : null; pre.ans = {}; pre.res = {}; EMO_DIRTY = true; emoDraw();
+  });
+  box.querySelectorAll('.emo-sc button').forEach(b => b.onclick = () => {
+    emoRead(); const set = b.closest('.emo-set'), n = Number(set.dataset.set), r = emoRow(n, EMO_TAB[n] || '사전');
+    const it = Number(b.closest('.emo-item').dataset.item), v = Number(b.dataset.v);
+    if (r.ans[it] === v) delete r.ans[it]; else r.ans[it] = v; EMO_DIRTY = true; emoDraw();
+  });
+  box.querySelectorAll('.emo-gr button').forEach(b => b.onclick = () => {
+    emoRead(); const n = Number(b.closest('.emo-set').dataset.set), r = emoRow(n, EMO_TAB[n] || '사전');
+    const ar = Number(b.closest('.emo-area').dataset.area), g = Number(b.dataset.g), cur = r.res[ar] || {};
+    r.res[ar] = { score: null, grade_id: cur.grade_id === g ? null : g }; EMO_DIRTY = true; emoDraw();
+  });
   box.querySelectorAll('.emo-v').forEach(b => b.onclick = () => {
-    const n = Number(b.closest('.emo-vd').dataset.set);
-    emoRead(); const post = (EMO[n] = EMO[n] || {})['사후'] = (EMO[n]['사후'] || {});
+    emoRead(); const n = Number(b.closest('.emo-vd').dataset.set), post = emoRow(n, '사후');
     post.verdict = post.verdict === b.dataset.v ? null : b.dataset.v; EMO_DIRTY = true; emoDraw();
   });
   $('emoAdd').onclick = () => { emoRead(); const m = Math.max.apply(null, Object.keys(EMO).map(Number)); EMO[m + 1] = {}; EMO_DIRTY = true; emoDraw(); };
   $('emoSave').onclick = emoSave;
 }
+const EMO_S5 = ['매우 그렇다', '그렇다', '보통이다', '아니다', '매우 아니다'];
+function emoAreasHtml(tool, r, tab) {
+  let h = '<div class="emo-areas">';
+  tool.areas.forEach(a => {
+    const sv = r.id ? EMO_SC[r.id + '|' + a.id] : null;
+    let head = '<div class="emo-ah"><b>' + esc(a.name) + '</b>' + (a.in_verdict ? '' : ' <span class="emo-note">· 판정에 안 셈</span>');
+    if (tool.kind === '문항형') {
+      const n = a.items.filter(i => r.ans[i.id] != null).length;
+      head += '<span class="emo-cnt">' + n + ' / ' + a.items.length + ' 체크' + (sv && sv.score != null && !EMO_DIRTY ? ' · ' + sv.score + ' / ' + sv.max_score + '점' : '') + '</span>';
+    }
+    h += '<div class="emo-area" data-area="' + a.id + '">' + head + '</div>';
+    if (tool.kind === '문항형') {
+      a.items.forEach(i => {
+        h += '<div class="emo-item" data-item="' + i.id + '"><span class="emo-it">' + esc(i.body) + (i.reverse ? ' <span class="emo-rv" title="그렇다일수록 어려움 — 거꾸로 셈">↺</span>' : '') + '</span><span class="emo-sc">';
+        for (let v = tool.scale_n; v >= 1; v--) {
+          const lb = tool.scale_n === 5 ? EMO_S5[5 - v] : String(v);
+          h += '<button type="button" data-v="' + v + '"' + (r.ans[i.id] === v ? ' class="on"' : '') + ' title="' + esc(lb) + '">' + esc(lb) + '</button>';
+        }
+        h += '</span></div>';
+      });
+    } else if (tool.kind === '등급형') {
+      const cur = (r.res[a.id] || {}).grade_id;
+      h += '<div class="emo-item"><span class="emo-gr">' + tool.grades.map(g => '<button type="button" data-g="' + g.id + '"' + (cur === g.id ? ' class="on"' : '') + '>' + esc(g.label) + '</button>').join('') + '</span></div>';
+    } else {
+      const cur = (r.res[a.id] || {}).score;
+      h += '<div class="emo-item"><span class="emo-it">점수 ' + (a.higher_better ? '(높을수록 좋음)' : '(낮을수록 좋음)') + '</span><input type="number" step="any" class="emo-num" data-area="' + a.id + '" value="' + (cur == null ? '' : esc(cur)) + '"></div>';
+    }
+    h += '</div>';
+  });
+  return h + '</div>';
+}
 function emoRead() {
-  document.querySelectorAll('#emoBox tr[data-set]').forEach(tr => {
-    const n = Number(tr.dataset.set), k = tr.dataset.kind, g = (EMO[n] = EMO[n] || {}), r = (g[k] = g[k] || {});
-    r.test_on = tr.querySelector('.emo-on').value || null;
-    r.tool = tr.querySelector('.emo-tool').value.trim() || null;
-    r.score = tr.querySelector('.emo-score').value.trim() || null;
-    r.tester_id = tr.querySelector('.emo-th').value ? Number(tr.querySelector('.emo-th').value) : null;
+  document.querySelectorAll('#emoBox .emo-set').forEach(set => {
+    const n = Number(set.dataset.set), r = emoRow(n, EMO_TAB[n] || '사전');
+    const on = set.querySelector('.emo-on'), th = set.querySelector('.emo-th');
+    if (on) r.test_on = on.value || null;
+    if (th) r.tester_id = th.value ? Number(th.value) : null;
+    set.querySelectorAll('.emo-num').forEach(inp => {
+      const ar = Number(inp.dataset.area), v = inp.value.trim();
+      r.res[ar] = { score: v === '' ? null : Number(v), grade_id: null };
+    });
   });
 }
 function emoMark() { EMO_DIRTY = true; const b = $('emoSave'); if (b) b.textContent = '검사 저장 전'; const m = $('emoMsg'); if (m) m.textContent = ''; }
 async function emoSave() {
   if (EMO_SAVING || EMO_CID == null) return;
   emoRead();
-  const rows = [], say = (t, ok) => { const m = $('emoMsg'); if (m) { m.textContent = t; m.style.color = ok ? '#2e7d32' : '#c62828'; } };
-  for (const n of Object.keys(EMO).map(Number)) {
-    for (const k of ['사전', '사후']) {
-      const r = (EMO[n] || {})[k]; if (!r) continue;
-      const has = r.test_on || r.tool || r.score || (k === '사후' && r.verdict);
+  const say = (t, ok) => { const m = $('emoMsg'); if (m) { m.textContent = t; m.style.color = ok ? '#2e7d32' : '#c62828'; } };
+  const jobs = [];
+  for (const n of Object.keys(EMO).map(Number).sort((a, b) => a - b)) {
+    const pre = emoRow(n, '사전'), post = emoRow(n, '사후'), tool = emoToolOf(n);
+    for (const [k, r] of [['사전', pre], ['사후', post]]) {
+      const has = r.test_on || emoHasData(r) || (k === '사후' && r.verdict);
       if (!has && !r.id) continue;
+      if (emoHasData(r) && !r.test_on) return say('⚠ ' + (n > 1 ? n + '번째 ' : '') + k + ' 평가 검사일을 적어 주세요');
+      if (k === '사후' && has && !pre.tool_id) return say('⚠ 사전 평가에서 검사 도구를 먼저 골라 주세요');
       if (k === '사후' && r.verdict && !r.test_on) return say('⚠ 판정을 고르려면 사후 검사일을 적어 주세요');
-      rows.push({ child_id: EMO_CID, set_no: n, kind: k, test_on: r.test_on || null, tool: r.tool || null, score: r.score || null,
-        tester_id: r.tester_id || null, verdict: k === '사후' ? (r.verdict || null) : null, updated_at: new Date().toISOString() });
+      jobs.push({ n, k, r, tool });
     }
-    const g = EMO[n] || {};
-    if (g['사전'] && g['사후'] && g['사전'].test_on && g['사후'].test_on && g['사후'].test_on < g['사전'].test_on) return say('⚠ 사후 검사일이 사전보다 앞섭니다');
+    if (pre.test_on && post.test_on && post.test_on < pre.test_on) return say('⚠ 사후 검사일이 사전보다 앞섭니다');
   }
-  if (!rows.length) return say('⚠ 적은 내용이 없습니다');
+  if (!jobs.length) return say('⚠ 적은 내용이 없습니다');
   EMO_SAVING = true; const b = $('emoSave'); b.disabled = true; b.textContent = '저장 중…';
-  const { data, error } = await sb.from('nl_emo_tests').upsert(rows, { onConflict: 'child_id,set_no,kind' }).select('*');
+  try {
+    // 사전을 먼저 (사후 도구는 서버가 사전 도구로 맞춤)
+    jobs.sort((a, c) => (a.k === '사전' ? 0 : 1) - (c.k === '사전' ? 0 : 1) || a.n - c.n);
+    for (const j of jobs) {
+      const tool = j.tool, row = { child_id: EMO_CID, set_no: j.n, kind: j.k, test_on: j.r.test_on || null,
+        tool_id: tool ? tool.id : null, tool: tool ? tool.name : null, tester_id: j.r.tester_id || null,
+        verdict: j.k === '사후' ? (j.r.verdict || null) : null, updated_at: new Date().toISOString() };
+      const { data, error } = await sb.from('nl_emo_tests').upsert(row, { onConflict: 'child_id,set_no,kind' }).select('*');
+      if (error || !data || data.length !== 1) throw new Error(error ? error.message : '검사 줄이 저장되지 않았습니다');
+      const id = data[0].id; j.r.id = id;
+      if (!tool) continue;
+      if (tool.kind === '문항형') {
+        const all = tool.areas.flatMap(a => a.items.map(i => i.id));
+        const put = all.filter(i => j.r.ans[i] != null).map(i => ({ test_id: id, item_id: i, val: j.r.ans[i] }));
+        const del = all.filter(i => j.r.ans[i] == null);
+        if (put.length) {
+          const u = await sb.from('nl_emo_answers').upsert(put, { onConflict: 'test_id,item_id' }).select('id');
+          if (u.error || !u.data || u.data.length !== put.length) throw new Error(u.error ? u.error.message : '답이 다 저장되지 않았습니다');
+        }
+        if (del.length) { const d = await sb.from('nl_emo_answers').delete().eq('test_id', id).in('item_id', del); if (d.error) throw d.error; }
+        const o = await sb.from('nl_emo_answers').delete().eq('test_id', id).not('item_id', 'in', '(' + (all.length ? all.join(',') : '0') + ')'); if (o.error) throw o.error;
+      } else {
+        const put = tool.areas.filter(a => { const x = j.r.res[a.id]; return x && (x.score != null || x.grade_id); })
+          .map(a => ({ test_id: id, area_id: a.id, score: j.r.res[a.id].score == null ? null : j.r.res[a.id].score, grade_id: j.r.res[a.id].grade_id || null }));
+        const del = tool.areas.filter(a => { const x = j.r.res[a.id]; return !(x && (x.score != null || x.grade_id)); }).map(a => a.id);
+        if (put.length) {
+          const u = await sb.from('nl_emo_area_results').upsert(put, { onConflict: 'test_id,area_id' }).select('id');
+          if (u.error || !u.data || u.data.length !== put.length) throw new Error(u.error ? u.error.message : '결과가 다 저장되지 않았습니다');
+        }
+        if (del.length) { const d = await sb.from('nl_emo_area_results').delete().eq('test_id', id).in('area_id', del); if (d.error) throw d.error; }
+      }
+    }
+  } catch (e) {
+    EMO_SAVING = false; b.disabled = false; b.textContent = '검사 저장 전';
+    say('❌ 저장하지 못했습니다'); alert('정서·사회성 검사를 저장하지 못했습니다.\n' + (e.message || e)); return;
+  }
   EMO_SAVING = false; b.disabled = false;
-  if (error || !data || data.length !== rows.length) { b.textContent = '검사 저장 전'; say('❌ 저장하지 못했습니다'); alert('정서·사회성 검사를 저장하지 못했습니다.\n' + (error ? error.message : '저장된 줄 수가 맞지 않습니다')); return; }
-  data.forEach(r => { (EMO[r.set_no] = EMO[r.set_no] || {})[r.kind] = r; });
-  EMO_DIRTY = false; emoDraw(); say('저장했습니다', true);
+  await emoLoad(EMO_CID); say('저장했습니다', true);
 }
 (function () {
   const box = $('emoBox'); if (!box) return;
-  ['input', 'change'].forEach(ev => box.addEventListener(ev, e => { e.stopPropagation(); if (e.target.closest('tr[data-set]')) emoMark(); }));
+  ['input', 'change'].forEach(ev => box.addEventListener(ev, e => { e.stopPropagation(); if (e.target.matches('.emo-on, .emo-th, .emo-num')) emoMark(); }));
   window.addEventListener('beforeunload', e => { if (EMO_DIRTY) { e.preventDefault(); e.returnValue = ''; } });
   const st = document.createElement('style');
   st.textContent = '#emoBox .emo-card{background:#fff;border:1px solid #E6DCCF;border-left:3px solid #8FB39A;border-radius:0;padding:12px 14px;margin:0 0 12px;font-size:13px}'
     + '#emoBox .emo-head{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;margin-bottom:8px}#emoBox .emo-sub{font-size:12px;color:#8a817a}'
-    + '#emoBox .emo-set{margin-bottom:10px}#emoBox .emo-sn{font-size:12px;color:#6b5a48;margin:4px 0}'
-    + '#emoBox table.emo-tbl{width:100%;border-collapse:collapse;table-layout:fixed}#emoBox .emo-tbl th,#emoBox .emo-tbl td{border:1px solid #D9D2CA;padding:4px;text-align:center}'
-    + '#emoBox .emo-tbl th{background:#F6F2EC;font-weight:600}#emoBox .emo-tbl input,#emoBox .emo-tbl select{width:100% !important;box-sizing:border-box;margin:0 !important;padding:4px 6px;font:inherit;font-size:13px;border:1px solid #DDD6CE;border-radius:6px}'
-    + '#emoBox .emo-vd{display:flex;gap:6px;align-items:center;margin-top:6px;flex-wrap:wrap}#emoBox .emo-note{font-size:12px;color:#a39c95}'
+    + '#emoBox .emo-set{margin-bottom:12px;border-top:1px solid #EFE8DF;padding-top:8px}#emoBox .emo-sn{font-size:12px;color:#6b5a48;margin:4px 0}'
+    + '#emoBox .emo-tabs{display:flex;gap:0;border-bottom:1px solid #E6DCCF;margin-bottom:8px}'
+    + '#emoBox button.emo-tab{width:auto !important;margin:0 !important;padding:6px 16px !important;font-size:13px !important;border:none !important;border-bottom:2px solid transparent !important;background:none !important;color:#8a817a !important;cursor:pointer;border-radius:0 !important}'
+    + '#emoBox button.emo-tab.on{color:#B07A4A !important;border-bottom-color:#B07A4A !important;font-weight:600}'
+    + '#emoBox .emo-top{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-bottom:8px}#emoBox .emo-top label{display:flex;gap:6px;align-items:center}'
+    + '#emoBox .emo-top select,#emoBox .emo-top input{width:auto !important;margin:0 !important;padding:4px 6px;font:inherit;font-size:13px;border:1px solid #DDD6CE;border-radius:6px}'
+    + '#emoBox .emo-area{margin:6px 0}#emoBox .emo-ah{display:flex;gap:8px;align-items:baseline;background:#F6F2EC;padding:5px 8px}#emoBox .emo-cnt{margin-left:auto;font-size:12px;color:#6b5a48}'
+    + '#emoBox .emo-item{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;justify-content:space-between;padding:4px 8px;border-bottom:1px solid #F1ECE6}'
+    + '#emoBox .emo-it{flex:1 1 220px}#emoBox .emo-rv{color:#B07A4A;font-weight:600}'
+    + '#emoBox .emo-sc,#emoBox .emo-gr{display:flex;gap:3px;flex-wrap:wrap}'
+    + '#emoBox .emo-sc button,#emoBox .emo-gr button{width:auto !important;margin:0 !important;padding:3px 8px !important;font-size:12px !important;border:1px solid #DDD6CE !important;background:#fff !important;color:#5F5E5A !important;border-radius:6px !important;cursor:pointer}'
+    + '#emoBox .emo-sc button.on,#emoBox .emo-gr button.on{background:#B07A4A !important;border-color:#B07A4A !important;color:#fff !important}'
+    + '#emoBox .emo-num{width:120px !important;margin:0 !important;padding:4px 6px;border:1px solid #DDD6CE;border-radius:6px}'
+    + '#emoBox .emo-vd{display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap}#emoBox .emo-note{font-size:12px;color:#a39c95;font-weight:400}'
     + '#emoBox button.emo-v,#emoBox button.emo-btn{width:auto !important;margin:0 !important;padding:4px 12px !important;font-size:12.5px !important;border:1px solid #CFC8C0 !important;background:#fff !important;color:#2F2926 !important;border-radius:8px !important;cursor:pointer}'
     + '#emoBox button.emo-v.on{background:#EAF3DE !important;border-color:#7cc466 !important;color:#27500A !important;font-weight:600}'
     + '#emoBox button.emo-pri{background:#B07A4A !important;border-color:#B07A4A !important;color:#fff !important}'
