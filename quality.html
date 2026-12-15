@@ -210,8 +210,47 @@ async function startSheet(){
       if (it.result_text) v.decision += (v.decision ? '\n' : '') + head + it.result_text;
     });
   }
-  SH = { id: m ? m.id : null, dirty: false, v: v, att: m ? attParse(m.attendees) : [] };
+  // 자동으로 넣는 안건 (2026-12-15 은정님) — 이미 들어 있으면 다시 넣지 않음 · 넣었으면 「저장 전」
+  const marks = [];
+  const auto = await meetAuto(v, m ? m.id : null, marks);
+  SH = { id: m ? m.id : null, dirty: auto.length > 0, v: v, att: m ? attParse(m.attendees) : [], auto: auto, marks: marks };
   drawSheet();
+}
+/* 정기회의 자동 안건
+   ① 모니터링 결과 공유 (C3.3 활용) — 2 · 4분기 · 그 반기 모니터링 결과보고서(nl_qe_monitors)를 저장했으면
+   ② 운영규정 · 지침 개정 공유 (A1.1⑩) — 개정일이 그 분기 안이면 (RULES_REV) */
+const RULES_REV = [{ on: '2026-12-15', names: ['운영규정', '윤리행동강령', '안전관리지침', '개인정보처리방침'] }];
+function dotDate(d){ return d ? Number(d.slice(0, 4)) + '. ' + Number(d.slice(5, 7)) + '. ' + Number(d.slice(8, 10)) + '.' : ''; }
+//   한 번 넣고 저장한 안건은 그 컴퓨터에서 다시 넣지 않음 (지워도 되살아나지 않게 · localStorage nl_qe_auto|회의|표시)
+function autoKey(id, mark){ return 'nl_qe_auto|' + id + '|' + mark; }
+async function meetAuto(v, mid, marks){
+  const done = [], [a, z] = qRange();
+  const add = (k, mark, text) => { if (!text || String(v[k] || '').indexOf(mark) >= 0) return false;
+    try { if (mid && localStorage.getItem(autoKey(mid, mark))) return false; } catch (e) {}
+    marks.push(mark); v[k] = String(v[k] || '') + (String(v[k] || '').trim() ? '\n' : '') + text; return true; };
+  if (Q === 2 || Q === 4) {
+    if (MONI === null || !MONI || MONI._err || MONI.year !== Y || MONI.half !== moHalf()) await loadMoni();
+    const mo = MONI && !MONI._err && MONI.id ? MONI : null;
+    if (mo) {
+      const hn = (mo.half === 1 ? '상반기' : '하반기'), mk = '[이용자 만족도] ' + Y + '년 ' + hn + ' 모니터링 결과 공유';
+      const rate = mo.target_cnt && mo.resp_cnt ? ' (' + Math.round(mo.resp_cnt * 100 / mo.target_cnt) + '%)' : '';
+      const sum = String(mo.result || '').trim(), cut = sum.length > 600 ? sum.slice(0, 600) + ' …' : sum;
+      const head = mk + ' — ' + [mo.period ? '실시 ' + mo.period : '', mo.method || '', mo.target_cnt ? '대상 ' + mo.target_cnt + '명 중 ' + (mo.resp_cnt || 0) + '명 응답' + rate : ''].filter(Boolean).join(' · ');
+      let n = 0;
+      if (add('content', mk, head + (cut ? '\n' + cut : '') + (String(mo.ask || '').trim() ? '\n· 이용자 의견: ' + String(mo.ask).trim() : ''))) n++;
+      if (add('decision', '[이용자 만족도] 모니터링 개선 방향', String(mo.action || '').trim() ? '[이용자 만족도] 모니터링 개선 방향 — ' + String(mo.action).trim() : '')) n++;
+      if (add('plan', '[이용자 만족도] 모니터링', String(mo.use_plan || '').trim() ? '[이용자 만족도] 모니터링 — ' + String(mo.use_plan).trim() : '')) n++;
+      if (n) done.push(Y + '년 ' + hn + ' 모니터링 결과 공유');
+    }
+  }
+  RULES_REV.filter(r => r.on >= a && r.on <= z).forEach(r => {
+    const mk = '[서비스 운영] 운영규정 및 지침 개정 공유', nm = r.names.join(' · ');
+    let n = 0;
+    if (add('content', mk, mk + ' — ' + dotDate(r.on) + ' 개정한 ' + nm + '(' + r.names.length + '종)의 바뀐 내용을 직원이 함께 읽고 공유함')) n++;
+    if (add('decision', '[서비스 운영] 개정 규정', '[서비스 운영] 개정 규정 ' + r.names.length + '종을 ' + dotDate(r.on) + '부터 적용하고, 인쇄본을 사무실에 비치해 누구나 볼 수 있게 함')) n++;
+    if (n) done.push('개정 규정 ' + r.names.length + '종 공유 (' + dotDate(r.on) + ')');
+  });
+  return done;
 }
 function attRows(list, minRows){
   const n = Math.max(minRows || 0, Math.ceil(list.length / 2)); let r = '';
@@ -228,6 +267,7 @@ function drawSheet(){
   SH.slots = Math.max(SH.slots || 8, Math.ceil(SH.att.length / 2) * 2, 8);
   $('tb').innerHTML =
     '<div class="stop"><span class="msg" id="smsg"></span>' + (SH.id ? '<button class="red" id="sdel">이 회의 지우기</button>' : '') + '<button id="sclose">닫기</button><button id="sprint">인쇄</button><button class="pri" id="ssave">' + (SH.dirty || !SH.id ? '저장 전' : '✓ 저장됨') + '</button></div>'
+    + (SH.auto && SH.auto.length ? '<div class="msg" style="display:block;background:#FBF5EE;border-radius:8px;padding:8px 12px;margin-bottom:8px;color:#7E5530">저절로 넣은 안건 — ' + esc(SH.auto.join(' · ')) + '. 주요 내용 · 협의 결과 · 향후 계획 끝에 들어갔습니다. 회의에서 실제로 나눈 내용에 맞게 고친 뒤 저장해 주세요.</div>' : '')
     + '<div class="sheet">' + kjScreen() + '<h2>서비스 제공 관련 정기회의 결과보고서</h2>'
     + '<table class="st">'
     + '<tr><th style="width:14%">회의명</th><td colspan="3"><input id="s_ti" maxlength="60" value="' + esc(v.title) + '"></td></tr>'
@@ -311,6 +351,8 @@ async function saveSheet(){
   b.disabled = false;
   if (error || !data || !data.length) { b.textContent = '저장 전'; say('❌ 저장하지 못했습니다'); alert('저장하지 못했습니다.\n' + (error ? error.message : '저장된 줄을 돌려받지 못했습니다')); return; }
   SH.id = data[0].id; SH.dirty = false;
+  try { (SH.marks || []).forEach(k => localStorage.setItem(autoKey(SH.id, k), '1')); } catch (e) {}
+  SH.auto = []; SH.marks = [];
   const i = MEETS.findIndex(x => x.id === SH.id); if (i >= 0) MEETS[i] = data[0]; else MEETS.unshift(data[0]);
   b.textContent = '✓ 저장됨'; say('', true);
   const st = formState('meet'), card = document.querySelector('[data-f="meet"] .st'); if (card) { card.textContent = st.t; card.className = 'st ok'; }
