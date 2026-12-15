@@ -109,6 +109,7 @@
   /* 이 달 업무일지 — 늘 펼침 · 민원 처리 결과 바로 적기 (2026-10-20 은정님) */
   .mhead { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px; }
   .mhead .cnt { font-size:12.5px; color:var(--dim); } .mhead .cnt b { color:#A32D2D; }
+  .mrep { margin-top:6px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; font-size:12.5px; } .mrep label { font-size:12px; color:#3B5E44; font-weight:600; }
   .mres { margin-top:6px; display:flex; gap:8px; align-items:flex-start; flex-wrap:wrap; }
   .mres label { font-size:12px; color:#3B5E44; font-weight:600; padding-top:7px; }
   .mres textarea { flex:1 1 320px; min-height:46px; }
@@ -533,8 +534,19 @@ function monthNotesHtml(){
                 ? '<div class="rdone">✓ 처리 결과 · ' + esc(n.result) + ' <button type="button" class="lnk" data-medit="' + n.id + '">고치기</button> <span class="mm" id="mm' + n.id + '"></span></div>'
                 : '<button type="button" class="addr" data-medit="' + n.id + '">＋ 처리 결과 적기</button> <span class="mm" id="mm' + n.id + '"></span>')
           : (n.result ? '<div class="rdone">결과 · ' + esc(n.result) + '</div>' : ''))
+      + (comp ? repHtml(n) : '')
       + '</div>';
   }).join('');
+}
+// 민원 결과 회신 · 처리일 · 낸 선생님 — 품질평가 「고충 · 불만 처리 대장」이 읽음 (2026-12-15)
+const RHOW = ['문자', '대면', '전화', '서명'];
+function repHtml(n){
+  return '<div class="mrep">'
+    + (n.kind === '치료사 민원' ? '<label>낸 선생님</label><input data-mf="' + n.id + '" value="' + esc(n.from_name || '') + '" placeholder="이름" style="width:100px">' : '')
+    + '<label>결과 회신</label><span class="seg">' + RHOW.map(h => '<button type="button" data-mh="' + n.id + '" data-h="' + h + '" class="' + (n.reply_how === h ? 'on' : '') + '">' + h + '</button>').join('') + '</span>'
+    + '<label>회신일</label><input type="date" data-mr="' + n.id + '" value="' + esc(n.reply_on || '') + '" style="width:150px">'
+    + '<span class="dim">처리일 ' + (n.done_on ? esc(n.done_on.slice(5).replace('-', '/')) : '— (「끝」을 누르면 오늘)') + '</span>'
+    + '<span class="mm" id="mr' + n.id + '"></span></div>';
 }
 function monthHeadCnt(){
   const ml = MNOTES.filter(n => (WHO === 'all' || Number(n.staff_id) === Number(WHO)) && isComplaint(n.kind));
@@ -653,10 +665,12 @@ function bindMonth(){
   document.querySelectorAll('button[data-ms]').forEach(b => b.onclick = async () => {
     const id = Number(b.dataset.ms), n = MNOTES.find(x => x.id === id); if (!n || n.state === b.dataset.s || b.disabled) return;
     b.disabled = true;
-    const { data, error } = await sb.from('nl_work_notes').update({ state: b.dataset.s }).eq('id', id).select('id, state');
+    const urow = { state: b.dataset.s }; if (b.dataset.s === '끝' && !n.done_on) urow.done_on = today();
+    const { data, error } = await sb.from('nl_work_notes').update(urow).eq('id', id).select('id, state, done_on');
     b.disabled = false;
     if (error || !data || !data.length) { alert('상태를 바꾸지 못했습니다.\n' + (error ? error.message : '바뀐 줄을 돌려받지 못했습니다')); return; }
-    setLocal(id, { state: data[0].state });
+    setLocal(id, { state: data[0].state, done_on: data[0].done_on });
+    if (urow.done_on) { redraw(); return; }
     b.parentNode.querySelectorAll('button[data-ms]').forEach(x => { x.className = x.dataset.s === data[0].state ? 'on ' + (NSCL[x.dataset.s] || '') : ''; });
     { const card = b.closest('.mn'); if (card) card.classList.toggle('fin', data[0].state === '끝'); }
     if ($('mcnt')) $('mcnt').innerHTML = monthHeadCnt();
@@ -675,6 +689,17 @@ function bindMonth(){
     MRES_EDIT.delete(id);
     redraw({ id: id, t: '✓ 저장했습니다' });
   });
+  const saveRep = async (id, row, el) => {
+    if (el.disabled) return; el.disabled = true;
+    const { data, error } = await sb.from('nl_work_notes').update(row).eq('id', id).select('id, reply_how, reply_on, from_name');
+    el.disabled = false;
+    if (error || !data || !data.length) { alert('회신 기록을 저장하지 못했습니다.\n' + (error ? error.message : '저장된 줄을 돌려받지 못했습니다')); return; }
+    setLocal(id, data[0]); redraw({ id: id, t: '' }); const mm = $('mr' + id); if (mm) { mm.textContent = '✓ 저장'; mm.style.color = '#2e7d32'; }
+  };
+  document.querySelectorAll('button[data-mh]').forEach(b => b.onclick = () => { const id = Number(b.dataset.mh), n = MNOTES.find(x => x.id === id); if (!n) return;
+    const h = n.reply_how === b.dataset.h ? null : b.dataset.h; const row = { reply_how: h }; if (h && !n.reply_on) row.reply_on = today(); saveRep(id, row, b); });
+  document.querySelectorAll('input[data-mr]').forEach(el => el.onchange = () => saveRep(Number(el.dataset.mr), { reply_on: el.value || null }, el));
+  document.querySelectorAll('input[data-mf]').forEach(el => el.onchange = () => saveRep(Number(el.dataset.mf), { from_name: el.value.trim() || null }, el));
   document.querySelectorAll('button[data-medit]').forEach(b => b.onclick = () => {
     MRES_EDIT.add(Number(b.dataset.medit)); redraw();
     const el = document.querySelector('textarea[data-mres="' + b.dataset.medit + '"]'); if (el) el.focus();
