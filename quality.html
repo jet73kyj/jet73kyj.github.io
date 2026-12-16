@@ -151,7 +151,7 @@ const KEY_ = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZ
 const sb = window.supabase.createClient(URL_, KEY_, { auth: { storage: nlStore, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
 const $ = id => document.getElementById(id);
 const CAN_SEE = [8, 19];
-const FORMS = [['meet', '정기회의 결과보고서', 'C3.2 · 분기 1회'], ['moni', '모니터링 결과보고서', 'C3.3 · 2 · 4분기', [2, 4]], ['edu', '교육 결과보고서', 'A1 · C3.4 · 1분기(2월 정리)', [1]], ['emo', '정서·사회성 정리', 'D4.1 · 4분기', [4]], ['emer', '비상연락체계', 'A1.3 · 1분기 (직원 저절로)', [1]], ['safe', '안전교육 명단', 'A1.3 · 1분기 · 참석 90%', [1]], ['shr', '인권교육 명단', 'C3.4 · 1분기 · 참석 80%', [1]], ['srule', '규정 공유 교육 결과보고서', 'A1.1 ⑩ · 1분기 · 해마다 1회 이상 · 서명 · 사진', [1]], ['sjob', '직무교육 10시간 이상', 'B2.2 · 1분기 · 1인 10시간 · 법정의무교육 제외', [1]], ['ssup', '교육 명단', '1분기 · 치료지원 치료사 모두 · 7과목', [1], '치료지원'], ['sdev', '교육 명단', '1분기 · 발달재활 치료사 모두 · 7과목', [1], '발달재활'], ['slaw', '교육 명단', '1분기 · 모든 근무자 · 4과목', [1], '법정의무'], ['ledger', '고충·불만 처리 대장', 'B1.2 · C3.1 · 4분기 (1년 전체)', [4]], ['plck', '계획 점검', 'C2.1 · 4분기 (1년 전체)', [4]], ['endck', '서비스 종결 점검', 'C3.5 · 4분기 (1년 전체)', [4]], ['duty', '업무분장표', 'A1.1 별지 · 4분기 (직원 저절로)', [4]], ['acct', '결산서 게시', 'A1.2 회계관리 · 1분기 · 지난해 결산서 게시 사진 보관', [1], '1월'], ['health', '건강진단서 명단', 'B1.1 ⑤ · 3 · 4분기 · 모든 제공인력 2년에 1회 · 진단서 사진', [3, 4]], ['labor', '노무관리 점검', 'B1.1 · 4분기 · 계약 · 지급 · 4대보험 · 퇴직금 · 건강', [4]], ['payslip', '급여명세서 목록', 'B1.1 ② · 4분기 · 세무사 급여대장으로 치료사 임금 · 사업소득 명세서 인쇄', [4]], ['contract', '계약서', 'B1.1 ① · 계약서 한 번 (기간 정함 없음) · 단가가 바뀐 달에 변경계약서', [1, 2, 3, 4]], ['certs', '졸업 · 재직 · 경력증명서', 'B2.3 · 4분기 · 해마다 재직 · 경력증명서 발급 · 계약서와 함께 보관', [4]], ['bizev', '사업평가 결과보고서', 'C1.1 ② · 4분기 · 해마다 · 양식 18호 · 저장하면 정기회의 안건으로', [4]]];
+const FORMS = [['meet', '정기회의 결과보고서', 'C3.2 · 분기 1회'], ['moni', '모니터링 결과보고서', 'C3.3 · 2 · 4분기', [2, 4]], ['edu', '교육 결과보고서', 'A1 · C3.4 · 1분기(2월 정리)', [1]], ['emo', '정서·사회성 정리', 'D4.1 · 4분기', [4]], ['emer', '비상연락체계', 'A1.3 · 1분기 (직원 저절로)', [1]], ['safe', '안전교육 명단', 'A1.3 · 1분기 · 참석 90%', [1]], ['shr', '인권교육 명단', 'C3.4 · 1분기 · 참석 80%', [1]], ['srule', '규정 공유 교육 결과보고서', 'A1.1 ⑩ · 1분기 · 해마다 1회 이상 · 서명 · 사진', [1]], ['sjob', '직무교육 10시간 이상', 'B2.2 · 1분기 · 1인 10시간 · 법정의무교육 제외', [1]], ['ssup', '교육 명단', '1분기 · 치료지원 치료사 모두 · 7과목', [1], '치료지원'], ['sdev', '교육 명단', '1분기 · 발달재활 치료사 모두 · 7과목', [1], '발달재활'], ['slaw', '교육 명단', '1분기 · 모든 근무자 · 4과목', [1], '법정의무'], ['ledger', '고충·불만 처리 대장', 'B1.2 · C3.1 · 4분기 (1년 전체)', [4]], ['plck', '계획 점검', 'C2.1 · 4분기 (1년 전체)', [4]], ['endck', '서비스 종결 점검', 'C3.5 · 4분기 (1년 전체)', [4]], ['duty', '업무분장표', 'A1.1 별지 · 4분기 (직원 저절로)', [4]], ['acct', '결산서 게시', 'A1.2 회계관리 · 1분기 · 지난해 결산서 게시 사진 보관', [1], '1월'], ['health', '건강진단서 명단', 'B1.1 ⑤ · 3 · 4분기 · 모든 제공인력 2년에 1회 · 진단서 사진', [3, 4]], ['labor', '노무관리 점검', 'B1.1 · 4분기 · 계약 · 지급 · 4대보험 · 퇴직금 · 건강', [4]], ['payslip', '급여명세서 목록', 'B1.1 ② · 4분기 · 세무사 급여대장으로 치료사 임금 · 사업소득 명세서 인쇄', [4]], ['contract', '계약서', 'B1.1 ① · 계약서 한 번 (기간 정함 없음) · 단가가 바뀐 달에 변경계약서', [1, 2, 3, 4]], ['certs', '졸업 · 재직 · 경력증명서', 'B2.3 · 1분기 · 계약 뒤 해마다 재직 · 경력증명서 발급 · 계약서와 함께 보관', [1]], ['bplan', '사업(운영)계획서', 'C1.1 ① ③ · 양식 17호 · 4분기에 다음 해 계획 · 사업평가 환류 저절로', [1, 4]], ['bizev', '사업평가 결과보고서', 'C1.1 ② · 4분기 · 해마다 · 양식 18호 · 저장하면 정기회의 안건으로', [4]]];
 const CATS = ['이용자 만족도', '민원사항', '사례공유', '서비스 운영', '교육·공지', '기타'];
 const WD = ['일', '월', '화', '수', '목', '금', '토'];
 let FORM = sessionStorage.getItem('nl_qe_form') || '';
@@ -171,7 +171,7 @@ function initial(n){ n = String(n || '').trim(); if (!n) return '○○'; return
 function ageOf(b){ if (!b) return null; const d = new Date(b + 'T00:00:00Z'), t = new Date(TODAY + 'T00:00:00Z'); let a = t.getUTCFullYear() - d.getUTCFullYear(); if (t.getUTCMonth() < d.getUTCMonth() || (t.getUTCMonth() === d.getUTCMonth() && t.getUTCDate() < d.getUTCDate())) a--; return a; }
 function kidLab(id){ const k = KMAP[id]; if (!k) return id == null ? '' : id + '번'; const a = ageOf(k.birth), g = k.gender ? String(k.gender).slice(0, 1) : ''; return initial(k.name) + (g || a != null ? ' (' + [g, a != null ? '만 ' + a + '세' : ''].filter(Boolean).join(' · ') + ')' : ''); }
 async function readAll(mk){ let out = [], f = 0; for (;;) { const { data, error } = await mk().range(f, f + 999); if (error) return { error }; out = out.concat(data || []); if (!data || data.length < 1000) break; f += 1000; } return { data: out }; }
-function leaveOk(){ if (!DIRTY.size && !mfDirty() && !(typeof BZ !== 'undefined' && BZ && BZ.dirty)) return true; return confirm('저장하지 않은 칸이 있습니다. 그래도 나갈까요?'); }
+function leaveOk(){ if (!DIRTY.size && !mfDirty() && !(typeof BZ !== 'undefined' && BZ && BZ.dirty) && !(typeof BP !== 'undefined' && BP && BP.dirty)) return true; return confirm('저장하지 않은 칸이 있습니다. 그래도 나갈까요?'); }
 function mfDirty(){ return !!(SH && SH.dirty) || !!(MO && MO.dirty && MO.touched) || (typeof DUTY_DIRTY !== 'undefined' && DUTY_DIRTY) || !!(typeof RS !== 'undefined' && RS && RS.ed && RS.dirty) || !!(typeof HL !== 'undefined' && HL && HL.ed && HL.dirty) || !!(typeof KC !== 'undefined' && KC && KC.dirty); }
 
 /* ---------- 그리기 (2026-12-14 간소화 — 분기 + 서식 단추 + 서식 한 장) ---------- */
@@ -194,6 +194,7 @@ function formState(k){
   if (k === 'contract') { if (!CN || CN.y !== Y) return { ok: false, t: '열어서 확인' }; const c = cnCount(); return { ok: c.got === c.n, t: c.n ? '끝 ' + c.got + ' / ' + c.n + '장' : '이 분기 없음' }; }
   if (k === 'ins4') { if (!TASKS || TASKS.y !== Y) return { ok: false, t: '열어서 확인' }; const d = INS4.filter(i => (TASKS.m[i[0]] || {}).done_on).length; return { ok: d === INS4.length, t: d + ' / ' + INS4.length }; }
   if (k === 'certs') { if (!TASKS || TASKS.y !== Y) return { ok: false, t: '열어서 확인' }; const c = ctCount(); return { ok: c.n > 0 && c.got === c.n, t: c.got + ' / ' + c.n + '명' }; }
+  if (k === 'bplan') { if (!BP || BP.y !== bpYear()) return { ok: false, t: '열어서 확인' }; return BP.row ? { ok: true, t: bpYear() + '년 저장됨' } : { ok: false, t: bpYear() + '년 작성 전' }; }
   if (k === 'labor') { if (!LB || LB.y !== Y) return { ok: false, t: '열어서 확인' }; const c = lbCount(); return { ok: c.n > 0 && c.got === c.n, t: c.got + ' / ' + c.n + '명' }; }
   if (k === 'health') { if (!HL || HL.y !== Y) return { ok: false, t: '열어서 확인' }; const c = hlCount(); return { ok: c.n > 0 && c.got === c.n, t: c.got + ' / ' + c.n + '명' }; }
   if (k === 'bizev') { if (!BZ || BZ.y !== Y) return { ok: false, t: '열어서 확인' }; return BZ.row ? { ok: true, t: '저장됨' } : { ok: false, t: '작성 전' }; }
@@ -235,6 +236,7 @@ function draw(){
   else if (FORM === 'acct') drawAcct();
   else if (FORM === 'health') drawHealth();
   else if (FORM === 'labor') drawLabor();
+  else if (FORM === 'bplan') drawBp();
   else if (FORM === 'certs') drawCerts();
   else if (FORM === 'ins4') drawIns4();
   else if (FORM === 'payslip') drawPayslip();
@@ -291,6 +293,7 @@ async function cardPrefetch(){
   need(loadTasks, !TASKS || TASKS.y !== Y);
   need(loadSafe, ks.some(k => EDK[k]) && (!SAFE || SAFE.y !== Y));
   need(loadCertBirth, ks.indexOf('certs') >= 0 && !CT_BIRTH);
+  need(loadBp, ks.indexOf('bplan') >= 0 && (!BP || BP.y !== bpYear()));
   need(loadHealth, ks.indexOf('health') >= 0 && (!HL || HL.y !== Y));
   need(loadLabor, ks.indexOf('labor') >= 0 && (!LB || LB.y !== Y));
   need(loadBz, ks.indexOf('bizev') >= 0 && (!BZ || BZ.y !== Y));
@@ -2595,6 +2598,156 @@ async function printCert(t, k){
   const o = document.title; document.title = t.name + ' ' + (emp ? '재직증명서' : '경력증명서') + ' ' + TODAY;
   setTimeout(() => { window.print(); document.title = o; }, 300);
 }
+/* ---------- 사업(운영)계획서 · 양식 17호 (C1.1 ① ③ · 2026-12-16 은정님) ----------
+   4분기 = 다음 해 계획 · 1분기 = 그해 계획 · 표 nl_qe_bplans (year · data jsonb) — 원장님만
+   선생님 자격 · 학력 · 다른 기관 경력 = 표 nl_qe_staffquals (staff_id · data jsonb) — 한 번 적으면 해마다 이어짐 · 원장님만
+   저절로: 치료사 수 · 성명 · 생년월일 · 자라는나무 근무 기간 · 등급표(서비스 가격 − 본인부담금) · 7번에 지난해 사업평가 「향후 추진계획」 */
+let BP = null;
+function bpYear(){ return Q === 4 ? Y + 1 : Y; }
+const BP_GRADES = [['마형', 80000], ['라형', 60000], ['나형', 40000], ['가형', 20000], ['다형', 0]];
+const BP_DEF = {
+  org: { name: '자라는나무', bizno: '314-82-75463', ceo: '김은정', type: '비영리', biz: '발달재활서비스', start: '2012.02.01', mode: '개별', svc: '언어재활, 감각재활, 음악재활',
+    goal: '1. 성장기 장애아동의 인지, 의사소통, 언어, 감각 발달 및 적응행동과 사회성 향상을 위한 통합적인 재활서비스를 지원하여 심신이 건강한 아동으로 성장하도록 돕는다.\n2. 아동 가족(장애·비장애, 부모)의 심리정서 지원과 각종 관련 정보를 제공하고, 적절한 재활서비스를 제공 받을 수 있도록 지원한다.' },
+  hr: { c_u40_r: '', c_u40_i: '', c_m40_r: '', c_m40_i: '', c_o60_r: '', c_o60_i: '', a_u40_r: '', a_u40_i: '', a_m40_r: '', a_m40_i: '', a_o60_r: '', a_o60_i: '' },
+  fac: { kind: '기관내서비스', area: '129.97', own: '×', rent: '○', main: '치료실 5개 (면적 68.52㎡), 대기실 21.11㎡, 창고 7.34㎡, 상담실 8.40㎡, 행정실(사무실) 9.60㎡', extra: '' },
+  eq: { net: '가능', pc: '7대', tel: '유선 1대 · 업무 핸드폰 1대', fax: '1대', term: '2대', office: '프린트, 교구 등', etc: '×' },
+  coop: '아이힐 소아청소년과 | 김규원 | 천안 서북구 동서대로 135 S&J 6,7,8층 | 발달 평가 / 의학적 소견 지원 | 041-415-0405\n우송대학교 | 이수복 | 대전 동구 동대전로 171 | 재학생 현장실습 | 042-630-9219',
+  svc: {
+    purpose: '성장기의 장애아동의 인지, 의사소통, 적응행동, 감각·운동 등의 정신적·감각적 기능 향상과 행동발달을 위한 적절한 발달재활서비스 지원 및 정보 제공',
+    target: '- 연령 : 만 18세 미만 장애아동\n- 장애유형 : 시각·청각·언어·지적·자폐성·뇌병변 장애아동(중복 장애 인정)\n- 소득기준 : 기준 중위소득 180% 이하 (소득별 차등 지원)\n- 기타요건 : 「장애인복지법」상 등록장애아동\n　* 다만, 영·유아(만 9세 미만)의 경우 시각·청각·언어·지적·자폐성·뇌병변 장애가 예견되어 발달재활서비스가 필요하다고 인정한 발달재활서비스 의뢰서[서식 4-1호] 및 검사자료로 대체 가능\n　* 등록이 안 된 경우 읍·면·동에서 등록 유도\n　* 발달재활서비스 의뢰서 및 검사자료는 신청일 기준 최근 6개월 이내 발급한 것을 인정',
+    content: '- 서비스 내용 : 언어재활, 음악재활, 감각재활 발달재활서비스 제공\n- 서비스 제공절차\n1단계 : 장애아동의 장애 유형 및 정도, 가족의 희망 등을 파악하여 이용자 및 가족과 함께 구체적인 서비스 제공계획 수립 및 목표와 우선순위에 따라 제공될 발달재활서비스 내용, 횟수, 일정 등을 결정\n2단계 : 서비스 제공계획서 및 서비스 이용 계약 체결\n3단계 : 매월 바우처 생성 여부를 확인 후 서비스 제공계획서에 따른 서비스 제공, 수행한 서비스의 내용을 서비스 제공기록지에 기록\n4단계 : 발달재활서비스가 목표에 맞게 제공되고 있는지 중간 보고서 작성·상담\n5단계 : 서비스 종결 시 종결보고서 작성·상담 및 필요시 기타 서비스 연계',
+    method: '기관 방문',
+    price: '260000', unit: '언어재활, 감각재활, 음악재활 65,000원', times: '4',
+    pay: '- 본인부담금 : 서비스 개시 전 이용자가 제공기관에 사전 납부 (계좌 납부)\n　‣ 납부계좌 : 국민 자라는나무 749601-01-348791 (예금주 : 자라는 나무)\n- 정부지원금 (바우처 지원)\n　‣ 서비스 제공 완료 30분 이내 결제 (회당 결제 원칙)' },
+  dir: ''
+};
+const BP_Q = [['school', '최종 학력 (학교)', 140], ['degree', '학위', 60], ['major', '전공', 90], ['svc', '서비스유형', 90], ['lic', '자격증 명칭', 130], ['licno', '자격 번호', 110], ['licorg', '발급 기관', 110], ['licon', '취득 시기', 90], ['career', '다른 기관 경력', 160]];
+function bpClone(o){ return JSON.parse(JSON.stringify(o)); }
+function bpMerge(d){ const b = bpClone(BP_DEF); if (!d) return b; Object.keys(b).forEach(k => { if (d[k] == null) return; if (typeof b[k] === 'object') b[k] = Object.assign(b[k], d[k]); else b[k] = d[k]; }); return b; }
+function bpRoster(){ const py = bpYear(), a = py + '-01-01'; return STAFF.filter(t => (t.role === '치료사' || Number(t.id) === 8) && (!t.left || t.left >= a)).sort((p, q) => (Number(p.id) === 8 ? -1 : Number(q.id) === 8 ? 1 : Number(p.id) - Number(q.id))); }
+async function loadBp(){
+  const py = bpYear();
+  const [r, rp, q, bz] = await Promise.all([
+    sb.from('nl_qe_bplans').select('*').eq('year', py).maybeSingle(),
+    sb.from('nl_qe_bplans').select('*').eq('year', py - 1).maybeSingle(),
+    sb.from('nl_qe_staffquals').select('*'),
+    sb.from('nl_qe_bizevals').select('year, data').eq('year', py - 1).maybeSingle()]);
+  if (!CT_BIRTH) await loadCertBirth();
+  const quals = {}; (q.data || []).forEach(x => { quals[x.staff_id] = x.data || {}; });
+  const base = r.data ? r.data.data : (rp.data ? rp.data.data : null);
+  BP = { y: py, row: r.data || null, err: r.error ? r.error.message : (q.error ? q.error.message : ''), v: bpMerge(base), quals, qdirty: {}, dirty: false,
+    plan: bz.data && bz.data.data ? String(bz.data.data.plan || '').trim() : '', from: r.data ? '' : (rp.data ? (py - 1) + '년 계획서를 미리 채움' : '2026년 계획서 글을 미리 채움') };
+  if (!r.data) BP.v.dir = '';
+}
+function bpCareer(t){ const q = (BP.quals[t.id] || {}).career, own = t.hired ? '자라는나무 ' + ctSpan(t) : '자라는나무 재직중'; return (q ? q + '\n' : '') + own; }
+function bpGradeRows(v){ const p = Number(String(v.svc.price || '').replace(/[^\d]/g, '')) || 0;
+  return BP_GRADES.map(g => [g[0], p ? won(p - g[1]) + '원' : '', g[1] ? won(g[1]) + '원' : '-']); }
+async function drawBp(){
+  const py = bpYear();
+  if (!BP || BP.y !== py) { $('tb').innerHTML = '<div class="note">불러오는 중…</div>'; await loadBp(); }
+  if (FORM !== 'bplan' || bpYear() !== py) return;
+  const st = document.querySelector('[data-f="bplan"] .st'); if (st) { const f = formState('bplan'); st.textContent = f.t; st.classList.toggle('ok', f.ok); }
+  const v = BP.v, ro = bpRoster();
+  const I = (path, w, ph) => '<input data-bp="' + path + '" value="' + esc(bpGet(path)) + '" style="width:' + (w || 160) + 'px"' + (ph ? ' placeholder="' + esc(ph) + '"' : '') + '>';
+  const T = (path, h) => '<textarea data-bp="' + path + '" style="width:100%;min-height:' + (h || 60) + 'px">' + esc(bpGet(path)) + '</textarea>';
+  const hrIn = k => '<input data-bp="hr.' + k + '" value="' + esc(v.hr[k] || '') + '" style="width:60px" placeholder="0명">';
+  const sec = (t, b) => '<div class="sheet" style="margin-bottom:12px"><b style="font-size:15px">' + t + '</b><div style="margin-top:8px">' + b + '</div></div>';
+  let h = '<div class="stop"><span class="note"><b>' + py + '년도</b> 발달재활서비스 사업 운영 계획서' + (BP.row ? ' · 저장 ' + esc(String(BP.row.updated_at || '').slice(0, 10)) : ' · ' + esc(BP.from)) + '</span>'
+    + '<button id="bpclose">닫기</button><button id="bpprint">인쇄</button><button class="pri" id="bpsave">' + (BP.dirty || !BP.row ? '저장 전' : '✓ 저장됨') + '</button></div>'
+    + (BP.err ? '<div class="err">읽지 못했습니다. ' + esc(BP.err) + '<br>(표가 없으면 Claude 가 드린 SQL 을 먼저 돌려 주세요)</div>' : '');
+  h += sec('1. 기관 및 사업 개요',
+    '<div class="row" style="gap:8px;flex-wrap:wrap">기관명 ' + I('org.name', 140) + ' 사업자등록번호 ' + I('org.bizno', 130) + ' 제공기관 장 ' + I('org.ceo', 90) + ' 유형 ' + I('org.type', 70) + '</div>'
+    + '<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px">사업명 ' + I('org.biz', 140) + ' 바우처사업 시작연도 ' + I('org.start', 100) + ' 서비스제공방식 ' + I('org.mode', 70) + ' 서비스제공현황 ' + I('org.svc', 200) + '</div>'
+    + '<div style="margin-top:6px">운영목표</div>' + T('org.goal', 70));
+  h += sec('2. 인력확보 및 4대보험 가입',
+    '<div class="note">치료사 및 직원 현황 : <b>' + ro.length + '명</b> (재직 치료사 · 센터장 저절로)</div>'
+    + '<table class="lt" style="margin-top:6px;width:auto"><tr><th rowspan="2">근무시간</th><th colspan="2">근무인원</th><th colspan="2">추가채용계획</th></tr><tr><th>정규직</th><th>비정규직</th><th>정규직</th><th>비정규직</th></tr>'
+    + [['u40', '월 40시간 미만'], ['m40', '월 40시간 이상 ~ 60시간 미만'], ['o60', '월 60시간 이상']].map(x => '<tr><td>' + x[1] + '</td><td>' + hrIn('c_' + x[0] + '_r') + '</td><td>' + hrIn('c_' + x[0] + '_i') + '</td><td>' + hrIn('a_' + x[0] + '_r') + '</td><td>' + hrIn('a_' + x[0] + '_i') + '</td></tr>').join('') + '</table>'
+    + '<div style="margin-top:10px"><b>제공인력 자격 · 경력 현황</b> <span class="note">성명 · 생년월일 · 자라는나무 근무 기간은 저절로 · 나머지는 한 번 적으면 다음 해에도 이어집니다</span></div>'
+    + '<div style="overflow-x:auto"><table class="lt" style="margin-top:6px"><tr><th>성명</th><th>생년월일</th>' + BP_Q.map(x => '<th>' + x[1] + '</th>').join('') + '<th>주요경력 (인쇄)</th></tr>'
+    + ro.map(t => '<tr><td style="white-space:nowrap">' + esc(t.name) + '</td><td style="white-space:nowrap;font-size:12px">' + esc(((CT_BIRTH || {})[t.id] || '').replace(/-/g, '.')) + '</td>'
+      + BP_Q.map(x => '<td><input data-bq="' + t.id + '.' + x[0] + '" value="' + esc((BP.quals[t.id] || {})[x[0]] || '') + '" style="width:' + x[2] + 'px"></td>').join('')
+      + '<td style="font-size:12px;white-space:pre-wrap">' + esc(bpCareer(t)) + '</td></tr>').join('') + '</table></div>');
+  h += sec('3. 시설확보 현황',
+    '<div class="row" style="gap:8px;flex-wrap:wrap">서비스 유형 ' + I('fac.kind', 120) + ' 전유합계 ' + I('fac.area', 80) + '㎡ 자가 ' + I('fac.own', 40) + ' 임차 ' + I('fac.rent', 40) + '</div>'
+    + '<div style="margin-top:6px">주요내용</div>' + T('fac.main', 40) + '<div style="margin-top:6px">추가확보 시설 (없으면 비움)</div>' + T('fac.extra', 30));
+  h += sec('4. 필수장비 확보현황',
+    '<div class="row" style="gap:8px;flex-wrap:wrap">인터넷 ' + I('eq.net', 60) + ' 컴퓨터 ' + I('eq.pc', 60) + ' 전화 ' + I('eq.tel', 180) + ' fax ' + I('eq.fax', 50) + ' 단말기 ' + I('eq.term', 50) + ' 사무집기 ' + I('eq.office', 120) + ' 기타 ' + I('eq.etc', 60) + '</div>');
+  h += sec('5. 협력기관 현황', '<div class="note">한 줄에 한 기관 · 「기관명 | 대표자 | 소재지 | 역할 | 연락처」</div>' + T('coop', 50));
+  h += sec('6. 서비스 제공 관련 사항',
+    '<div>서비스 목적</div>' + T('svc.purpose', 40) + '<div style="margin-top:6px">서비스 대상</div>' + T('svc.target', 110)
+    + '<div style="margin-top:6px">서비스 내용 및 제공절차</div>' + T('svc.content', 140) + '<div style="margin-top:6px">서비스 제공 방법</div>' + I('svc.method', 200)
+    + '<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px">서비스 가격 ' + I('svc.price', 90) + '원 · 단가 ' + I('svc.unit', 240) + ' · 월 ' + I('svc.times', 40) + '회</div>'
+    + '<table class="lt" style="margin-top:6px;width:auto"><tr><th>등급</th><th>정부지원금</th><th>자부담금</th></tr>' + bpGradeRows(v).map(r => '<tr><td>' + r[0] + '</td><td style="text-align:right">' + r[1] + '</td><td style="text-align:right">' + r[2] + '</td></tr>').join('') + '</table>'
+    + '<div class="note">정부지원금 = 서비스 가격 − 자부담금 (저절로) · 2027년 고시가 나오면 가격만 고치세요</div>'
+    + '<div style="margin-top:6px">납부방법</div>' + T('svc.pay', 80));
+  h += sec('7. 주요 추진방향 및 내용 (전년도 사업평가결과 환류 포함)',
+    (BP.plan ? '<div style="background:#F3F8EC;border:1px solid #CFE3B8;border-radius:8px;padding:8px 10px;white-space:pre-wrap;font-size:13px"><b>' + (py - 1) + '년 사업평가 「향후 추진계획」 (저절로 · 인쇄에 들어감)</b>\n' + esc(BP.plan) + '</div>'
+      : '<div class="note" style="color:#c62828">' + (py - 1) + '년 사업평가 결과보고서가 저장되어 있지 않습니다 — 저장하면 저절로 들어갑니다.</div>')
+    + '<div style="margin-top:6px">더 적을 내용</div>' + T('dir', 90));
+  $('tb').innerHTML = h;
+  $('bpclose').onclick = () => { if (BP.dirty && !confirm('저장하지 않은 칸이 있습니다. 닫을까요?')) return; BP.dirty = false; FORM = ''; draw(); };
+  $('bpprint').onclick = printBp;
+  $('bpsave').onclick = saveBp;
+  const mark = () => { BP.dirty = true; $('bpsave').textContent = '저장 전'; };
+  document.querySelectorAll('[data-bp]').forEach(el => el.addEventListener('input', () => { bpSet(el.dataset.bp, el.value); mark(); }));
+  document.querySelectorAll('[data-bq]').forEach(el => el.addEventListener('input', () => { const [sid, k] = el.dataset.bq.split('.'); (BP.quals[sid] = BP.quals[sid] || {})[k] = el.value; BP.qdirty[sid] = true; mark(); }));
+}
+function bpGet(path){ const [a, b] = path.split('.'); const o = BP.v[a]; return b ? (o && o[b]) || '' : (o || ''); }
+function bpSet(path, val){ const [a, b] = path.split('.'); if (b) { BP.v[a] = BP.v[a] || {}; BP.v[a][b] = val; } else BP.v[a] = val; }
+async function saveBp(){
+  const b = $('bpsave'); if (b.disabled) return; b.disabled = true; b.textContent = '저장 중…';
+  const py = bpYear();
+  const r = await sb.from('nl_qe_bplans').upsert({ year: py, data: BP.v, updated_at: new Date().toISOString(), updated_by: ME_ID }, { onConflict: 'year' }).select('*');
+  if (r.error || !r.data || !r.data.length) { b.disabled = false; b.textContent = '저장 전'; alert('저장하지 못했습니다.\n' + (r.error ? r.error.message : '권한을 확인해 주세요')); return; }
+  const fail = [];
+  for (const sid of Object.keys(BP.qdirty)) {
+    const q = await sb.from('nl_qe_staffquals').upsert({ staff_id: Number(sid), data: BP.quals[sid] || {}, updated_at: new Date().toISOString() }, { onConflict: 'staff_id' }).select('staff_id');
+    if (q.error || !q.data || !q.data.length) fail.push(sid); else delete BP.qdirty[sid];
+  }
+  BP.row = r.data[0]; BP.dirty = fail.length > 0; b.disabled = false;
+  if (fail.length) { b.textContent = '저장 전'; alert('계획서는 저장했지만 자격 · 경력 ' + fail.length + '명을 저장하지 못했습니다.'); return; }
+  b.textContent = '✓ 저장됨'; cardChips();
+}
+function printBp(){
+  const v = BP.v, py = bpYear(), ro = bpRoster(), br = t => esc(t || '').replace(/\n/g, '<br>');
+  const td = 'style="border:1px solid #4a4a4a;padding:4px 6px;vertical-align:middle"', th = 'style="border:1px solid #4a4a4a;padding:4px 6px;background:#f2f6f0;font-weight:600;text-align:center"';
+  const tb = rows => '<table style="width:100%;border-collapse:collapse;font-size:9.5pt;margin-top:4px">' + rows + '</table>';
+  const h3 = t => '<div style="font-weight:700;font-size:11.5pt;margin:12px 0 4px;text-decoration:underline">' + t + '</div>';
+  const n = x => x ? esc(x) : '';
+  const coop = String(v.coop || '').split('\n').filter(x => x.trim()).map(x => x.split('|').map(y => y.trim()));
+  let h = '<div class="pp" style="font-size:10pt"><h2 style="text-align:center;font-size:16pt;margin:4px 0 12px">' + py + '년도 발달재활서비스 사업 운영 계획서</h2>'
+    + h3('1. 기관 및 사업 개요*') + tb('<tr><th ' + th + '>기관명</th><td ' + td + '>' + n(v.org.name) + '</td><th ' + th + '>사업자등록번호</th><td ' + td + '>' + n(v.org.bizno) + '</td></tr>'
+      + '<tr><th ' + th + '>제공기관 장</th><td ' + td + '>' + n(v.org.ceo) + '</td><th ' + th + '>제공기관 유형</th><td ' + td + '>' + n(v.org.type) + '</td></tr>'
+      + '<tr><th ' + th + '>사업명</th><td ' + td + '>' + n(v.org.biz) + '</td><th ' + th + '>바우처사업 시작연도</th><td ' + td + '>' + n(v.org.start) + '</td></tr>'
+      + '<tr><th ' + th + '>서비스제공방식</th><td ' + td + '>' + n(v.org.mode) + '</td><th ' + th + '>서비스제공현황</th><td ' + td + '>' + n(v.org.svc) + '</td></tr>'
+      + '<tr><th ' + th + '>운영목표</th><td ' + td + ' colspan="3">' + br(v.org.goal) + '</td></tr>')
+    + h3('2. 인력확보 및 4대보험 가입*') + '<div>○ 치료사 및 직원 현황 : ' + String(ro.length).padStart(2, '0') + '명</div>'
+    + tb('<tr><th ' + th + ' rowspan="2">근무시간</th><th ' + th + ' colspan="2">근무인원</th><th ' + th + ' colspan="2">추가채용계획</th></tr><tr><th ' + th + '>정규직</th><th ' + th + '>비정규직</th><th ' + th + '>정규직</th><th ' + th + '>비정규직</th></tr>'
+      + [['u40', '월 40시간 미만'], ['m40', '월 40시간 이상 ~ 60시간 미만'], ['o60', '월 60시간 이상']].map(x => '<tr><td ' + td + '>' + x[1] + '</td>' + ['c_' + x[0] + '_r', 'c_' + x[0] + '_i', 'a_' + x[0] + '_r', 'a_' + x[0] + '_i'].map(k => '<td ' + td + ' style="text-align:center;border:1px solid #4a4a4a">' + n(v.hr[k]) + '</td>').join('') + '</tr>').join(''))
+    + '<div style="margin-top:6px">- 제공인력 자격 · 경력 현황</div>'
+    + tb('<tr><th ' + th + '>성명</th><th ' + th + '>생년월일</th><th ' + th + '>최종학력</th><th ' + th + '>학위</th><th ' + th + '>전공</th><th ' + th + '>서비스유형</th><th ' + th + '>자격증 명칭</th><th ' + th + '>자격 번호</th><th ' + th + '>발급 기관</th><th ' + th + '>취득 시기</th><th ' + th + '>주요경력</th></tr>'
+      + ro.map(t => { const q = BP.quals[t.id] || {}; return '<tr><td ' + td + '>' + esc(t.name) + '</td><td ' + td + '>' + esc(((CT_BIRTH || {})[t.id] || '').replace(/-/g, '.')) + '</td>' + ['school', 'degree', 'major', 'svc', 'lic', 'licno', 'licorg', 'licon'].map(k => '<td ' + td + '>' + n(q[k]) + '</td>').join('') + '<td ' + td + '>' + br(bpCareer(t)) + '</td></tr>'; }).join(''))
+    + '<div style="font-size:8.5pt">* 국가자격증, 공인민간자격증, 등록민간자격증 중 택일 기재　** 학위는 전문학사/학사/석사/박사를 구분하여 기재</div>'
+    + h3('3. 시설확보 현황*') + '<div>○ 서비스 유형 : √ ' + n(v.fac.kind) + '</div>'
+    + tb('<tr><th ' + th + '>구분</th><th ' + th + '>면적</th><th ' + th + '>자가</th><th ' + th + '>임차</th><th ' + th + '>주요내용</th></tr><tr><td ' + td + '>전유합계</td><td ' + td + '>' + n(v.fac.area) + ' ㎡</td><td ' + td + '>' + n(v.fac.own) + '</td><td ' + td + '>' + n(v.fac.rent) + '</td><td ' + td + '>' + br(v.fac.main) + '</td></tr>'
+      + (String(v.fac.extra || '').trim() ? '<tr><td ' + td + '>추가확보 시설</td><td ' + td + ' colspan="4">' + br(v.fac.extra) + '</td></tr>' : ''))
+    + h3('4. 필수장비 확보현황*') + tb('<tr>' + ['인터넷', '컴퓨터', '전화', 'fax 기기', '단말기', '사무집기', '기타(차량 등)'].map(x => '<th ' + th + '>' + x + '</th>').join('') + '</tr><tr>' + ['net', 'pc', 'tel', 'fax', 'term', 'office', 'etc'].map(k => '<td ' + td + ' style="text-align:center;border:1px solid #4a4a4a">' + n(v.eq[k]) + '</td>').join('') + '</tr>')
+    + h3('5. 협력기관 현황') + tb('<tr>' + ['기관명', '대표자', '소재지', '역 할', '연락처'].map(x => '<th ' + th + '>' + x + '</th>').join('') + '</tr>' + (coop.length ? coop.map(r => '<tr>' + [0, 1, 2, 3, 4].map(i => '<td ' + td + '>' + n(r[i]) + '</td>').join('') + '</tr>').join('') : '<tr><td ' + td + ' colspan="5">없음</td></tr>'))
+    + h3('6. 서비스 제공 관련 사항*') + tb('<tr><th ' + th + ' style="width:18%">서비스 목적</th><td ' + td + '>' + br(v.svc.purpose) + '</td></tr><tr><th ' + th + '>서비스 대상</th><td ' + td + '>' + br(v.svc.target) + '</td></tr>'
+      + '<tr><th ' + th + '>서비스 내용 및 제공절차</th><td ' + td + '>' + br(v.svc.content) + '</td></tr><tr><th ' + th + '>서비스 제공 방법</th><td ' + td + '>' + br(v.svc.method) + '</td></tr>'
+      + '<tr><th ' + th + '>서비스 가격 및 바우처 지원</th><td ' + td + '>□ 서비스 가격 : ' + (Number(String(v.svc.price).replace(/[^\d]/g, '')) ? won(Number(String(v.svc.price).replace(/[^\d]/g, ''))) + '원' : '') + '<br>□ 서비스 단가 (' + n(v.svc.unit) + ') · 월 ' + n(v.svc.times) + '회'
+        + '<table style="border-collapse:collapse;margin:4px 0;font-size:9pt"><tr><th ' + th + '>등급</th><th ' + th + '>정부지원금</th><th ' + th + '>자부담금</th></tr>' + bpGradeRows(v).map(r => '<tr><td ' + td + '>' + r[0] + '</td><td ' + td + ' style="text-align:right;border:1px solid #4a4a4a">' + r[1] + '</td><td ' + td + ' style="text-align:right;border:1px solid #4a4a4a">' + r[2] + '</td></tr>').join('') + '</table>'
+        + '□ 납부방법<br>' + br(v.svc.pay) + '</td></tr>')
+    + h3('7. 주요 추진방향 및 내용 (전년도 사업평가결과 환류 포함)')
+    + '<div style="line-height:1.7">' + (BP.plan ? '○ ' + (py - 1) + '년 사업평가 결과 반영<br>' + br(BP.plan) + '<br>' : '') + br(v.dir) + '</div>'
+    + '<div style="text-align:right;margin-top:14px">작성일 : ' + (BP.row ? esc(String(BP.row.updated_at || '').slice(0, 10).replace(/-/g, '. ') + '.') : blankDate()) + '</div>'
+    + '<div class="lg"><img src="img/nl-logo.png" alt=""></div></div>';
+  $('pr').innerHTML = h;
+  const t = document.title; document.title = py + '년도 발달재활서비스 사업 운영 계획서';
+  setTimeout(() => { window.print(); document.title = t; }, 200);
+}
+
 function printHealth(){
   const w = wrGet('health'), c = hlCount();
   prDoc(Y + '년 제공인력 건강진단서 확인 명단',
