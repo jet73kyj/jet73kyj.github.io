@@ -1419,8 +1419,10 @@ function eduDone(k, id){ const e = EDU[edK(k)]; if (e.hours) return hrsOf(k, id)
    명단에는 센터장 · 행정도 보이되 「비율 셈 제외」 · 규정 · 딱지 명단은 전처럼 모두 */
 const PROV_ONLY = { '안전': 1, '인권': 1, '직무': 1 };
 function provOut(k, t){ return !!PROV_ONLY[edK(k)] && t.role !== '치료사' && Number(t.id) !== 8; }   // 센터장도 미술재활 제공인력 (2026-12-16 은정님)
+/* 안전교육 A1.3 ④ — 교육 일자 기준 재직자 · 그해 마지막 안전교육 수료일 뒤 입사자는 비율 셈에서 뺌 (2026-12-16 은정님) */
+function lateOut(k, t){ if (edK(k) !== '안전' || !t.hired) return false; const ds = eduRows(k).map(r => r.done_on).filter(Boolean).sort(); return !!ds.length && t.hired > ds[ds.length - 1]; }
 function ejob(t){ return Number(t.id) === 8 ? '센터장 (미술재활)' : t.job; }
-function safeCount(k){ const ro = eduRoster(k).filter(t => !leftIn(t) && !provOut(k, t)); return { n: ro.length, got: ro.filter(t => eduDone(k, t.id)).length }; }
+function safeCount(k){ const ro = eduRoster(k).filter(t => !leftIn(t) && !provOut(k, t) && !lateOut(k, t)); return { n: ro.length, got: ro.filter(t => eduDone(k, t.id)).length }; }
 function eduOk(k, c){ const p = EDU[edK(k)].pct; return c.n > 0 && (p ? c.got * 100 >= c.n * p : c.got === c.n); }
 async function loadSafe(){
   const { data, error } = await sb.from('nl_qe_safety').select('id, kind, staff_id, subject, course, org, hours, done_on, memo, share_id')
@@ -3110,7 +3112,7 @@ function matRows(k, pr){
     lines.forEach((l, j) => {
       h += '<tr' + (j === 0 ? ' style="border-top:2px solid #C9A27E"' : '') + '>';
       if (j === 0) h += '<td rowspan="' + n + '" style="' + c + '">' + (i + 1) + '</td><td rowspan="' + n + '" style="' + c + '">' + esc(ejob(t)) + '</td><td rowspan="' + n + '" style="' + c + '">' + esc(t.name)
-        + leftTag(t, pr) + (provOut(k, t) ? '<div style="font-size:' + (pr ? '8pt' : '11px') + ';color:#8A817A;margin-top:2px">비율 셈 제외</div>' : '') + '<div style="font-size:' + (pr ? '8pt' : '12px') + ';margin-top:3px;color:' + (ok ? '#27500A' : (leftIn(t) || provOut(k, t)) ? '#8A817A' : '#c62828') + '">' + (e.hours ? hrsOf(k, t.id) + ' / ' + e.hours + '시간' : got + ' / ' + e.subj.length) + '</div></td>';
+        + leftTag(t, pr) + (provOut(k, t) || lateOut(k, t) ? '<div style="font-size:' + (pr ? '8pt' : '11px') + ';color:#8A817A;margin-top:2px">' + (lateOut(k, t) ? '교육 뒤 입사 · ' : '') + '비율 셈 제외</div>' : '') + '<div style="font-size:' + (pr ? '8pt' : '12px') + ';margin-top:3px;color:' + (ok ? '#27500A' : (leftIn(t) || provOut(k, t) || lateOut(k, t)) ? '#8A817A' : '#c62828') + '">' + (e.hours ? hrsOf(k, t.id) + ' / ' + e.hours + '시간' : got + ' / ' + e.subj.length) + '</div></td>';
       h += '<td' + (l.off ? ' style="color:#8A817A"' : '') + '>' + esc(l.sj) + (e.sh && !l.off ? ' <span style="color:#8A817A">(' + e.sh[e.subj.indexOf(l.sj)] + '시간)</span>' : '') + '</td>';
       if (l.r && l.also) h += '<td>' + esc(l.r.course) + '<div style="font-size:' + (pr ? '8pt' : '11px') + ';color:#8A817A">' + esc(EDU[l.r.kind || '안전'].t) + ' 명단에서 넣음 · 시간 합에 셈</div></td><td>' + esc(l.r.org || '') + '</td><td style="' + c + '">' + esc(l.r.hours == null ? '' : l.r.hours) + '</td><td style="' + c + '">' + esc(l.r.done_on || '') + '</td><td>' + esc(l.r.memo || '') + '</td>' + (pr ? '' : '<td style="font-size:11px;color:#8A817A">' + esc(EDU[l.r.kind || '안전'].t) + ' 단추에서 고침</td>');
       else if (l.r) h += '<td>' + esc(l.r.course) + ((l.r.kind || '안전') !== edK(k) ? '<div style="font-size:' + (pr ? '8pt' : '11px') + ';color:#8A817A">공통 · ' + shareKindNm(l.r.kind) + ' 명단에서 넣음</div>' : (shareGrp(edK(k), l.sj) && !pr ? '<div style="font-size:11px;color:#8A817A">공통 · 다른 명단에도 함께 보임</div>' : '')) + '</td><td>' + esc(l.r.org || '') + '</td><td style="' + c + '">' + esc(l.r.hours == null ? '' : l.r.hours) + '</td><td style="' + c + '">' + esc(pr ? l.r.done_on.replace(/-/g, '. ') + '.' : l.r.done_on) + '</td><td>' + esc(l.r.memo || '') + '</td>'
