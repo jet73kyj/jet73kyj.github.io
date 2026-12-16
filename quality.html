@@ -146,7 +146,7 @@ const KEY_ = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZ
 const sb = window.supabase.createClient(URL_, KEY_, { auth: { storage: nlStore, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
 const $ = id => document.getElementById(id);
 const CAN_SEE = [8, 19];
-const FORMS = [['meet', '정기회의 결과보고서', 'C3.2 · 분기 1회'], ['moni', '모니터링 결과보고서', 'C3.3 · 2 · 4분기', [2, 4]], ['edu', '교육 결과보고서', 'A1 · C3.4 · 1분기(2월 정리)', [1]], ['emo', '정서·사회성 정리', 'D4.1 · 4분기', [4]], ['emer', '비상연락체계', 'A1.3 · 1분기 (직원 저절로)', [1]], ['safe', '안전교육 명단', 'A1.3 · 1분기 · 참석 90%', [1]], ['shr', '인권교육 명단', 'C3.4 · 1분기 · 참석 80%', [1]], ['srule', '규정 공유 교육 결과보고서', 'A1.1 ⑩ · 1분기 · 해마다 1회 이상 · 서명 · 사진', [1]], ['sjob', '직무교육 10시간 이상', 'B2.2 · 1분기 · 1인 10시간 · 법정의무교육 제외', [1]], ['ssup', '교육 명단', '1분기 · 치료지원 치료사 모두 · 7과목', [1], '치료지원'], ['sdev', '교육 명단', '1분기 · 발달재활 치료사 모두 · 7과목', [1], '발달재활'], ['slaw', '교육 명단', '1분기 · 모든 근무자 · 4과목', [1], '법정의무'], ['ledger', '고충·불만 처리 대장', 'B1.2 · C3.1 · 4분기 (1년 전체)', [4]], ['plck', '계획 점검', 'C2.1 · 4분기 (1년 전체)', [4]], ['endck', '서비스 종결 점검', 'C3.5 · 4분기 (1년 전체)', [4]], ['duty', '업무분장표', 'A1.1 별지 · 4분기 (직원 저절로)', [4]], ['acct', '결산서 게시', 'A1.2 회계관리 · 1분기 · 지난해 결산서 게시 사진 보관', [1], '1월'], ['health', '건강진단서 명단', 'B1.1 ⑤ · 3 · 4분기 · 모든 제공인력 2년에 1회 · 진단서 사진', [3, 4]], ['labor', '노무관리 점검', 'B1.1 · 4분기 · 계약 · 지급 · 4대보험 · 퇴직금 · 건강', [4]], ['payslip', '급여명세서 목록', 'B1.1 ② · 4분기 · 세무사 급여대장으로 치료사 임금 · 사업소득 명세서 인쇄', [4]], ['contract', '계약서', 'B1.1 ① · 계약서 한 번 (기간 정함 없음) · 단가가 바뀐 달에 변경계약서', [1, 2, 3, 4]], ['bizev', '사업평가 결과보고서', 'C1.1 ② · 4분기 · 해마다 · 양식 18호 · 저장하면 정기회의 안건으로', [4]]];
+const FORMS = [['meet', '정기회의 결과보고서', 'C3.2 · 분기 1회'], ['moni', '모니터링 결과보고서', 'C3.3 · 2 · 4분기', [2, 4]], ['edu', '교육 결과보고서', 'A1 · C3.4 · 1분기(2월 정리)', [1]], ['emo', '정서·사회성 정리', 'D4.1 · 4분기', [4]], ['emer', '비상연락체계', 'A1.3 · 1분기 (직원 저절로)', [1]], ['safe', '안전교육 명단', 'A1.3 · 1분기 · 참석 90%', [1]], ['shr', '인권교육 명단', 'C3.4 · 1분기 · 참석 80%', [1]], ['srule', '규정 공유 교육 결과보고서', 'A1.1 ⑩ · 1분기 · 해마다 1회 이상 · 서명 · 사진', [1]], ['sjob', '직무교육 10시간 이상', 'B2.2 · 1분기 · 1인 10시간 · 법정의무교육 제외', [1]], ['ssup', '교육 명단', '1분기 · 치료지원 치료사 모두 · 7과목', [1], '치료지원'], ['sdev', '교육 명단', '1분기 · 발달재활 치료사 모두 · 7과목', [1], '발달재활'], ['slaw', '교육 명단', '1분기 · 모든 근무자 · 4과목', [1], '법정의무'], ['ledger', '고충·불만 처리 대장', 'B1.2 · C3.1 · 4분기 (1년 전체)', [4]], ['plck', '계획 점검', 'C2.1 · 4분기 (1년 전체)', [4]], ['endck', '서비스 종결 점검', 'C3.5 · 4분기 (1년 전체)', [4]], ['duty', '업무분장표', 'A1.1 별지 · 4분기 (직원 저절로)', [4]], ['acct', '결산서 게시', 'A1.2 회계관리 · 1분기 · 지난해 결산서 게시 사진 보관', [1], '1월'], ['health', '건강진단서 명단', 'B1.1 ⑤ · 3 · 4분기 · 모든 제공인력 2년에 1회 · 진단서 사진', [3, 4]], ['labor', '노무관리 점검', 'B1.1 · 4분기 · 계약 · 지급 · 4대보험 · 퇴직금 · 건강', [4]], ['payslip', '급여명세서 목록', 'B1.1 ② · 4분기 · 세무사 급여대장으로 치료사 임금 · 사업소득 명세서 인쇄', [4]], ['contract', '계약서', 'B1.1 ① · 계약서 한 번 (기간 정함 없음) · 단가가 바뀐 달에 변경계약서', [1, 2, 3, 4]], ['ins4', '4대사회보험 납부확인서(완납증명서)', 'B1.1 ③ · 4분기 · 가입확인서 · 가입명부 · 완납증명서 출력 보관', [4]], ['bizev', '사업평가 결과보고서', 'C1.1 ② · 4분기 · 해마다 · 양식 18호 · 저장하면 정기회의 안건으로', [4]]];
 const CATS = ['이용자 만족도', '민원사항', '사례공유', '서비스 운영', '교육·공지', '기타'];
 const WD = ['일', '월', '화', '수', '목', '금', '토'];
 let FORM = sessionStorage.getItem('nl_qe_form') || '';
@@ -187,6 +187,7 @@ function formState(k){
   if (k === 'acct') { if (!TASKS || TASKS.y !== Y) return { ok: false, t: '열어서 확인' }; const d = ACCT_ITEMS().filter(i => (TASKS.m[i.code] || {}).done_on).length; return d === ACCT_ITEMS().length ? { ok: true, t: '완료' } : { ok: false, t: '할 일 ' + (ACCT_ITEMS().length - d) + '개' }; }
   if (k === 'payslip') { if (!PS || PS.y !== Y) return { ok: false, t: '열어서 확인' }; const c = psCount(); return { ok: c.m >= 12, t: c.m + ' / 12달' }; }
   if (k === 'contract') { if (!CN || CN.y !== Y) return { ok: false, t: '열어서 확인' }; const c = cnCount(); return { ok: c.got === c.n, t: c.n ? '끝 ' + c.got + ' / ' + c.n + '장' : '이 분기 없음' }; }
+  if (k === 'ins4') { if (!TASKS || TASKS.y !== Y) return { ok: false, t: '열어서 확인' }; const d = INS4.filter(i => (TASKS.m[i[0]] || {}).done_on).length; return { ok: d === INS4.length, t: d + ' / ' + INS4.length }; }
   if (k === 'labor') { if (!LB || LB.y !== Y) return { ok: false, t: '열어서 확인' }; const c = lbCount(); return { ok: c.n > 0 && c.got === c.n, t: c.got + ' / ' + c.n + '명' }; }
   if (k === 'health') { if (!HL || HL.y !== Y) return { ok: false, t: '열어서 확인' }; const c = hlCount(); return { ok: c.n > 0 && c.got === c.n, t: c.got + ' / ' + c.n + '명' }; }
   if (k === 'bizev') { if (!BZ || BZ.y !== Y) return { ok: false, t: '열어서 확인' }; return BZ.row ? { ok: true, t: '저장됨' } : { ok: false, t: '작성 전' }; }
@@ -227,6 +228,7 @@ function draw(){
   else if (FORM === 'acct') drawAcct();
   else if (FORM === 'health') drawHealth();
   else if (FORM === 'labor') drawLabor();
+  else if (FORM === 'ins4') drawIns4();
   else if (FORM === 'payslip') drawPayslip();
   else if (FORM === 'contract') drawContract();
   else if (FORM === 'bizev') drawBz();
@@ -2412,6 +2414,34 @@ function hlUpBind(){
     drawHealth();
     if (fail.length) alert(ok + '개 저장 · ' + fail.length + '개 못 함\n' + fail.join('\n'));
   };
+}
+/* 4대사회보험 납부확인서(완납증명서) (B1.1 ③ · 2026-12-16 은정님) — 가입명부 · 완납증명서는 노무관리 「기관 증빙」과 같은 칸 */
+const INS4 = [['ins_join', '4대보험 가입확인서'], ['lab_ins_list', '4대보험 가입명부'], ['lab_ins_pay', '완납증명서 (납부확인서)']];
+async function drawIns4(){
+  const y = Y;
+  if (!TASKS || TASKS.y !== Y) { $('tb').innerHTML = '<div class="note">불러오는 중…</div>'; await loadTasks(); }
+  if (FORM !== 'ins4' || Y !== y) return;
+  const st = document.querySelector('[data-f="ins4"] .st'); if (st) { const f = formState('ins4'); st.textContent = f.t; st.classList.toggle('ok', f.ok); }
+  $('tb').innerHTML = '<div class="stop"><span class="note">' + Y + '년 4대사회보험 증빙 · 출력해서 보관한 뒤 체크</span><button id="fclose">닫기</button></div>'
+    + '<div class="sheet" style="margin-bottom:12px"><b style="font-size:15px">발급 방법</b>'
+    + '<div style="margin-top:8px;line-height:1.9;font-size:14px">'
+    + '① <a href="https://www.4insure.or.kr" target="_blank" rel="noopener">https://www.4insure.or.kr</a> (4대사회보험 정보연계센터) — 사업장 공동인증서로 로그인<br>'
+    + '② <b>사회보험료 완납증명서 · 납부확인서</b>: 사회보험징수포털 → 제증명발급 → 납부확인서 → 발행년월일 선택 → 출력<br>'
+    + '　· 평가 기간(' + (Y - 1) + '년 1월 ~ ' + Y + '년 12월) 달마다 한 장 · 12월분은 다음 해 1월 납부 뒤<br>'
+    + '③ <b>가입확인서 · 가입명부</b>: 같은 사이트에서 사업장 가입자명부 · 가입확인서를 출력<br>'
+    + '④ 막히면 최정환 세무사님께 「' + Y + '년 4대보험 납부확인서 · 가입자명부」 요청</div></div>'
+    + '<div class="sheet">' + INS4.map(d => { const r = TASKS.m[d[0]] || {};
+      return '<label style="display:flex;align-items:center;gap:10px;padding:8px 0;font-size:15px;border-bottom:1px solid #F3F0EC"><input type="checkbox" class="i4ck" data-c="' + d[0] + '"' + (r.done_on ? ' checked' : '') + ' style="width:20px;height:20px;margin:0"> ' + d[1]
+        + (r.done_on ? ' <span style="color:#27500A;font-size:13px">· ✓ ' + esc(r.done_on) + '</span>' : ' <span style="color:#c62828;font-size:13px">· 아직</span>') + '</label>'; }).join('')
+    + '<div class="note" style="margin-top:8px">가입명부 · 완납증명서 체크는 「노무관리 점검」의 기관 증빙과 같은 칸이라 함께 바뀝니다.</div></div>';
+  $('fclose').onclick = () => { FORM = ''; draw(); };
+  document.querySelectorAll('.i4ck').forEach(b => b.onchange = async () => {
+    const c0 = b.dataset.c; b.disabled = true;
+    if (!(await ensureTask(c0))) { b.checked = !b.checked; b.disabled = false; return; }
+    const v = b.checked ? { done_on: TODAY, done_by: ME_ID, updated_at: new Date().toISOString() } : { done_on: null, done_by: null, updated_at: new Date().toISOString() };
+    const { data, error } = await sb.from('nl_qe_tasks').update(v).eq('id', TASKS.m[c0].id).select('id');
+    if (error || !data || !data.length) alert('저장하지 못했습니다.\n' + (error ? error.message : '권한을 확인해 주세요'));
+    await loadTasks(); drawIns4(); });
 }
 function printHealth(){
   const w = wrGet('health'), c = hlCount();
