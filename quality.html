@@ -2903,8 +2903,8 @@ async function drawLedger(){
   LED = r.data;
   drawLedgerTb();
 }
-function ledWho(n){ if (n.kind === '학부모 민원') return n.child_id != null && KMAP[n.child_id] ? initial(KMAP[n.child_id].name) + ' 보호자 (' + n.child_id + '번)' : '보호자'; return n.from_name ? n.from_name + ' 선생님' : ''; }
-function ledMiss(n){ const m = []; if (n.state !== '끝') m.push('끝 아님'); if (!n.result) m.push('처리 내용'); if (!n.done_on) m.push('처리일'); if (!n.reply_how || !n.reply_on) m.push('회신'); if (n.kind === '치료사 민원' && !n.from_name) m.push('민원인'); return m; }
+function ledWho(n){ if (n.kind === '학부모 민원') return n.child_id != null && KMAP[n.child_id] ? initial(KMAP[n.child_id].name) + ' 보호자 (' + n.child_id + '번)' : '보호자'; return n.from_name ? n.from_name + ' 선생님' : '선생님'; }
+function ledMiss(n){ const m = []; if (n.state !== '끝') m.push('끝 아님'); if (!n.result) m.push('처리 내용'); if (!n.done_on) m.push('처리일'); if (!n.reply_how || !n.reply_on) m.push('회신'); return m; }
 function drawLedgerTb(){
   const L = LED || [], bad = L.filter(n => ledMiss(n).length).length;
   const nP = L.filter(n => n.kind === '학부모 민원').length, nT = L.length - nP;
@@ -2914,7 +2914,7 @@ function drawLedgerTb(){
     + (L.length ? '<table class="lt"><tr><th>연번</th><th>구분</th><th>접수일</th><th>민원인</th><th>내용</th><th>처리 내용</th><th>처리일</th><th>결과 회신</th></tr>'
       + L.map((n, i) => { const m = ledMiss(n), red = 'style="background:#FCEFEA"';
         return '<tr' + (m.length ? ' title="빈 칸: ' + esc(m.join(', ')) + '"' : '') + '><td>' + (i + 1) + '</td><td>' + (n.kind === '학부모 민원' ? '이용자' : '제공인력') + '</td><td>' + esc(n.note_date.slice(5).replace('-', '/')) + '</td>'
-          + '<td ' + (m.indexOf('민원인') >= 0 ? red : '') + '>' + (n.kind === '치료사 민원' ? '<input data-lf="' + n.id + '" value="' + esc(n.from_name || '') + '" placeholder="선생님 이름" style="width:110px">' : esc(ledWho(n))) + '</td>'
+          + '<td ' + '' + '>' + (n.kind === '치료사 민원' ? '<input data-lf="' + n.id + '" value="' + esc(n.from_name || '') + '" placeholder="선생님 (이름 안 적어도 됨)" style="width:150px">' : esc(ledWho(n))) + '</td>'
           + '<td style="white-space:pre-wrap;max-width:260px">' + esc(n.content) + '</td>'
           + '<td ' + (!n.result || n.state !== '끝' ? red : '') + ' style="white-space:pre-wrap;max-width:260px">' + esc(n.result || '') + (n.state !== '끝' ? '<div style="color:#c62828;font-size:12px">상태: ' + esc(n.state || '접수') + ' (할 일 목록에서 「끝」)</div>' : '') + '</td>'
           + '<td ' + (!n.done_on ? red : '') + '><input type="date" data-ld="' + n.id + '" value="' + esc(n.done_on || '') + '" style="width:140px"></td>'
