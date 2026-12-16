@@ -172,6 +172,8 @@
   #x_list .xdel { width:auto; margin:0 0 0 6px; padding:0 8px; font-size:12px; background:#fff; color:#c62828; border:1px solid #e0b4b4; }
 
   /* 계약서 (2026-12-16) */
+  .kcbar { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:10px 0; padding:10px 14px; background:#FBF5EE; border:1px solid #F0E4D6; border-left:3px solid #C9A27E; border-radius:10px; font-size:14px; }
+  .kcbar .small { color:#A39C95; font-size:12px; }
   #kcWrap { margin:10px 0 16px; padding:12px; background:#F5F4F2; border:1px solid #ECE8E3; border-radius:10px; }
   .kchd { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:10px; font-size:14px; }
   .kcsheet { background:#fff; border:1px solid #ddd; padding:26px 32px; max-width:780px; margin:0 auto 16px; font-size:12.5px; color:#111; line-height:1.6; }
@@ -362,8 +364,6 @@
   <div id="sumBox" class="sumbox noprint" style="display:none;"></div>
   <!-- 위탁계약 카드 (2026-10-03) — 8번만 · 공개본 · 인쇄에 안 들어감 -->
   <div id="ctCard" class="ctcard noprint"></div>
-  <!-- 계약서 (2026-12-16) — 위탁계약 카드 단추로 열림 · 8번만 -->
-  <div id="kcWrap" style="display:none;"><div id="kcHd" class="kchd"></div><div id="kcBody"></div></div>
   <div id="ctEdit" class="ctedit noprint" style="display:none;">
     <div class="cthd2">위탁계약 고치기 <span class="small">— 아래 「저장」 하나로 모두 저장됩니다</span></div>
     <div id="ctHist"></div>
@@ -395,6 +395,9 @@
   <div id="pubSum" class="pubsum noprint"></div>
   <div id="askBox2" class="askbox2 noprint" style="display:none;"></div>
 
+  <!-- 계약서 (2026-12-16) — 회차 알림 자리 위 · 8번만 -->
+  <div id="kcBar" class="kcbar noprint" style="display:none;"></div>
+  <div id="kcWrap" style="display:none;"><div id="kcHd" class="kchd"></div><div id="kcBody"></div></div>
   <div id="warnBox" class="warn" style="display:none;"></div>
   <div id="unconfBox" class="unconf noprint" style="display:none;"></div>
 
@@ -2294,9 +2297,22 @@ function kcNum(v){ return Number(String(v || '').replace(/[^\d]/g, '')) || 0; }
 function kcPer(r){ const a = r ? String(r.started_on || '').slice(2, 7).replace('-', '.') : '', b = r && r.contract_end ? String(r.contract_end).slice(2, 7).replace('-', '.') : ''; return a ? a + ' ~ ' + b : '기간 미정'; }
 function kcBtns(rates){
   const ks = kcKinds(CT && CT.ct && CT.ct.contract_type);
-  if (!ks.length) return '<button type="button" class="ctsm" data-kc="none" style="margin-left:0;background:#fff59d;border-color:#e8c400;">계약서 · 계약 형태를 먼저 정해 주세요</button>';
+  if (!ks.length) return '<button type="button" class="ctsm" data-kc="none" style="margin:0;padding:6px 14px;font-size:13px;background:#fff59d;border-color:#e8c400;">계약서 · 계약 형태를 먼저 정해 주세요</button>';
   const p = kcPer(rates[0]);
-  return ks.map(k => '<button type="button" class="ctsm kcbtn" data-kc="' + k + '" style="margin-left:0;background:#FBF5EE;border-color:#C9A27E;">계약서 (' + (k === 'labor' ? '근로' : '프리') + ') · ' + esc(p) + '</button>').join('');
+  return ks.map(k => '<button type="button" class="ctsm kcbtn" data-kc="' + k + '" style="margin:0;padding:6px 14px;font-size:13px;background:#fff;border-color:#C9A27E;color:#8a5a2e;font-weight:600;">계약서 (' + (k === 'labor' ? '근로' : '프리') + ') · ' + esc(p) + '</button>').join('');
+}
+function kcBar(rates){
+  const t = CT.th, b = $('kcBar');
+  b.innerHTML = '<b>' + thId + '번 ' + esc(t.name || '') + ' 선생님 계약서</b>'
+    + '<span class="small">계약서 · 개인정보 동의서 · 보안각서 · 노란 칸을 채우면 형광펜이 사라집니다</span>'
+    + '<span style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;">' + kcBtns(rates) + '</span>';
+  b.style.display = '';
+  b.onclick = ev => {
+    const kb = ev.target.closest('[data-kc]'); if (!kb) return;
+    if (kb.dataset.kc === 'none') { alert('계약 형태(프리랜서 · 근로+프리랜서 · 근로기본회기+수당)를 정해야 계약서가 열립니다.\n위탁계약 카드 「수정」 창에서 계약 형태를 고르고 저장해 주세요.'); openCardEdit(); return; }
+    if (KC && KC.dirty && !confirm('저장하지 않은 계약서가 있습니다. 넘어갈까요?')) return;
+    kcOpen(kb.dataset.kc);
+  };
 }
 function kcDefLabor(r){
   const t = CT.th, d = { name: t.name || '', from: r && r.started_on ? String(r.started_on).slice(0, 10) : '', to: r && r.contract_end ? String(r.contract_end).slice(0, 10) : '',
@@ -2532,7 +2548,7 @@ function drawCard(){
     + (r.daily_fuel ? ' · ' + (r.fuel_name || '주유비') + ' ' + won(r.daily_fuel) + '/일' : '')
     + ' · 4대보험 ' + (r.insured ? '가입 (기본급 ' + won(r.declared_amt) + ')' : '미가입');
   $('ctCard').innerHTML = '<div class="cthd">' + thId + '번 ' + esc(t.name || '') + ' 선생님 · 위탁계약'
-      + '<span style="margin-left:auto;display:flex;gap:4px;">' + kcBtns(rates) + '<button id="ctEditBtn" type="button" class="ctsm" style="margin-left:0;">수정</button></span></div>'
+      + '<button id="ctEditBtn" type="button" class="ctsm">수정</button></div>'
     + (t.left_on ? '<div class="ctl ctleft">퇴사일 <b>' + esc(t.left_on) + '</b> · ' + esc(leftNote(t.left_on)) + '</div>' : '')
     + '<div class="ctl">입사일 <b>' + esc(t.hired_on || '—') + '</b> · 성별 ' + esc(t.gender || '—') + ' · 연락처 ' + esc(maskTel(t.phone) || '—')
       + ' · 계정 아이디 ' + esc(t.login_id || t.login_email || '—') + '</div>'
@@ -2547,6 +2563,7 @@ function drawCard(){
     + contractTable(rates)
     + rateGraph(rates.slice().reverse())
     + (ct.memo ? '<div class="ctl small">메모 · ' + esc(ct.memo) + '</div>' : '');
+  kcBar(rates);
   $('ctCard').onclick = ev => {
     const sb2 = ev.target.closest('[data-show]');
     if (sb2) {
@@ -2556,9 +2573,6 @@ function drawCard(){
     }
     const gb = ev.target.closest('[data-gtt]');
     if (gb) { CT_GTT = Number(gb.dataset.gtt); drawCard(); return; }
-    const kb = ev.target.closest('[data-kc]');
-    if (kb && kb.dataset.kc === 'none') { alert('계약 형태(프리랜서 · 근로+프리랜서 · 근로기본회기+수당)를 정해야 계약서가 열립니다.\n「수정」 창에서 계약 형태를 고르고 저장해 주세요.'); openCardEdit(); return; }
-    if (kb) { if (KC && KC.dirty && !confirm('저장하지 않은 계약서가 있습니다. 넘어갈까요?')) return; kcOpen(kb.dataset.kc); return; }
     if (ev.target.closest('#ctEditBtn')) openCardEdit();
   };
 }
