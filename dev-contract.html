@@ -86,7 +86,7 @@
       <span class="pick"><label><input type="checkbox" class="pk" value="c" checked> 계약서</label><label><input type="checkbox" class="pk" value="p" checked> 개인정보 동의서</label><label><input type="checkbox" class="pk" value="h" checked> 인권존중 안내문</label></span>
       <span id="leftN" class="left"></span>
       <button type="button" class="btn-main" id="prBtn" style="margin-left:auto;">인쇄</button></div>
-    <div class="note">노란 칸(형광펜)을 채우면 사라집니다 · 장애유형 · 장애정도는 글자를 눌러 ○ 표시 · 저장하지 않고 인쇄해 서명받아 보관합니다 · 제공(이용)계획서는 발달 기록지에서 인쇄해 계약서 뒤에 붙여 주세요</div>
+    <div class="note">노란 칸(형광펜)을 채우면 사라집니다 · 주소 칸은 비워 인쇄하면 보호자가 직접 적습니다 · 장애유형 · 장애정도는 글자를 눌러 ○ 표시 · 저장하지 않고 인쇄해 서명받아 보관합니다 · 제공(이용)계획서는 발달 기록지에서 인쇄해 계약서 뒤에 붙여 주세요</div>
   </div>
   <div id="sheets"><div class="note" style="text-align:center;padding:40px;">아동을 고르면 서류가 채워집니다.</div></div>
 </div>
@@ -107,7 +107,7 @@ function kor(iso) { const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/
 
 const ORG = { name: '자라는나무', ceo: '김은정', addr: '대전 서구 문정로22 10층', tel: '042-488-6011' };
 const DIS = ['시각', '청각', '언어', '지적', '자폐성', '뇌병변'], LV = ['심함', '심하지 않음'];
-const REQ = ['k_name', 'k_birth', 'k_addr', 'k_tel', 'g_name', 'g_rel', 'g_addr', 'g_tel', 'keep', 'sdate'];
+const REQ = ['k_name', 'k_birth', 'k_tel', 'g_name', 'g_rel', 'g_tel', 'keep', 'sdate'];   // 주소는 보호자가 종이에 직접 적음 (2026-12-16 은정님)
 let ME = null, KIDS = [], KID = null, D = {}, STAMP = '';
 
 async function readAll(mk) { let out = [], f = 0; for (;;) { const r = await mk().range(f, f + 999); if (r.error) return r; out = out.concat(r.data || []); if (!r.data || r.data.length < 1000) return { data: out }; f += 1000; } }
@@ -128,14 +128,14 @@ function sheetContract() {
   return '<div class="sheet" data-sh="c"><div class="no">[서식 6호]</div><h2>장애아동 발달재활서비스 제공(이용)계약서</h2>'
     + '<div class="blk"><b>○ 서비스 대상자(갑)</b><br>'
     + '　성　명 : ' + I('k_name', '120px') + ' (인),　생년월일 : ' + I('k_birth', '130px') + '<br>'
-    + '　주　소 : ' + I('k_addr', '70%') + '<br>'
+    + '　주　소 : ' + I('k_addr', '70%', '보호자가 직접 적음') + '<br>'
     + '　연락처 : ' + I('k_tel', '160px') + '<br>'
     + '　등록(예견) 장애유형 : ' + OPT('dis', DIS) + ' (O표)<br>'
     + '　장애정도 : ' + OPT('lv', LV) + ' (등록 장애에 한함, O표)<br>'
     + '　<span style="font-size:11.5px;">* 장애 미등록 9세 미만 아동은 9세 도래 달 이후 자격 중지될 수 있음.</span></div>'
     + '<div class="blk"><b>○ 대리인(보호자)</b><br>'
     + '　성　명 : ' + I('g_name', '120px') + ' (인) ("갑"과의 관계 : ' + I('g_rel', '70px') + ')<br>'
-    + '　주　소 : ' + I('g_addr', '70%', '대상자와 같으면 「같음」') + '<br>'
+    + '　주　소 : ' + I('g_addr', '70%', '보호자가 직접 적음') + '<br>'
     + '　연락처 : ' + I('g_tel', '160px') + ' (E-mail : ' + I('g_mail', '200px') + ')</div>'
     + '<div class="blk"><b>○ 서비스 제공기관(을)</b><br>　기관명 : ' + ORG.name + '　(대표자 : ' + ORG.ceo + '　' + STAMPH() + ')<br>　주　소 : ' + ORG.addr + '</div>'
     + '<div class="blk"><b>○ 계약기간 : <span class="per">' + kor($('cFrom').value) + ' ∼ ' + kor($('cTo').value) + '</span></b></div>'

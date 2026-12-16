@@ -14,6 +14,12 @@
   header img.lg { height:22px; display:block; }
   header .bar0 { width:1px; height:16px; background:var(--line); }
   .container { max-width:1100px; margin:0 auto; padding:16px; }
+  .fgrid { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:10px; margin-bottom:14px; }
+  @media (max-width:760px){ .fgrid { grid-template-columns:repeat(2, minmax(0,1fr)); } }
+  .fcard { display:flex; flex-direction:column; justify-content:flex-start; align-items:flex-start; box-sizing:border-box; text-align:left; padding:12px 14px; border-radius:12px; border:1px solid var(--line, #ECE8E3); background:#fff; color:#2F2926; text-decoration:none; font-family:inherit; cursor:pointer; width:auto; margin:0; }
+  .fcard:hover { background:#FBF5EE; } .fcard.on { border:2px solid #B07A4A; padding:11px 13px; }
+  .fcard b { display:block; font-size:14px; } .fcard .s { display:block; font-size:12px; color:#A39C95; margin-top:4px; font-weight:400; }
+  .fcard .ftag { display:inline-block; font-size:11px; font-weight:600; padding:0 7px; margin-right:6px; border-radius:6px; background:#F8F1E8; color:#B07A4A; border:1px solid #E6D3BF; vertical-align:1px; }
   .page-title { font-size:15px; font-weight:600; color:var(--tx); margin:0 0 4px; }
   .sub { font-size:12.5px; color:var(--dim); margin-bottom:14px; }
 
@@ -262,10 +268,22 @@
 
 <div class="container">
   <div class="page-title">서식</div>
-  <div class="sub">정부지원 서식처럼 해마다 새로 나오는 문서를 여기에 담아 둡니다. 아래 갈래 단추를 누르면 그 갈래에 올려 둔 서식이 나옵니다.</div>
+  <div class="sub">센터에서 쓰는 서식을 화면에서 채워 바로 인쇄합니다. 새 서식이 필요하면 Claude 에게 말씀해 주세요.</div>
+  <!-- 서식 단추 (2026-12-16 은정님) — 품질평가 화면처럼 카드 단추 · 한 줄에 4개 · 서식 올리기는 쓰지 않음 -->
+  <div class="fgrid" id="fGrid">
+    <button type="button" class="fcard edonly" data-doc="hire" onclick="openDoc('hire')"><b><span class="ftag">신규 인력</span>신규인력등록</b><span class="s">입사 전 개인정보 동의서 · 인력 등록 · 퇴사 공문</span></button>
+    <button type="button" class="fcard edonly" data-doc="org" onclick="openDoc('info')"><b><span class="ftag">기관</span>기관정보</b><span class="s">제공기관 정보 · 예외지급 청구 · 내용 요약서 19호</span></button>
+    <button type="button" class="fcard edonly" data-doc="refer" onclick="openDoc('refer')"><b><span class="ftag">발달 의뢰</span>발달의뢰서 모음</b><span class="s">공문 · 의뢰서 · 검사결과서 · 진단서</span></button>
+    <a class="fcard edonly" href="dev-contract.html"><b><span class="ftag">발달 신규 아동</span>발달재활서비스계약서 외</b><span class="s">계약서 · 개인정보 동의서 · 인권존중 안내문 · 직인</span></a>
+    <a class="fcard edonly" href="group-sign.html"><b><span class="ftag">신청서</span>그룹 수업 신청서</b><span class="s">아이패드로 보호자 체크 · 서명</span></a>
+    <a class="fcard edonly" href="ai-consent.html"><b><span class="ftag">신청서</span>AI 서비스 동의서</b><span class="s">월간 요약 · 가정 과제 · 발음 녹음 · 서명</span></a>
+    <a class="fcard edonly" href="photo-consent.html"><b><span class="ftag">신청서</span>사진 · 영상 촬영 동의서</b><span class="s">수업 기록 · 센터 홍보 · 서명</span></a>
+    <a class="fcard edonly" href="bbrs.html"><b><span class="ftag">검사</span>벅스 행동평가</b><span class="s">유아 · 초중등 · 결과지 인쇄</span></a>
+    <button type="button" class="fcard" data-cat="도서논문" onclick="openCat('도서논문')"><b><span class="ftag">자료</span>도서 · 논문</b><span class="s">센터에서 모아 둔 읽을거리</span></button>
+  </div>
 
   <!-- 서식 바로 쓰기 (2026-10-09) — 화면에서 채워 바로 인쇄 -->
-  <div class="btnrow">
+  <div class="btnrow" style="display:none !important;">
   <div class="docbtns" id="docBtns" style="display:none;">
     <button type="button" data-doc="hire" onclick="openDoc('hire')">신규인력등록</button>
     <button type="button" data-doc="org" onclick="openDoc('info')">기관정보</button>
@@ -679,7 +697,7 @@ function setCat(c) {
   if ($('upCard')) $('upCard').querySelector('h3').textContent = lib ? '＋ 도서 · 논문 올리기' : '＋ 서식 올리기';
   $('f_year').style.display = lib ? 'none' : ''; $('f_q').style.display = lib ? '' : 'none';
   $('thForm').style.display = lib ? 'none' : ''; $('thLib').style.display = lib ? '' : 'none';
-  if ($('signCard')) $('signCard').style.display = (CUR_CAT === '신청서' && CAN_EDIT) ? '' : 'none';
+  if ($('signCard')) $('signCard').style.display = 'none';   // 신청서는 위 카드 단추로 옮김 (2026-12-16)
   markBtns();
 }
 function openCat(c) {
@@ -692,6 +710,8 @@ function markBtns() {
   const g = docGroup(DOC_KIND);
   document.querySelectorAll('#docBtns [data-doc]').forEach(b => b.classList.toggle('on', !!g && b.dataset.doc === g));
   document.querySelectorAll('#catBtns [data-cat]').forEach(b => b.classList.toggle('on', !!CUR_CAT && b.dataset.cat === CUR_CAT));
+  document.querySelectorAll('#fGrid [data-doc]').forEach(b => b.classList.toggle('on', !!g && b.dataset.doc === g));
+  document.querySelectorAll('#fGrid [data-cat]').forEach(b => b.classList.toggle('on', !!CUR_CAT && b.dataset.cat === CUR_CAT));
 }
 $('f_cat').onchange = draw;
 
@@ -1935,7 +1955,8 @@ async function afterLogin(user) {
   $('mainBox').style.display = '';
   $('who').textContent = me.name + ' (' + (me.role || '') + ')';
   $('upCard').style.display = CAN_EDIT ? '' : 'none';
-  $('docBtns').style.display = CAN_EDIT ? '' : 'none';   // 서식 바로 쓰기 — 관리자 · 행정 · 데스크
+  $('docBtns').style.display = CAN_EDIT ? '' : 'none';
+  document.querySelectorAll('#fGrid .edonly').forEach(b => { b.style.display = CAN_EDIT ? '' : 'none'; });   // 서식 바로 쓰기 — 관리자 · 행정 · 데스크
 
   fillYears();
   await loadList();
