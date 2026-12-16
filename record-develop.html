@@ -3566,6 +3566,21 @@ function planEps() {
   const keep = rows.filter((x, i) => !(x.en && x.en < monthEnd(x.st) && i < rows.length - 1));
   const eps = [];
   keep.forEach(x => { const last = eps[eps.length - 1]; if (!last || last.type !== x.type) eps.push({ type: x.type, st: x.st, mk: x.st.slice(0, 7) }); });
+  // 재계약(해마다 1월)마다 계획서 새 장 — 2027년부터 (편람 C2.1 FAQ · 2026-12-16 은정님) · 2026년 이전 장은 그대로
+  {
+    const lim = Number(mkNow().slice(0, 4)), add = [];
+    eps.forEach((e, i) => {
+      const nx = eps[i + 1], rs = keep.filter(x => x.type === e.type && x.st >= e.st && (!nx || x.st < nx.st));
+      const open = rs.some(x => !x.en), en = rs.map(x => x.en).sort().pop() || '';
+      for (let yr = Math.max(Number(e.st.slice(0, 4)) + 1, 2027); yr <= lim; yr++) {
+        const d = yr + '-01-01';
+        if (nx && nx.st <= d) break;
+        if (!open && en && en < d) break;
+        add.push({ type: e.type, st: d, mk: yr + '-01', yr: true });
+      }
+    });
+    if (add.length) { eps.push(...add); eps.sort((a, b) => a.st < b.st ? -1 : a.st > b.st ? 1 : 0); }
+  }
   eps.forEach((e, i) => { e.i = i; e.key = eps.some((o, j) => j < i && o.mk === e.mk) ? e.mk + ':' + e.type : e.mk; });
   return eps;
 }
@@ -3944,7 +3959,7 @@ function dlDraw() {
   let h = lab(IC_DOC ? (IC_DOC.done ? 'done' : 'has') : 'none', '초기상담', 'data-dl="초기상담"' + (IC_OPEN ? ' style="font-weight:700 !important;background:#FBF5EE !important;"' : ''));
   h += emoLab('사전');
   if (!eps.length) h += lab(DL_HAS['계획서'] ? 'has' : 'none', '계획서', 'data-dl="계획서"');
-  eps.forEach((e, i) => { h += lab(dlPlanState(eps, i), '계획서' + (i ? (i + 1) : '') + ' · ' + (PL_SHORT[e.type] || '기타'), 'data-dl="계획서" data-ep="' + i + '"'); });
+  eps.forEach((e, i) => { h += lab(dlPlanState(eps, i), '계획서' + (i ? (i + 1) : '') + ' · ' + (PL_SHORT[e.type] || '기타') + (e.yr ? ' (' + e.mk.slice(2, 4) + '년)' : ''), 'data-dl="계획서" data-ep="' + i + '"'); });
   erCases().forEach(c => {
     const d = ER_DOCS[c.key] || ER_DOCS[c.old];
     const st = (d && d.done) ? 'done' : 'need';
