@@ -550,6 +550,7 @@ function monthNotesHtml(){
 const RHOW = ['문자', '대면', '전화', '서명'];
 function repHtml(n){
   return '<div class="mrep">'
+    + '<label>접수일</label><input type="date" data-mn="' + n.id + '" value="' + esc(n.note_date || '') + '" max="' + today() + '" style="width:150px" title="민원을 받은 날 (나중에 적어도 그날로 고치기)">'
     + (n.kind === '치료사 민원' ? '<label>낸 선생님</label><input data-mf="' + n.id + '" value="' + esc(n.from_name || '') + '" placeholder="이름" style="width:100px">' : '')
     + '<label>결과 회신</label><span class="seg">' + RHOW.map(h => '<button type="button" data-mh="' + n.id + '" data-h="' + h + '" class="' + (n.reply_how === h ? 'on' : '') + '">' + h + '</button>').join('') + '</span>'
     + '<label>회신일</label><input type="date" data-mr="' + n.id + '" value="' + esc(n.reply_on || '') + '" style="width:150px">'
@@ -711,7 +712,7 @@ function bindMonth(){
   });
   const saveRep = async (id, row, el) => {
     if (el.disabled) return; el.disabled = true;
-    const { data, error } = await sb.from('nl_work_notes').update(row).eq('id', id).select('id, reply_how, reply_on, from_name, done_on');
+    const { data, error } = await sb.from('nl_work_notes').update(row).eq('id', id).select('id, reply_how, reply_on, from_name, done_on, note_date');
     el.disabled = false;
     if (error || !data || !data.length) { alert('회신 기록을 저장하지 못했습니다.\n' + (error ? error.message : '저장된 줄을 돌려받지 못했습니다')); return; }
     setLocal(id, data[0]); redraw({ id: id, t: '' }); const mm = $('mr' + id); if (mm) { mm.textContent = '✓ 저장'; mm.style.color = '#2e7d32'; }
@@ -719,6 +720,7 @@ function bindMonth(){
   document.querySelectorAll('button[data-mh]').forEach(b => b.onclick = () => { const id = Number(b.dataset.mh), n = MNOTES.find(x => x.id === id); if (!n) return;
     const h = n.reply_how === b.dataset.h ? null : b.dataset.h; const row = { reply_how: h }; if (h && !n.reply_on) row.reply_on = today(); saveRep(id, row, b); });
   document.querySelectorAll('input[data-mr]').forEach(el => el.onchange = () => saveRep(Number(el.dataset.mr), { reply_on: el.value || null }, el));
+  document.querySelectorAll('input[data-mn]').forEach(el => el.onchange = () => { if (!el.value) { alert('접수일은 비울 수 없습니다.'); redraw(); return; } if (el.value > today()) { alert('앞날은 접수일로 적을 수 없습니다.'); redraw(); return; } saveRep(Number(el.dataset.mn), { note_date: el.value }, el); });
   document.querySelectorAll('input[data-md]').forEach(el => el.onchange = () => saveRep(Number(el.dataset.md), { done_on: el.value || null }, el));
   document.querySelectorAll('input[data-mf]').forEach(el => el.onchange = () => saveRep(Number(el.dataset.mf), { from_name: el.value.trim() || null }, el));
   document.querySelectorAll('button[data-medit]').forEach(b => b.onclick = () => {

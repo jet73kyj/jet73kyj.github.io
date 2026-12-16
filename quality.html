@@ -2913,7 +2913,7 @@ function drawLedgerTb(){
     + (nP ? '' : ' <b style="color:#c62828">이용자 불만 · 건의가 한 건도 없으면 C3.1은 0점입니다.</b>') + '</div>'
     + (L.length ? '<table class="lt"><tr><th>연번</th><th>구분</th><th>접수일</th><th>민원인</th><th>내용</th><th>처리 내용</th><th>처리일</th><th>결과 회신</th></tr>'
       + L.map((n, i) => { const m = ledMiss(n), red = 'style="background:#FCEFEA"';
-        return '<tr' + (m.length ? ' title="빈 칸: ' + esc(m.join(', ')) + '"' : '') + '><td>' + (i + 1) + '</td><td>' + (n.kind === '학부모 민원' ? '이용자' : '제공인력') + '</td><td>' + esc(n.note_date.slice(5).replace('-', '/')) + '</td>'
+        return '<tr' + (m.length ? ' title="빈 칸: ' + esc(m.join(', ')) + '"' : '') + '><td>' + (i + 1) + '</td><td>' + (n.kind === '학부모 민원' ? '이용자' : '제공인력') + '</td><td><input type="date" data-ln="' + n.id + '" value="' + esc(n.note_date) + '" style="width:140px"></td>'
           + '<td ' + '' + '>' + (n.kind === '치료사 민원' ? '<input data-lf="' + n.id + '" value="' + esc(n.from_name || '') + '" placeholder="선생님 (이름 안 적어도 됨)" style="width:150px">' : esc(ledWho(n))) + '</td>'
           + '<td style="white-space:pre-wrap;max-width:260px">' + esc(n.content) + '</td>'
           + '<td ' + (!n.result || n.state !== '끝' ? red : '') + ' style="white-space:pre-wrap;max-width:260px">' + esc(n.result || '') + (n.state !== '끝' ? '<div style="color:#c62828;font-size:12px">상태: ' + esc(n.state || '접수') + ' (할 일 목록에서 「끝」)</div>' : '') + '</td>'
@@ -2923,12 +2923,13 @@ function drawLedgerTb(){
     + '<div class="msg" id="ldmsg" style="margin-top:6px"></div>';
   const save = async (id, row, el) => {
     el.disabled = true;
-    const { data, error } = await sb.from('nl_work_notes').update(row).eq('id', id).select('id, done_on, reply_how, reply_on, from_name');
+    const { data, error } = await sb.from('nl_work_notes').update(row).eq('id', id).select('id, note_date, done_on, reply_how, reply_on, from_name');
     el.disabled = false;
     if (error || !data || !data.length) { $('ldmsg').textContent = '❌ 저장하지 못했습니다 — ' + (error ? error.message : '저장된 줄을 돌려받지 못했습니다'); $('ldmsg').style.color = '#c62828'; return; }
     const n = LED.find(x => x.id === id); Object.assign(n, data[0]); drawLedgerTb(); $('ldmsg').textContent = '✓ 저장했습니다'; $('ldmsg').style.color = '#2e7d32';
   };
   document.querySelectorAll('[data-lf]').forEach(el => el.onchange = () => save(Number(el.dataset.lf), { from_name: el.value.trim() || null }, el));
+  document.querySelectorAll('[data-ln]').forEach(el => el.onchange = () => { const t = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); if (!el.value || el.value > t || el.value.slice(0, 4) !== String(Y)) { $('ldmsg').textContent = '❌ 접수일은 ' + Y + '년 안, 오늘까지만 적을 수 있습니다'; $('ldmsg').style.color = '#c62828'; drawLedgerTb(); return; } save(Number(el.dataset.ln), { note_date: el.value }, el); });
   document.querySelectorAll('[data-ld]').forEach(el => el.onchange = () => save(Number(el.dataset.ld), { done_on: el.value || null }, el));
   document.querySelectorAll('[data-lh]').forEach(el => el.onchange = () => save(Number(el.dataset.lh), { reply_how: el.value || null }, el));
   document.querySelectorAll('[data-lr]').forEach(el => el.onchange = () => save(Number(el.dataset.lr), { reply_on: el.value || null }, el));
