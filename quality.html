@@ -128,7 +128,7 @@ const KEY_ = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZ
 const sb = window.supabase.createClient(URL_, KEY_, { auth: { storage: nlStore, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
 const $ = id => document.getElementById(id);
 const CAN_SEE = [8, 19];
-const FORMS = [['meet', '정기회의 결과보고서', 'C3.2 · 분기 1회'], ['moni', '모니터링 결과보고서', 'C3.3 · 2 · 4분기', [2, 4]], ['edu', '교육 결과보고서', 'A1 · C3.4 · 1분기(2월 정리)', [1]], ['emo', '정서·사회성 정리', 'D4.1 · 4분기', [4]], ['emer', '비상연락체계', 'A1.3 · 1분기 (직원 저절로)', [1]], ['safe', '안전교육 명단', 'A1.3 · 1분기 · 참석 90%', [1]], ['shr', '인권교육 명단', 'C3.4 · 1분기 · 참석 80%', [1]], ['srule', '규정 공유 교육 결과보고서', 'A1.1 ⑩ · 1분기 · 해마다 1회 이상 · 서명 · 사진', [1]], ['sjob', '직무교육 10시간 이상', 'B2.2 · 1분기 · 1인 10시간 · 법정의무교육 제외', [1]], ['ssup', '교육 명단', '1분기 · 치료지원 치료사 모두 · 7과목', [1], '치료지원'], ['sdev', '교육 명단', '1분기 · 발달재활 치료사 모두 · 7과목', [1], '발달재활'], ['slaw', '교육 명단', '1분기 · 모든 근무자 · 4과목', [1], '법정의무'], ['ledger', '고충·불만 처리 대장', 'B1.2 · C3.1 · 4분기 (1년 전체)', [4]], ['plck', '계획 점검', 'C2.1 · 4분기 (1년 전체)', [4]], ['endck', '서비스 종결 점검', 'C3.5 · 4분기 (1년 전체)', [4]], ['duty', '업무분장표', 'A1.1 별지 · 4분기 (직원 저절로)', [4]], ['acct', '결산서 게시', 'A1.2 회계관리 · 1분기 · 지난해 결산서 게시 사진 보관', [1], '1월'], ['health', '건강진단서 명단', 'B1.1 ⑤ · 3분기 · 모든 제공인력 2년에 1회 · 진단서 사진', [3]]];
+const FORMS = [['meet', '정기회의 결과보고서', 'C3.2 · 분기 1회'], ['moni', '모니터링 결과보고서', 'C3.3 · 2 · 4분기', [2, 4]], ['edu', '교육 결과보고서', 'A1 · C3.4 · 1분기(2월 정리)', [1]], ['emo', '정서·사회성 정리', 'D4.1 · 4분기', [4]], ['emer', '비상연락체계', 'A1.3 · 1분기 (직원 저절로)', [1]], ['safe', '안전교육 명단', 'A1.3 · 1분기 · 참석 90%', [1]], ['shr', '인권교육 명단', 'C3.4 · 1분기 · 참석 80%', [1]], ['srule', '규정 공유 교육 결과보고서', 'A1.1 ⑩ · 1분기 · 해마다 1회 이상 · 서명 · 사진', [1]], ['sjob', '직무교육 10시간 이상', 'B2.2 · 1분기 · 1인 10시간 · 법정의무교육 제외', [1]], ['ssup', '교육 명단', '1분기 · 치료지원 치료사 모두 · 7과목', [1], '치료지원'], ['sdev', '교육 명단', '1분기 · 발달재활 치료사 모두 · 7과목', [1], '발달재활'], ['slaw', '교육 명단', '1분기 · 모든 근무자 · 4과목', [1], '법정의무'], ['ledger', '고충·불만 처리 대장', 'B1.2 · C3.1 · 4분기 (1년 전체)', [4]], ['plck', '계획 점검', 'C2.1 · 4분기 (1년 전체)', [4]], ['endck', '서비스 종결 점검', 'C3.5 · 4분기 (1년 전체)', [4]], ['duty', '업무분장표', 'A1.1 별지 · 4분기 (직원 저절로)', [4]], ['acct', '결산서 게시', 'A1.2 회계관리 · 1분기 · 지난해 결산서 게시 사진 보관', [1], '1월'], ['health', '건강진단서 명단', 'B1.1 ⑤ · 3분기 · 모든 제공인력 2년에 1회 · 진단서 사진', [3]], ['labor', '노무관리 점검', 'B1.1 · 4분기 · 계약 · 지급 · 4대보험 · 퇴직금 · 건강', [4]], ['payslip', '급여명세서 목록', 'B1.1 ② · 4분기 · 세무사 급여대장으로 치료사 임금 · 사업소득 명세서 인쇄', [4]]];
 const CATS = ['이용자 만족도', '민원사항', '사례공유', '서비스 운영', '교육·공지', '기타'];
 const WD = ['일', '월', '화', '수', '목', '금', '토'];
 let FORM = sessionStorage.getItem('nl_qe_form') || '';
@@ -167,13 +167,15 @@ function formState(k){
   if (k === 'emer' || k === 'ledger' || k === 'endck' || k === 'plck') return { ok: true, t: '나무링크에서 저절로' };
   if (EDK[k]) { if (!SAFE || SAFE.y !== Y) return { ok: false, t: '열어서 확인' }; const c = safeCount(k); return { ok: eduOk(k, c), t: c.got + ' / ' + c.n + '명' }; }
   if (k === 'acct') { if (!TASKS || TASKS.y !== Y) return { ok: false, t: '열어서 확인' }; const d = ACCT_ITEMS().filter(i => (TASKS.m[i.code] || {}).done_on).length; return d === ACCT_ITEMS().length ? { ok: true, t: '완료' } : { ok: false, t: '할 일 ' + (ACCT_ITEMS().length - d) + '개' }; }
+  if (k === 'payslip') { if (!PS || PS.y !== Y) return { ok: false, t: '열어서 확인' }; const c = psCount(); return { ok: c.m >= 12, t: c.m + ' / 12달' }; }
+  if (k === 'labor') { if (!LB || LB.y !== Y) return { ok: false, t: '열어서 확인' }; const c = lbCount(); return { ok: c.n > 0 && c.got === c.n, t: c.got + ' / ' + c.n + '명' }; }
   if (k === 'health') { if (!HL || HL.y !== Y) return { ok: false, t: '열어서 확인' }; const c = hlCount(); return { ok: c.n > 0 && c.got === c.n, t: c.got + ' / ' + c.n + '명' }; }
   if (k === 'duty') return DUTY_SAVED ? { ok: true, t: '저장됨' } : { ok: false, t: '작성 전' };
   return { ok: false, t: '빈 양식' };
 }
 function draw(){
   sessionStorage.setItem('nl_qe_form', FORM); sessionStorage.setItem('nl_qe_per', Y + '-' + Q);
-  const FS = FORMS.filter(f => !f[3] || f[3].indexOf(Q) >= 0);
+  const FS = FORMS.filter(f => (!f[3] || f[3].indexOf(Q) >= 0) && (f[0] !== 'payslip' || ME_ID === 8));   // 급여명세서는 원장님만
   if (FORM && FORM !== 'score' && !FS.some(f => f[0] === FORM)) { FORM = ''; SH = null; }
   if (FORM !== 'moni') MO = null;
   if (FORM !== 'srule' && typeof RS !== 'undefined' && RS) { RS.ed = null; RS.dirty = false; }
@@ -201,6 +203,8 @@ function draw(){
   else if (FORM === 'duty') drawDuty();
   else if (FORM === 'acct') drawAcct();
   else if (FORM === 'health') drawHealth();
+  else if (FORM === 'labor') drawLabor();
+  else if (FORM === 'payslip') drawPayslip();
   else if (EDK[FORM]) drawSafe();
   else if (FORM) { $('tb').innerHTML = '<div class="stop"><button id="fclose">닫기</button></div><div class="note" style="margin-bottom:10px">' + ({
     moni: '2026 하반기 학부모 모니터링(상·하반기 각 1회) — 설문지를 인쇄해 받고, 결과보고서에 정리합니다. 화면에 바로 적는 서식은 다음 차례에 만듭니다.',
@@ -1329,6 +1333,235 @@ async function drawSafe(){
     await loadSafe(); drawSafe(); });
   $('sf_save').onclick = saveSafe;
 }
+/* ---------- 노무관리 점검 (B1.1 · 4분기 · 2026-12-16 은정님) ----------
+   대상 = 재직 제공인력(치료사) · 센터장 · 행정은 「비율 셈 제외」
+   ① 계약서 자필서명 · 개인정보 동의서(10호) = 표 nl_qe_labor (year · staff_id) 체크 — 누르면 바로 저장
+      위탁(프리랜서)은 편람대로 계약 체결 · 자필서명만 봄
+   ② 지급내역 = 근로 → 급여명세서(nl_salary) 그해 달 수 / 위탁 → 정산 공개본(nl_pay_share) 그해 달 수 (읽기만)
+   ③ 4대보험 = 위탁계약 「4대보험」(nl_pay_rates.insured · 그해 말까지 가장 늦은 줄) · 프리랜서는 해당 없음
+   ④ 퇴직금 = 근로자만 · 사람마다 체크 / 기관 증빙(가입자명부 · 납부내역 · 적립통장 거래내역)은 위 칸 (nl_qe_tasks)
+   ⑤ 건강진단서 = 3분기 「건강진단서 명단」(nl_qe_health) 마지막 검진이 그해 또는 지난해
+   계약 형태 = 정산 위탁계약 카드(nl_th_contract) · 「프리랜서」만 위탁 · 나머지(근로+…)는 근로 */
+let LB = null;
+const LB_DOCS = [['lab_ins_list', '4대보험 사업장 가입자명부 출력'], ['lab_ins_pay', '4대보험 보험료 납부내역(납부확인서) 출력'], ['lab_retire', '퇴직금 적립통장 거래내역(또는 퇴직연금 가입증서) 출력']];
+async function loadLabor(){
+  const a = Y + '-01', z = Y + '-12', ids = hlRoster().map(t => Number(t.id));
+  const q = (f) => f.then(r => r, e => ({ data: null, error: e }));
+  const [lb, ct, rt, sl, sh, hl] = await Promise.all([
+    q(sb.from('nl_qe_labor').select('*').eq('year', Y)),
+    q(sb.from('nl_th_contract').select('therapist_id, contract_type').in('therapist_id', ids.length ? ids : [0])),
+    q(sb.from('nl_pay_rates').select('therapist_id, started_on, insured').order('started_on')),
+    q(sb.from('nl_salary').select('staff_id, month_key').gte('month_key', a).lte('month_key', z)),
+    q(sb.from('nl_pay_share').select('therapist_id, month_key').gte('month_key', a).lte('month_key', z)),
+    q(sb.from('nl_qe_health').select('staff_id, exam_on').order('exam_on', { ascending: false }))
+  ]);
+  if (!TASKS || TASKS.y !== Y) { try { await loadTasks(); } catch (e) {} }
+  const L = {}; (lb.data || []).forEach(r => { L[r.staff_id] = r; });
+  const C = {}; (ct.data || []).forEach(r => { C[r.therapist_id] = r.contract_type || ''; });
+  const I = {}; (rt.data || []).forEach(r => { if (String(r.started_on || '').slice(0, 7) <= z) I[r.therapist_id] = !!r.insured; });
+  const cnt = (rows, k) => { const o = {}; (rows || []).forEach(r => { (o[r[k]] = o[r[k]] || new Set()).add(r.month_key); }); return o; };
+  const H = {}; (hl.data || []).forEach(r => { if (!H[r.staff_id] && r.exam_on <= Y + '-12-31') H[r.staff_id] = r.exam_on; });
+  LB = { y: Y, L, C, I, S: cnt(sl.data, 'staff_id'), P: cnt(sh.data, 'therapist_id'), H,
+    err: lb.error ? lb.error.message : '', ctErr: !!ct.error, rtErr: !!rt.error };
+}
+function lbKind(id){ const c = LB.C[id]; return !c ? '' : c === '프리랜서' ? '위탁' : '근로'; }
+function lbState(t){
+  const id = t.id, r = LB.L[id] || {}, k = lbKind(id);
+  const pay = k === '근로' ? (LB.S[id] ? LB.S[id].size : 0) : (LB.P[id] ? LB.P[id].size : 0);
+  const ins = k === '위탁' ? 'na' : (LB.I[id] === true ? 'ok' : k ? 'no' : '');
+  const ret = k === '위탁' ? 'na' : (r.retire_ok ? 'ok' : 'no');
+  const hlOn = LB.H[id] || '', hok = !!hlOn && Number(hlOn.slice(0, 4)) >= Y - 1;
+  const ok = !!k && !!r.contract_ok && !!r.consent_ok && pay > 0 && ins !== 'no' && ins !== '' && ret !== 'no' && hok;
+  return { r, k, pay, ins, ret, hlOn, hok, ok };
+}
+function lbCount(){ const ro = hlRoster().filter(t => !leftIn(t) && !hlOut(t)); return { n: ro.length, got: ro.filter(t => lbState(t).ok).length }; }
+function lbRows(pr){
+  const ro = hlRoster(), c = 'text-align:center', okc = '#27500A', bad = '#c62828', na = '#8A817A';
+  const mark = (v, txt) => v === 'ok' ? '<span style="color:' + okc + '">✓' + (txt ? ' ' + txt : '') + '</span>' : v === 'na' ? '<span style="color:' + na + '">해당 없음</span>' : '<span style="color:' + bad + '">' + (txt || '없음') + '</span>';
+  const ck = (id, f, on, dis) => pr ? (on ? '☑' : '☐') : '<input type="checkbox" class="lbck" data-s="' + id + '" data-f="' + f + '"' + (on ? ' checked' : '') + (dis ? ' disabled' : '') + ' style="width:auto;margin:0">';
+  let h = '<tr><th style="width:' + (pr ? '5%' : '36px') + '">번호</th><th style="width:' + (pr ? '7%' : '60px') + '">직책</th><th style="width:' + (pr ? '8%' : '70px') + '">성명</th><th style="width:' + (pr ? '7%' : '60px') + '">계약</th>'
+    + '<th>① 계약서 서명</th><th>① 개인정보 동의서</th><th>② 지급내역</th><th>③ 4대보험</th><th>④ 퇴직금</th><th>⑤ 건강진단서</th><th style="width:' + (pr ? '14%' : '150px') + '">비고</th></tr>';
+  if (!ro.length) return h + '<tr><td colspan="11" class="note">대상 직원이 없습니다.</td></tr>';
+  ro.forEach((t, i) => {
+    const s0 = lbState(t), r = s0.r, gray = leftIn(t) || hlOut(t);
+    const sub = leftTag(t, pr) + (hlOut(t) ? '<div style="font-size:' + (pr ? '8pt' : '11px') + ';color:#8A817A">비율 셈 제외</div>' : '');
+    h += '<tr' + (s0.ok ? ' style="background:#F4F9EE"' : '') + '><td style="' + c + '">' + (i + 1) + '</td><td style="' + c + '">' + esc(t.job) + '</td><td style="' + c + '">' + esc(t.name) + sub + '</td>'
+      + '<td style="' + c + '">' + (s0.k || '<span style="color:' + (gray ? na : bad) + '">' + (LB.ctErr ? '—' : '미정') + '</span>') + '</td>'
+      + '<td style="' + c + '">' + ck(t.id, 'contract_ok', r.contract_ok) + (pr ? (r.contract_on ? ' ' + esc(r.contract_on) : '') : ' <input type="date" class="lbdt" data-s="' + t.id + '" value="' + esc(r.contract_on || '') + '" style="width:140px">') + '</td>'
+      + '<td style="' + c + '">' + ck(t.id, 'consent_ok', r.consent_ok) + '</td>'
+      + '<td style="' + c + '">' + (s0.k ? mark(s0.pay > 0 ? 'ok' : 'no', (s0.k === '근로' ? '명세서 ' : '정산 공개 ') + s0.pay + '달') : '') + '</td>'
+      + '<td style="' + c + '">' + (s0.ins === '' ? '' : mark(s0.ins, s0.ins === 'ok' ? '가입' : '미가입')) + '</td>'
+      + '<td style="' + c + '">' + (s0.ret === 'na' ? mark('na') : ck(t.id, 'retire_ok', r.retire_ok) + (pr ? '' : ' <span style="font-size:11px;color:#8A817A">적립</span>')) + '</td>'
+      + '<td style="' + c + '">' + (s0.hlOn ? mark(s0.hok ? 'ok' : 'no', s0.hlOn + (s0.hok ? '' : ' · 지남')) : mark('no')) + '</td>'
+      + '<td>' + (pr ? esc(r.memo || '') : '<input class="lbme" data-s="' + t.id + '" maxlength="200" value="' + esc(r.memo || '') + '" style="width:100%">') + '</td></tr>';
+  });
+  return h;
+}
+async function lbSave(sid, v){
+  const row = Object.assign({ year: Y, staff_id: Number(sid), updated_by: ME_ID, updated_at: new Date().toISOString() }, v);
+  const { data, error } = await sb.from('nl_qe_labor').upsert(row, { onConflict: 'year,staff_id' }).select('*');
+  if (error || !data || !data.length) { alert('저장하지 못했습니다.\n' + (error ? error.message : '권한을 확인해 주세요')); return false; }
+  LB.L[sid] = data[0]; return true;
+}
+async function drawLabor(){
+  const y = Y;
+  $('tb').innerHTML = '<div class="note">불러오는 중…</div>';
+  await loadLabor();
+  if (FORM !== 'labor' || Y !== y) return;
+  lbDraw();
+}
+function lbDraw(){
+  const st = document.querySelector('[data-f="labor"] .st'); if (st) { const f = formState('labor'); st.textContent = f.t; st.classList.toggle('ok', f.ok); }
+  const c = lbCount();
+  const doc = d => { const r = (TASKS && TASKS.m[d[0]]) || {};
+    return '<label style="display:flex;align-items:center;gap:8px;padding:5px 0;font-size:13px"><input type="checkbox" class="lbdoc" data-c="' + d[0] + '"' + (r.done_on ? ' checked' : '') + ' style="width:auto;margin:0"> ' + d[1]
+      + (r.done_on ? ' <span style="color:#27500A">· ' + esc(r.done_on) + '</span>' : ' <span style="color:#c62828">· 아직</span>') + '</label>'; };
+  $('tb').innerHTML = '<div class="stop"><span class="note">' + Y + '년 노무관리 · 모두 갖춤 <b>' + c.got + ' / ' + c.n + '명</b> (재직 치료사)</span>' + wrBar('labor') + '<button class="pri" id="lbprint">인쇄</button><button id="fclose">닫기</button></div>'
+    + (LB.err ? '<div class="err">읽지 못했습니다. ' + esc(LB.err) + '<br>(서버에 표가 아직 없으면 Claude 가 드린 SQL 을 먼저 돌려 주세요)</div>' : '')
+    + (LB.ctErr || LB.rtErr ? '<div class="note" style="color:#c62828;margin-bottom:6px">이 계정은 위탁계약 정보를 읽을 수 없어 계약 · 4대보험 칸이 비어 보입니다 (원장 계정에서 보세요).</div>' : '')
+    + '<div class="sheet" style="margin-bottom:12px"><b style="font-size:14px">기관 증빙 (해마다 한 번 출력해 보관)</b>' + LB_DOCS.map(doc).join('') + '</div>'
+    + '<table class="lt">' + lbRows(false) + '</table>'
+    + '<div class="note" style="margin-top:8px">체크 · 날짜 · 비고는 바꾸면 바로 저장됩니다. ② ③은 급여명세서 · 정산 · 위탁계약에서, ⑤는 3분기 「건강진단서 명단」에서 저절로 들어옵니다. 계약 형태는 정산 → 위탁계약 카드에서 고칩니다 (프리랜서 = 위탁 · 그 밖 = 근로). 위탁은 편람대로 계약 체결 · 자필서명만 보고, 4대보험 · 퇴직금은 해당 없음입니다.</div>';
+  $('fclose').onclick = () => { FORM = ''; draw(); };
+  $('lbprint').onclick = () => { const w = wrGet('labor'), cc = lbCount();
+    prDoc(Y + '년 제공인력 노무관리 점검표', '<table class="mt2" style="margin-top:8px;font-size:8.5pt">' + lbRows(true) + '</table>'
+      + '<div style="font-size:9pt;margin-top:4px">기관 증빙 — ' + LB_DOCS.map(d => ((TASKS && TASKS.m[d[0]] && TASKS.m[d[0]].done_on) ? '■ ' : '□ ') + d[1]).join(' · ') + '</div>'
+      + '<div style="font-size:9pt;margin-top:2px">※ 재직 치료사 ' + cc.n + '명 중 ' + cc.got + '명 모두 갖춤 · 근로계약서 필수 7항목(계약기간 · 근무장소 · 업무내용 · 소정근로시간 · 근무일/휴일 · 임금 · 연차유급휴가) + 자필서명 · 위탁은 계약 체결 · 자필서명</div>',
+      { date: esc(wrDot(w.on)), writer: esc(w.name || '') }); };
+  document.querySelectorAll('.lbck').forEach(b => b.onchange = async () => { b.disabled = true; const v = {}; v[b.dataset.f] = b.checked; if (!(await lbSave(b.dataset.s, v))) b.checked = !b.checked; b.disabled = false; lbDraw(); });
+  document.querySelectorAll('.lbdt').forEach(b => b.onchange = async () => { if (b.value && b.value > TODAY) { alert('서명한 날이 오늘보다 뒤입니다.'); b.value = ''; return; } await lbSave(b.dataset.s, { contract_on: b.value || null }); });
+  document.querySelectorAll('.lbme').forEach(b => b.onchange = async () => { await lbSave(b.dataset.s, { memo: b.value.trim() || null }); });
+  document.querySelectorAll('.lbdoc').forEach(b => b.onchange = async () => {
+    const c0 = b.dataset.c; b.disabled = true;
+    if (!(await ensureTask(c0))) { b.checked = !b.checked; b.disabled = false; return; }
+    const v = b.checked ? { done_on: TODAY, done_by: ME_ID, updated_at: new Date().toISOString() } : { done_on: null, done_by: null, updated_at: new Date().toISOString() };
+    const { data, error } = await sb.from('nl_qe_tasks').update(v).eq('id', TASKS.m[c0].id).select('id');
+    if (error || !data || !data.length) { alert('저장하지 못했습니다.\n' + (error ? error.message : '권한을 확인해 주세요')); }
+    await loadTasks(); lbDraw(); });
+}
+
+/* ---------- 급여명세서 목록 (B1.1 ② · 4분기 · 2026-12-16 은정님) ----------
+   세무사 급여대장(급상여대장 · 사업소득 지급명세)을 올려 표 nl_qe_payslips 에 담고, 치료사별 · 달별 명세서를 인쇄
+   한 줄 = 달 · 종류(근로 / 사업) · 회사명(대장 머리 그대로) · 성명 — 사업자가 둘이면 같은 사람 같은 달에 근로 두 장
+   pay · ded = [[항목, 금액], …] (대장 칸 이름 그대로) · 사업자번호는 nl_qe_biz (회사명 → 번호 · 원장님이 적음)
+   대상 = 치료사 (원장 · 행정은 「그 밖」으로 접어 둠 — 행정은 나무링크가 매달 명세서를 보내므로 인쇄 보관 안 함)
+   대장 올리기(PDF 읽기)는 파일을 받은 뒤 그 모양에 맞춰 붙임 · 표 · 인쇄는 원장님(8번)만 */
+let PS = null;   // { y, rows, biz:{회사명:번호}, err, open:{} }
+async function loadPayslip(){
+  const q = (f) => f.then(r => r, e => ({ data: null, error: e }));
+  const [r, b] = await Promise.all([
+    q(readAll(() => sb.from('nl_qe_payslips').select('*').gte('month_key', Y + '-01').lte('month_key', Y + '-12').order('month_key').order('id'))),
+    q(sb.from('nl_qe_biz').select('name, biz_no'))
+  ]);
+  const biz = {}; (b.data || []).forEach(x => { biz[x.name] = x.biz_no || ''; });
+  PS = { y: Y, rows: r.error ? [] : (r.data || []), biz, err: r.error ? (r.error.message || String(r.error)) : '', open: PS && PS.y === Y ? PS.open : {} };
+}
+function psWho(r){
+  const nm = String(r.name || '').trim();
+  const t = (r.staff_id && STAFF.concat(STAFF_OLD).find(x => Number(x.id) === Number(r.staff_id))) || STAFF.concat(STAFF_OLD).find(x => x.name === nm);
+  if (t && (Number(t.id) === 8 || t.role !== '치료사')) return 'out';
+  return t ? 'th' : 'unk';
+}
+function psPeople(){
+  const m = {};
+  (PS ? PS.rows : []).forEach(r => {
+    const k = String(r.name || '').trim(); if (!k) return;
+    const p = m[k] || (m[k] = { name: k, who: psWho(r), kinds: new Set(), months: {} });
+    p.kinds.add(r.kind); (p.months[r.month_key.slice(5, 7)] = p.months[r.month_key.slice(5, 7)] || []).push(r);
+  });
+  return Object.values(m).sort((a, b) => (a.who === 'out') - (b.who === 'out') || a.name.localeCompare(b.name));
+}
+function psCount(){ const ps = psPeople().filter(p => p.who !== 'out'); const mo = new Set((PS ? PS.rows : []).map(r => r.month_key)); return { n: ps.length, m: mo.size }; }
+function psItems(v){ return Array.isArray(v) ? v.filter(x => x && Number(x[1])) : Object.entries(v || {}).filter(x => Number(x[1])); }
+function psWon(n){ return Number(n || 0).toLocaleString(); }
+function psSlip(r){
+  const y = r.month_key.slice(0, 4), m = Number(r.month_key.slice(5, 7)), bno = (PS.biz[r.biz_name] || '');
+  const pay = psItems(r.pay), ded = psItems(r.ded);
+  const pt = r.pay_total != null ? r.pay_total : pay.reduce((a, x) => a + Number(x[1]), 0);
+  const dt = r.ded_total != null ? r.ded_total : ded.reduce((a, x) => a + Number(x[1]), 0);
+  const net = r.net != null ? r.net : pt - dt;
+  const td = 'border:0.8px solid #4a4a4a;padding:3px 6px;font-size:9.5pt;', th = td + 'background:#f2f6f0;text-align:center;', n = 'text-align:right;';
+  const head = '<div style="font-size:9.5pt;line-height:1.6;margin:4px 0 6px">'
+    + (r.kind === '사업' ? '지급처' : '사업장') + ' : ' + esc(r.biz_name) + (bno ? '　사업자번호 : ' + esc(bno) : '') + '<br>'
+    + '성명 : <b>' + esc(r.name) + '</b>' + (r.emp_no ? '　사원번호 : ' + esc(r.emp_no) : '') + (r.hired_on ? '　입사일 : ' + esc(r.hired_on) : '')
+    + (r.kind === '사업' ? '　귀속년월 : ' + esc(r.month_key) : '') + '　지급일 : ' + esc(r.pay_date || '') + '</div>';
+  let body;
+  if (r.kind === '사업') {
+    body = '<table style="width:100%;border-collapse:collapse">'
+      + '<tr><th style="' + th + 'width:50%">항목</th><th style="' + th + '">금액 (원)</th></tr>'
+      + '<tr><td style="' + td + '">지급액 (위탁수수료)</td><td style="' + td + n + '">' + psWon(pt) + '</td></tr>'
+      + ded.map(x => '<tr><td style="' + td + '">' + esc(x[0]) + '</td><td style="' + td + n + '">' + psWon(x[1]) + '</td></tr>').join('')
+      + '<tr><td style="' + td + 'font-weight:bold">차인지급액</td><td style="' + td + n + 'font-weight:bold">' + psWon(net) + '</td></tr></table>'
+      + '<div style="font-size:8.5pt;margin-top:4px;color:#333">※ 사업소득 원천징수 — 소득세 3% · 지방소득세 0.3% (위탁계약 수수료)</div>';
+  } else {
+    const L = Math.max(pay.length, ded.length, 1), rows = [];
+    for (let i = 0; i < L; i++) rows.push('<tr><td style="' + td + '">' + esc(pay[i] ? pay[i][0] : '') + '</td><td style="' + td + n + '">' + (pay[i] ? psWon(pay[i][1]) : '') + '</td>'
+      + '<td style="' + td + '">' + esc(ded[i] ? ded[i][0] : '') + '</td><td style="' + td + n + '">' + (ded[i] ? psWon(ded[i][1]) : '') + '</td></tr>');
+    body = '<table style="width:100%;border-collapse:collapse">'
+      + '<tr><th style="' + th + '" colspan="2">지급 항목</th><th style="' + th + '" colspan="2">공제 항목</th></tr>' + rows.join('')
+      + '<tr><td style="' + td + 'font-weight:bold">지급 합계</td><td style="' + td + n + 'font-weight:bold">' + psWon(pt) + '</td><td style="' + td + 'font-weight:bold">공제 합계</td><td style="' + td + n + 'font-weight:bold">' + psWon(dt) + '</td></tr>'
+      + '<tr><td style="' + td + 'font-weight:bold" colspan="2">실수령액</td><td style="' + td + n + 'font-weight:bold;font-size:11pt" colspan="2">' + psWon(net) + ' 원</td></tr></table>'
+      + '<div style="font-size:8.5pt;margin-top:4px;color:#333">계산 방법 — 기본급 : 근로계약서상 월 기본급(월급제) · 4대보험 : 보수월액 × 그해 보험료율 · 소득세 : 근로소득 간이세액표</div>';
+  }
+  return '<div style="height:128mm;box-sizing:border-box;border:0.8px solid #5a7a5e;padding:5mm 7mm;margin-bottom:6mm;position:relative;page-break-inside:avoid;break-inside:avoid">'
+    + '<div style="text-align:center;font-size:14pt;font-weight:bold;letter-spacing:1px">' + y + '년 ' + m + '월분 ' + (r.kind === '사업' ? '사업소득 지급명세서' : '임금명세서') + '</div>'
+    + head + body
+    + '<div style="position:absolute;right:7mm;bottom:4mm"><img src="img/nl-logo.png" alt="" style="height:9mm"></div></div>';
+}
+function psPrint(rows, title){
+  if (!rows.length) { alert('인쇄할 명세서가 없습니다.'); return; }
+  const miss = [...new Set(rows.map(r => r.biz_name))].filter(b => !PS.biz[b]);
+  if (miss.length && !confirm('사업자번호가 비어 있는 사업장이 있습니다: ' + miss.join(', ') + '\n번호 없이 인쇄할까요?')) return;
+  let h = '';
+  for (let i = 0; i < rows.length; i += 2) h += '<div class="pp" style="' + (i + 2 < rows.length ? 'page-break-after:always;break-after:page;' : '') + '">' + psSlip(rows[i]) + (rows[i + 1] ? psSlip(rows[i + 1]) : '') + '</div>';
+  $('pr').innerHTML = h;
+  const t = document.title; document.title = title;
+  setTimeout(() => { window.print(); document.title = t; }, 150);
+}
+function psSort(rows){ return rows.slice().sort((a, b) => a.month_key.localeCompare(b.month_key) || (a.kind === '근로' ? 0 : 1) - (b.kind === '근로' ? 0 : 1) || String(a.biz_name).localeCompare(String(b.biz_name))); }
+async function drawPayslip(){
+  const y = Y;
+  $('tb').innerHTML = '<div class="note">불러오는 중…</div>';
+  await loadPayslip();
+  if (FORM !== 'payslip' || Y !== y) return;
+  psDraw();
+}
+function psDraw(){
+  const st = document.querySelector('[data-f="payslip"] .st'); if (st) { const f = formState('payslip'); st.textContent = f.t; st.classList.toggle('ok', f.ok); }
+  const ppl = psPeople(), main = ppl.filter(p => p.who !== 'out'), out = ppl.filter(p => p.who === 'out');
+  const MM = ['01','02','03','04','05','06','07','08','09','10','11','12'];
+  const bizNames = [...new Set(PS.rows.map(r => r.biz_name))].sort();
+  const cell = (p, mm) => { const rs = p.months[mm] || []; if (!rs.length) return '<td style="text-align:center;color:#bbb">·</td>';
+    const lab = rs.map(r => r.kind === '사업' ? '프' : '근').join('');
+    return '<td style="text-align:center"><button class="psone" data-n="' + esc(p.name) + '" data-m="' + mm + '" title="이 달 인쇄" style="padding:2px 6px;font-size:12px">' + lab + '</button></td>'; };
+  const row = p => '<tr><td>' + esc(p.name) + (p.who === 'unk' ? '<div style="font-size:11px;color:#8A817A">직원 목록에 없음</div>' : '') + '</td>'
+    + '<td style="text-align:center;white-space:nowrap">' + [...p.kinds].sort().map(k => k === '사업' ? '프리랜서' : '근로').join(' + ') + '</td>'
+    + MM.map(mm => cell(p, mm)).join('') + '<td style="text-align:center"><button class="psall" data-n="' + esc(p.name) + '">12달 인쇄</button></td></tr>';
+  const head = '<tr><th style="width:110px">성명</th><th style="width:110px">계약</th>' + MM.map(mm => '<th style="width:40px">' + Number(mm) + '월</th>').join('') + '<th style="width:90px"></th></tr>';
+  $('tb').innerHTML = '<div class="stop"><span class="note">' + Y + '년 명세서 · 치료사 <b>' + main.length + '명</b> · ' + psCount().m + '달치</span>'
+    + '<button class="pri" id="psprint">전체 인쇄</button><button id="fclose">닫기</button></div>'
+    + (PS.err ? '<div class="err">읽지 못했습니다. ' + esc(PS.err) + '<br>(서버에 표가 아직 없으면 Claude 가 드린 SQL 을 먼저 돌려 주세요 · 원장님 계정에서만 열립니다)</div>' : '')
+    + '<div class="sheet" style="margin-bottom:12px"><b style="font-size:14px">세무사 급여대장 올리기</b>'
+    + '<div class="note" style="margin-top:6px">급상여대장 · 사업소득 지급명세 PDF 를 올리면 달 · 사업장 · 사람마다 저장합니다. (첫 파일을 받은 뒤 그 모양에 맞춰 이 칸을 엽니다)</div>'
+    + '<input type="file" accept="application/pdf" disabled style="margin-top:6px"></div>'
+    + (bizNames.length ? '<div class="sheet" style="margin-bottom:12px"><b style="font-size:14px">사업장 · 사업자번호</b>'
+      + bizNames.map(b => '<div class="row" style="margin-top:6px"><span style="min-width:200px">' + esc(b) + '</span><input class="psbiz" data-b="' + esc(b) + '" value="' + esc(PS.biz[b] || '') + '" placeholder="000-00-00000" style="width:150px"><span class="note">바꾸면 바로 저장</span></div>').join('') + '</div>' : '')
+    + '<table class="lt">' + head + (main.length ? main.map(row).join('') : '<tr><td colspan="15" class="note">아직 올린 대장이 없습니다.</td></tr>') + '</table>'
+    + '<div class="note" style="margin-top:4px">칸의 「근」 = 임금명세서 · 「프」 = 사업소득 지급명세서 (사업장이 둘이면 「근근」) · 누르면 그 달만 인쇄 · A4 한 장에 두 장씩</div>'
+    + (out.length ? '<details style="margin-top:10px"><summary class="note">그 밖 (원장 · 행정) ' + out.length + '명 — 나무링크가 매달 보내므로 인쇄 보관하지 않음</summary><table class="lt" style="margin-top:6px">' + head + out.map(row).join('') + '</table></details>' : '');
+  $('fclose').onclick = () => { FORM = ''; draw(); };
+  const byName = n => PS.rows.filter(r => String(r.name).trim() === n);
+  $('psprint').onclick = () => psPrint(psSort(PS.rows.filter(r => main.some(p => p.name === String(r.name).trim()))).sort((a, b) => String(a.name).localeCompare(String(b.name)) || a.month_key.localeCompare(b.month_key)), Y + '년 급여명세서 (치료사 전체)');
+  document.querySelectorAll('.psall').forEach(b => b.onclick = () => psPrint(psSort(byName(b.dataset.n)), Y + '년 급여명세서 ' + b.dataset.n));
+  document.querySelectorAll('.psone').forEach(b => b.onclick = () => psPrint(psSort(byName(b.dataset.n).filter(r => r.month_key.slice(5, 7) === b.dataset.m)), Y + '년 ' + Number(b.dataset.m) + '월 급여명세서 ' + b.dataset.n));
+  document.querySelectorAll('.psbiz').forEach(b => b.onchange = async () => {
+    const v = b.value.trim();
+    if (v && !/^\d{3}-\d{2}-\d{5}$/.test(v)) { alert('사업자번호는 000-00-00000 모양으로 적어 주세요.'); b.value = PS.biz[b.dataset.b] || ''; return; }
+    const { data, error } = await sb.from('nl_qe_biz').upsert({ name: b.dataset.b, biz_no: v || null }, { onConflict: 'name' }).select('name');
+    if (error || !data || !data.length) { alert('저장하지 못했습니다.\n' + (error ? error.message : '권한을 확인해 주세요')); b.value = PS.biz[b.dataset.b] || ''; return; }
+    PS.biz[b.dataset.b] = v; });
+}
+
 /* ---------- 건강진단서 명단 (B1.1 ⑤ · 3분기 · 2026-12-16 은정님) ----------
    편람: 모든 제공인력 건강진단서 · 2년에 1회 (건강보험공단 검진 기준)
    표 nl_qe_health (staff_id · exam_on · org · file_path · memo) — 사람마다 여러 줄 쌓임 · 가장 늦은 검진일로 판단
