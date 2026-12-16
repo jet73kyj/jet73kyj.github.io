@@ -1579,6 +1579,30 @@ async function psParsePdf(pdfjs, data, opt){
   return out;
 }
 
+/* 사업소득 원천징수영수증(지급명세서 · 소득자 보관용) PDF — 한 장 = 한 사람 · 지급일 · 귀속 · 지급총액 · 소득세 · 지방소득세 줄 (2026-12-16) */
+// 사업소득 원천징수영수증(지급명세서) PDF → 줄
+async function psParseBizPdf(pdfjs, data, opt){
+  const doc = await pdfjs.getDocument(Object.assign({ data }, opt || {})).promise, out = [];
+  for (let pn = 1; pn <= doc.numPages; pn++) {
+    const pg = await doc.getPage(pn), H = pg.getViewport({ scale: 1 }).height, tc = await pg.getTextContent();
+    const raw = tc.items.filter(it => it.str !== undefined).map(it => ({ s: it.str, x0: it.transform[4], x1: it.transform[4] + it.width, y: H - it.transform[5] }))
+      .sort((a, b) => (Math.abs(a.y - b.y) < 1.5 ? 0 : a.y - b.y) || a.x0 - b.x0);
+    const ws = []; let cur = null;
+    raw.forEach(it => { const parts = it.s.split(/(\s+)/); let x = it.x0; const cw = it.s.length ? (it.x1 - it.x0) / it.s.length : 0;
+      parts.forEach(p => { const w = { t: p, x0: x, x1: x + cw * p.length, y: it.y }; x = w.x1; if (!p) return; if (/^\s+$/.test(p)) { cur = null; return; }
+        if (cur && Math.abs(cur.y - w.y) < 1.5 && w.x0 - cur.x1 < 1.2 && w.x0 >= cur.x0) { cur.t += p; cur.x1 = w.x1; } else { cur = w; ws.push(cur); } }); });
+    const all = ws.map(w => w.t).join(' ');
+    if (!/사\s*업\s*소\s*득/.test(all)) continue;
+    const biz = (all.match(/상호\s+(\S+)\s+③/) || [])[1] || '', bno = (all.match(/(\d{3}-\d{2}-\d{5})/) || [])[1] || '';
+    const nm = (all.match(/⑨\s*성\s*명\s+(\S+)/) || [])[1] || '';
+    const re = /(\d{4})\s+(\d{2})\s+(\d{2})\s+(\d{4})\s+(\d{2})\s+([\d,]+)\s+3\s*[％%]\s+([\d,]+)\s+([\d,]+)\s+([\d,]+)/g; let m;
+    const N = x => Number(x.replace(/,/g, ''));
+    while ((m = re.exec(all))) {
+      out.push({ biz_name: biz, biz_no: bno, name: nm, pay_date: m[1] + '-' + m[2] + '-' + m[3], month_key: m[4] + '-' + m[5], amount: N(m[6]), tax: N(m[7]), local: N(m[8]), sum: N(m[9]) });
+    }
+  }
+  return out;
+}
 const PS_PAY = ['기본급', '상여', '직책수당', '월차수당', '식대', '자가운전보조금', '야간근로수당', '미제출비과세'];
 const PS_DED = ['국민연금', '건강보험', '장기요양보험', '고용보험', '소득세', '지방소득세', '농특세'];
 let PDFJS = null;
@@ -1592,12 +1616,22 @@ async function psUpload(files){
   const msg = t => { const el = $('psupmsg'); if (el) el.innerHTML = t; };
   if (!files || !files.length) return;
   let pj; try { pj = await psPdfjs(); } catch (e) { msg('<span class="err">' + esc(e.message) + '</span>'); return; }
-  const rows = [], bad = [];
+  const rows = [], bad = [], BIZNO = {};
   for (const f of files) {
     msg('읽는 중… ' + esc(f.name));
     try {
-      const got = await psParsePdf(pj, new Uint8Array(await f.arrayBuffer()), { cMapUrl: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/cmaps/', cMapPacked: true, standardFontDataUrl: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/standard_fonts/' });
-      if (!got.length) bad.push(f.name + ' (급상여대장 모양이 아님)');
+      const buf = new Uint8Array(await f.arrayBuffer()), OPT = { cMapUrl: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/cmaps/', cMapPacked: true, standardFontDataUrl: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/standard_fonts/' };
+      const got = await psParsePdf(pj, buf.slice(), OPT);
+      if (!got.length) {   // 급상여대장이 아니면 사업소득 지급명세서로 읽어 봄
+        const bz = await psParseBizPdf(pj, buf.slice(), OPT);
+        if (!bz.length) bad.push(f.name + ' (급상여대장 · 사업소득 지급명세서 모양이 아님)');
+        bz.forEach(e => {
+          if (e.tax + e.local !== e.sum || !e.name) { bad.push(e.month_key + ' ' + e.name + ' (세액 합이 맞지 않음)'); return; }
+          if (e.biz_no && !PS.biz[e.biz_name]) BIZNO[e.biz_name] = e.biz_no;
+          const t = STAFF.concat(STAFF_OLD).find(x => x.name === e.name), ded = [['소득세', e.tax], ['지방소득세', e.local]];
+          rows.push({ month_key: e.month_key, kind: '사업', biz_name: e.biz_name, name: e.name, staff_id: t ? t.id : null, emp_no: null, hired_on: null, pay_date: e.pay_date, pay: [['위탁수수료', e.amount]], ded, pay_total: e.amount, ded_total: e.sum, net: e.amount - e.sum });
+        });
+      }
       got.forEach(e => {
         const it = e.items, pay = PS_PAY.filter(k => it[k]).map(k => [k, it[k]]), ded = PS_DED.filter(k => it[k]).map(k => [k, it[k]]);
         const pt = pay.reduce((a, x) => a + x[1], 0), dt = ded.reduce((a, x) => a + x[1], 0);
@@ -1608,19 +1642,23 @@ async function psUpload(files){
     } catch (e) { bad.push(f.name + ' (' + (e.message || e) + ')'); }
   }
   if (!rows.length) { msg('<span class="err">저장할 줄이 없습니다.' + (bad.length ? '<br>' + bad.map(esc).join('<br>') : '') + '</span>'); return; }
-  const groups = {}; rows.forEach(r => { const k = r.month_key + '|' + r.biz_name; (groups[k] = groups[k] || []).push(r); });
+  const groups = {}; rows.forEach(r => { const k = r.month_key + '|' + r.biz_name + '|' + r.kind; (groups[k] = groups[k] || []).push(r); });
   const ks = Object.keys(groups).sort();
-  if (!confirm(ks.length + '달 · ' + rows.length + '줄을 저장합니다.\n같은 달 · 같은 사업장의 근로 명세서는 새 대장으로 바꿉니다.' + (bad.length ? '\n\n저장하지 않는 것 ' + bad.length + '건:\n' + bad.join('\n') : ''))) { msg(''); return; }
+  const nk = k => rows.filter(r => r.kind === k).length;
+  if (!confirm(rows.length + '줄을 저장합니다 (근로 ' + nk('근로') + ' · 사업소득 ' + nk('사업') + ').\n같은 달 · 같은 사업장 · 같은 종류의 명세서는 새 자료로 바꿉니다.' + (bad.length ? '\n\n저장하지 않는 것 ' + bad.length + '건:\n' + bad.join('\n') : ''))) { msg(''); return; }
   let ok = 0, fail = [];
   for (const k of ks) {
-    const [mk, bz] = k.split('|');
+    const [mk, bz, kd] = k.split('|');
     msg('저장 중… ' + esc(mk));
-    const d = await sb.from('nl_qe_payslips').delete().eq('month_key', mk).eq('biz_name', bz).eq('kind', '근로').select('id');
+    let dq = sb.from('nl_qe_payslips').delete().eq('month_key', mk).eq('biz_name', bz).eq('kind', kd);
+    if (kd === '사업') dq = dq.in('name', [...new Set(groups[k].map(r => r.name))]);   // 사업소득은 사람마다 한 장씩 받으므로 그 사람 것만 바꿈
+    const d = await dq.select('id');
     if (d.error) { fail.push(mk + ' — ' + d.error.message); continue; }
     const r = await sb.from('nl_qe_payslips').insert(groups[k]).select('id');
     if (r.error || !r.data || r.data.length !== groups[k].length) { fail.push(mk + ' — ' + (r.error ? r.error.message : '저장된 줄 수가 다름')); continue; }
     ok += r.data.length;
   }
+  for (const [b, n] of Object.entries(BIZNO)) { const r = await sb.from('nl_qe_biz').upsert({ name: b, biz_no: n }, { onConflict: 'name' }).select('name'); if (!r.error && PS) PS.biz[b] = n; }
   const yrs = [...new Set(rows.map(r => r.month_key.slice(0, 4)))];
   msg((fail.length ? '<span class="err">저장하지 못한 달 — ' + fail.map(esc).join(' · ') + '</span><br>' : '') + '<b>' + ok + '줄 저장</b> (' + yrs.join(' · ') + '년)' + (bad.length ? '<br><span class="err">건너뜀 ' + bad.map(esc).join(' · ') + '</span>' : '') + (yrs.indexOf(String(Y)) < 0 ? '<br>위쪽 「‹ ›」로 ' + yrs.join(' · ') + '년 4분기로 가면 보입니다.' : ''));
   if (yrs.indexOf(String(Y)) >= 0) { await loadPayslip(); psDraw(); msg('<b>' + ok + '줄 저장</b>'); }
@@ -1736,7 +1774,7 @@ function psDraw(){
     + '<button class="pri" id="psprint">전체 인쇄</button><button id="fclose">닫기</button></div>'
     + (PS.err ? '<div class="err">읽지 못했습니다. ' + esc(PS.err) + '<br>(서버에 표가 아직 없으면 Claude 가 드린 SQL 을 먼저 돌려 주세요 · 원장님 계정에서만 열립니다)</div>' : '')
     + '<div class="sheet" style="margin-bottom:12px"><b style="font-size:14px">세무사 급여대장 올리기</b>'
-    + '<div class="note" style="margin-top:6px">세무사 「급상여대장명세」 PDF 를 한꺼번에 골라 올리면 달 · 사람마다 저장합니다. 같은 달을 다시 올리면 새 대장으로 바뀝니다. (사업소득 지급명세는 모양을 받은 뒤 붙임)</div>'
+    + '<div class="note" style="margin-top:6px">세무사 「급상여대장명세」 PDF 를 한꺼번에 골라 올리면 달 · 사람마다 저장합니다. 같은 달을 다시 올리면 새 대장으로 바뀝니다. · 프리랜서는 「사업소득 원천징수영수증(소득자 보관용)」 PDF 를 같은 칸에 올립니다</div>'
     + '<input type="file" id="psfile" accept="application/pdf" multiple style="margin-top:6px"><div id="psupmsg" class="note" style="margin-top:6px"></div></div>'
     + (bizNames.length ? '<div class="sheet" style="margin-bottom:12px"><b style="font-size:14px">사업장 · 사업자번호</b>'
       + bizNames.map(b => '<div class="row" style="margin-top:6px"><span style="min-width:200px">' + esc(b) + '</span><input class="psbiz" data-b="' + esc(b) + '" value="' + esc(PS.biz[b] || '') + '" placeholder="000-00-00000" style="width:150px"><span class="note">바꾸면 바로 저장</span></div>').join('') + '</div>' : '')
