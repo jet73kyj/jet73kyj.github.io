@@ -1114,11 +1114,11 @@ function printEmer(){
 const EDK = { safe: '안전', shr: '인권', srule: '규정', sjob: '직무', ssup: '치료지원', sdev: '발달재활', slaw: '법정' };   // 직무는 명단만 · 매일 점검 없음 (2026-12-15 은정님)
 const EDU = {
   '안전': { t: '안전교육', doc: '안전교육 이수 명단', rule: 'A1.3 · 직원 90% 이상 참석 · 결과보고서(9호) · 서명 · 사진', pct: 90,
-    who: '그해에 근무한 직원 (업무 계정 뺌)', subj: ['안전보건교육(산업안전보건교육)', '소방안전교육'] },
-  '직무': { t: '직무교육', doc: '직무교육 이수 명단', rule: 'B2.2 · 1인 10시간 이상인 직원이 90% 이상(3점) · 80%(2점) · 70%(1점) · 법정의무교육은 시간에 넣지 않음 · 수료증에 시간 · 수료일', pct: 90, hours: 10,
-    who: '그해에 근무한 직원 (업무 계정 뺌)', subj: ['아동상담의 첫걸음', '청년 신체건강의 이해', 'ADHD 아동지도방법', '아동발달의 이해'], sh: [2, 4, 2, 2] },
+    who: '그해에 근무한 직원 (업무 계정 뺌 · 비율은 치료사만 셈)', subj: ['안전보건교육(산업안전보건교육)', '소방안전교육'] },
+  '직무': { t: '직무교육', doc: '직무교육 이수 명단', rule: 'B2.2 · 1인 10시간 이상인 직원이 90% 이상(3점) · 80%(2점) · 70%(1점) · 법정의무교육은 시간에 넣지 않음 · 수료증에 시간 · 수료일 · 센터장 · 행정은 비율 셈 제외', pct: 90, hours: 10,
+    who: '그해에 근무한 직원 (업무 계정 뺌 · 비율은 치료사만 셈)', subj: ['아동상담의 첫걸음', '청년 신체건강의 이해', 'ADHD 아동지도방법', '아동발달의 이해'], sh: [2, 4, 2, 2] },
   '인권': { t: '인권교육', doc: '인권교육 이수 명단', rule: 'C3.4 · 직원 80% 이상 참석 · 외부 교육 또는 인권위 위촉 강사 · 결과보고서 · 서명 · 사진', pct: 80,
-    who: '그해에 근무한 직원 (업무 계정 뺌)', subj: ['사회서비스 이용자 인권보장을 위한 인권교육', '사회서비스 제공인력 인권보장을 위한 인권교육'] },
+    who: '그해에 근무한 직원 (업무 계정 뺌 · 비율은 치료사만 셈)', subj: ['사회서비스 이용자 인권보장을 위한 인권교육', '사회서비스 제공인력 인권보장을 위한 인권교육'] },
   '규정': { t: '규정 공유 교육', doc: '운영규정 및 지침 공유 교육 이수 명단', rule: 'A1.1 · 해마다 1회 · 직원이 함께 읽고 공유 · 결과보고서 · 서명 · 사진', pct: null },
   /* 과목 명단 셋 (2026-12-15 은정님) — 사람마다 과목을 모두 들으면 이수 · 매일 점검 없음 */
   '치료지원': { t: '치료지원 교육', doc: '치료지원 제공인력 교육 이수 명단', rule: '치료지원 치료사 모두 · 7과목 모두 이수', pct: null, grp: 'sup',
@@ -1235,7 +1235,11 @@ function leftTag(t, pr){ return leftIn(t) ? '<div style="font-size:' + (pr ? '8p
 function eduRows(k){ const kd = edK(k); return (SAFE ? SAFE.rows : []).filter(r => (r.kind || '안전') === kd); }
 function hrsOf(k, id){ return eduRows(k).filter(r => Number(r.staff_id) === Number(id)).reduce((a, r) => a + (Number(r.hours) || 0), 0); }
 function eduDone(k, id){ const e = EDU[edK(k)]; if (e.subj) return e.subj.every(sj => subjDone(k, id, sj)); return e.hours ? hrsOf(k, id) >= e.hours : eduRows(k).some(r => Number(r.staff_id) === Number(id)); }
-function safeCount(k){ const ro = eduRoster(k).filter(t => !leftIn(t)); return { n: ro.length, got: ro.filter(t => eduDone(k, t.id)).length }; }
+/* 비율 셈은 제공인력(치료사)만 — 편람 A1.3 · B2.2(기관장 · 관리책임자 제외) · C3.4 「전체 제공인력」 (2026-12-16 은정님)
+   명단에는 센터장 · 행정도 보이되 「비율 셈 제외」 · 규정 · 딱지 명단은 전처럼 모두 */
+const PROV_ONLY = { '안전': 1, '인권': 1, '직무': 1 };
+function provOut(k, t){ return !!PROV_ONLY[edK(k)] && t.role !== '치료사'; }
+function safeCount(k){ const ro = eduRoster(k).filter(t => !leftIn(t) && !provOut(k, t)); return { n: ro.length, got: ro.filter(t => eduDone(k, t.id)).length }; }
 function eduOk(k, c){ const p = EDU[edK(k)].pct; return c.n > 0 && (p ? c.got * 100 >= c.n * p : c.got === c.n); }
 async function loadSafe(){
   const { data, error } = await sb.from('nl_qe_safety').select('id, kind, staff_id, subject, course, org, hours, done_on, memo, share_id')
@@ -1533,7 +1537,7 @@ function matRows(k, pr){
     lines.forEach((l, j) => {
       h += '<tr' + (j === 0 ? ' style="border-top:2px solid #C9A27E"' : '') + '>';
       if (j === 0) h += '<td rowspan="' + n + '" style="' + c + '">' + (i + 1) + '</td><td rowspan="' + n + '" style="' + c + '">' + esc(t.job) + '</td><td rowspan="' + n + '" style="' + c + '">' + esc(t.name)
-        + leftTag(t, pr) + '<div style="font-size:' + (pr ? '8pt' : '12px') + ';margin-top:3px;color:' + (ok ? '#27500A' : leftIn(t) ? '#8A817A' : '#c62828') + '">' + got + ' / ' + e.subj.length + (e.hours ? ' · ' + hrsOf(k, t.id) + '시간' : '') + '</div></td>';
+        + leftTag(t, pr) + (provOut(k, t) ? '<div style="font-size:' + (pr ? '8pt' : '11px') + ';color:#8A817A;margin-top:2px">비율 셈 제외</div>' : '') + '<div style="font-size:' + (pr ? '8pt' : '12px') + ';margin-top:3px;color:' + (ok ? '#27500A' : (leftIn(t) || provOut(k, t)) ? '#8A817A' : '#c62828') + '">' + got + ' / ' + e.subj.length + (e.hours ? ' · ' + hrsOf(k, t.id) + '시간' : '') + '</div></td>';
       h += '<td' + (l.off ? ' style="color:#8A817A"' : '') + '>' + esc(l.sj) + (e.sh && !l.off ? ' <span style="color:#8A817A">(' + e.sh[e.subj.indexOf(l.sj)] + '시간)</span>' : '') + '</td>';
       if (l.r) h += '<td>' + esc(l.r.course) + ((l.r.kind || '안전') !== edK(k) ? '<div style="font-size:' + (pr ? '8pt' : '11px') + ';color:#8A817A">공통 · ' + shareKindNm(l.r.kind) + ' 명단에서 넣음</div>' : (shareGrp(edK(k), l.sj) && !pr ? '<div style="font-size:11px;color:#8A817A">공통 · 다른 명단에도 함께 보임</div>' : '')) + '</td><td>' + esc(l.r.org || '') + '</td><td style="' + c + '">' + esc(l.r.hours == null ? '' : l.r.hours) + '</td><td style="' + c + '">' + esc(pr ? l.r.done_on.replace(/-/g, '. ') + '.' : l.r.done_on) + '</td><td>' + esc(l.r.memo || '') + '</td>'
         + (pr ? '' : '<td style="white-space:nowrap"><button class="sfed" data-id="' + l.r.id + '">고치기</button> <button class="sfdel" data-id="' + l.r.id + '">✕</button></td>');
@@ -2136,7 +2140,7 @@ window.addEventListener('beforeunload', e => { if (DIRTY.size || mfDirty()) { e.
   const AR = {}; (ar || []).forEach(x => { if (!AR[x.therapist_id]) AR[x.therapist_id] = TT[x.therapy_type_id]; });
   const RL = { '치료사': '치료사', '행정': '행정', '직원': '행정', '홍보': '홍보' };
   const mk = t => { const job = Number(t.id) === 8 ? '센터장' : (t.role === '치료사' && AR[t.id] ? jobShort(AR[t.id]) : RL[t.role]);
-    return { id: t.id, name: t.name, job: job, auto: job, left: t.left_on || null, hired: t.hired_on || null, lab: job + ' ' + t.name, phone: t.phone || '' }; };
+    return { id: t.id, name: t.name, job: job, auto: job, left: t.left_on || null, hired: t.hired_on || null, lab: job + ' ' + t.name, phone: t.phone || '', role: t.role || '' }; };
   const okT = t => [11, 19].indexOf(Number(t.id)) < 0 && (Number(t.id) === 8 || RL[t.role]);
   STAFF = (th || []).filter(okT).map(mk);
   /* 재직이 꺼진 퇴사자 — 교육 명단에만 (그해에 근무했으면 「퇴사」로 보임 · 회의 · 비상연락 · 업무분장에는 안 씀) */
