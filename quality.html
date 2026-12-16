@@ -2859,6 +2859,12 @@ async function drawOnsite(){
       + (r.done_on ? ' <span style="color:#27500A;font-size:12px">· ✓ ' + esc(r.done_on) + '</span>' : '') + '</span></label>'; };
   const ceo = (TASKS.m.os_ceo || {}).memo || '', more = (TASKS.m.os_more || {}).memo || '';
   $('tb').innerHTML = '<div class="stop"><span class="note">' + Y + '년 현장평가 당일 점검 · 평가 날 아침에 하나씩 확인하고 체크</span><button id="osprint">점검표 인쇄</button><button id="osreset">체크 모두 풀기</button><button id="fclose">닫기</button></div>'
+    + '<div class="sheet" style="margin-bottom:10px;background:#FBF7F2;font-size:13px;line-height:1.8"><b>이 화면 쓰는 법</b><br>'
+    + '· <b>체크 상자</b> — 평가 날 아침에 직접 확인한 항목을 누르면 날짜와 함께 저장됩니다. 모두 체크하면 카드에 「✓ 완료」가 붙습니다.<br>'
+    + '· <b>「점검표 인쇄」</b> — 아래 항목을 빈 네모(□)로 한 장 뽑습니다. 종이를 들고 다니며 행정실 · 데스크 · 치료실을 돌며 펜으로 체크할 때 씁니다.<br>'
+    + '· <b>「체크 모두 풀기」</b> — 미리 연습으로 체크해 둔 것을 모두 지웁니다. 평가 날 아침에 처음부터 새로 점검하려고 누릅니다. 아래 메모는 지워지지 않습니다.<br>'
+    + '· <b>기관장 인터뷰 칸</b> — 평가위원이 물어볼 때 말할 거리를 미리 적어 두는 곳입니다. 「점검표 인쇄」에 함께 나옵니다.<br>'
+    + '· <b>추가 점검 메모</b> — 위 목록에 없는데 새로 생각난 점검 거리를 적어 두는 곳입니다 (예: 화장실 휴지 · 대기실 정리). 「메모 저장」을 눌러야 남습니다.</div>'
     + OS_ITEMS.map(g => '<div class="sheet" style="margin-bottom:10px"><b style="font-size:15px">' + esc(g[0]) + '</b>' + g[1].map(ck).join('') + '</div>').join('')
     + '<div class="sheet" style="margin-bottom:10px"><b style="font-size:15px">' + esc(OS_CEO) + '</b><div class="note">말할 거리를 적어 두세요 (예: 품질평가 서류를 나무링크로 관리 · 선생님 고충 처리 · 직무교육 · 사업평가 환류)</div>'
     + '<textarea id="osceo" maxlength="2000" style="width:100%;min-height:90px;margin-top:6px">' + esc(ceo) + '</textarea></div>'
