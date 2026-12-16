@@ -2808,7 +2808,7 @@ async function bzAuto(){
     readAll(() => sb.from('nl_therapies').select('child_id, started_on, ended_on').eq('support_type_id', 2).order('id')),
     sb.from('nl_case_meetings').select('meet_on').gte('meet_on', a).lte('meet_on', z),
     sb.from('nl_qe_monitors').select('half, resp_cnt, target_cnt, result').eq('year', Y).order('half'),
-    readAll(() => sb.from('nl_work_notes').select('kind, status').in('kind', ['학부모 민원', '치료사 민원']).gte('note_date', a).lte('note_date', z).order('id'))
+    readAll(() => sb.from('nl_work_notes').select('kind').in('kind', ['학부모 민원', '치료사 민원']).gte('note_date', a).lte('note_date', z).order('id'))
   ]);
   const L = [];
   if (!ss.error) { const r = (ss.data || []).filter(x => x.minutes == null || x.minutes >= 40); L.push('- 발달재활서비스 이용 아동 ' + new Set(r.map(x => x.child_id)).size + '명, 제공 회기 ' + n(r.length) + '회'); }
