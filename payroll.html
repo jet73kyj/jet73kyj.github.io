@@ -2289,15 +2289,16 @@ if ($('sheetBtn')) $('sheetBtn').onclick = backToSheet;
 const KC_MINW = { 2025: 10030, 2026: 10320, 2027: 10700 };
 const KC_DAYS = ['월', '화', '수', '목', '금', '토', '일'];
 let KC = null, KC_STAMP = '';
-function kcKinds(ct){ const c = String(ct || ''); const o = []; if (/근로/.test(c)) o.push('labor'); if (/프리/.test(c)) o.push('free'); return o; }
+// 계약 종류 — 최근 위탁계약 줄의 「4대보험 가입」으로 정함 (2026-12-16 은정님) · 가입 = 근로 / 미가입 = 프리
+function kcKinds(r){ if (!r) return []; return [r.insured ? 'labor' : 'free']; }
 function kcMin(y){ if (KC_MINW[y]) return KC_MINW[y]; const ks = Object.keys(KC_MINW).map(Number).filter(k => k <= y); return ks.length ? KC_MINW[Math.max.apply(null, ks)] : 0; }
 function kcHours(d){ const w = Number(String(d.week_h || '').replace(/[^\d.]/g, '')) || 0; const hol = w >= 15 ? Math.min(w, 40) / 40 * 8 : 0; return { w, hol, month: (w + hol) * 365 / 7 / 12 }; }
 function kcMinPay(d, y){ const h = kcHours(d), r = kcMin(y); return h.w && r ? Math.ceil(h.month * r / 10) * 10 : 0; }
 function kcNum(v){ return Number(String(v || '').replace(/[^\d]/g, '')) || 0; }
 function kcPer(r){ const a = r ? String(r.started_on || '').slice(2, 7).replace('-', '.') : '', b = r && r.contract_end ? String(r.contract_end).slice(2, 7).replace('-', '.') : ''; return a ? a + ' ~ ' + b : '기간 미정'; }
 function kcBtns(rates){
-  const ks = kcKinds(CT && CT.ct && CT.ct.contract_type);
-  if (!ks.length) return '<button type="button" class="ctsm" data-kc="none" style="margin:0;padding:6px 14px;font-size:13px;background:#fff59d;border-color:#e8c400;">계약서 · 계약 형태를 먼저 정해 주세요</button>';
+  const ks = kcKinds(rates[0]);
+  if (!ks.length) return '<button type="button" class="ctsm" data-kc="none" style="margin:0;padding:6px 14px;font-size:13px;background:#fff59d;border-color:#e8c400;">계약서 · 위탁계약 기록을 먼저 넣어 주세요</button>';
   const p = kcPer(rates[0]);
   return ks.map(k => '<button type="button" class="ctsm kcbtn" data-kc="' + k + '" style="margin:0;padding:6px 14px;font-size:13px;background:#fff;border-color:#C9A27E;color:#8a5a2e;font-weight:600;">계약서 (' + (k === 'labor' ? '근로' : '프리') + ') · ' + esc(p) + '</button>').join('');
 }
@@ -2309,7 +2310,7 @@ function kcBar(rates){
   b.style.display = '';
   b.onclick = ev => {
     const kb = ev.target.closest('[data-kc]'); if (!kb) return;
-    if (kb.dataset.kc === 'none') { alert('계약 형태(프리랜서 · 근로+프리랜서 · 근로기본회기+수당)를 정해야 계약서가 열립니다.\n위탁계약 카드 「수정」 창에서 계약 형태를 고르고 저장해 주세요.'); openCardEdit(); return; }
+    if (kb.dataset.kc === 'none') { alert('위탁계약 기록(적용 시작 달 · 단가 · 4대보험)이 있어야 계약서가 열립니다.\n위탁계약 카드 「수정」 창에서 넣어 주세요.'); openCardEdit(); return; }
     if (KC && KC.dirty && !confirm('저장하지 않은 계약서가 있습니다. 넘어갈까요?')) return;
     kcOpen(kb.dataset.kc);
   };
@@ -2317,7 +2318,7 @@ function kcBar(rates){
 function kcDefLabor(r){
   const t = CT.th, d = { name: t.name || '', from: r && r.started_on ? String(r.started_on).slice(0, 10) : '', to: r && r.contract_end ? String(r.contract_end).slice(0, 10) : '',
     place: '자라는나무 (대전 서구 문정로22 10층)', work: '아동 발달 지원 서비스(치료) 및 관련 제반 업무', rest: '', week_h: '',
-    workdays: '', holiday: '일요일, 월요일 (주휴일 : 일요일)', pay: r && r.declared_amt ? won(r.declared_amt) : '', pay_extra: '없음', payday: '매월 8일', paymethod: '근로자 명의 예금계좌에 입금',
+    workdays: '', holiday: '일요일, 월요일 (주휴일 : 일요일)', pay: r && r.declared_amt ? won(r.declared_amt) : '', pay_extra: r && r.session_fee ? '수업 1회(40분)당 ' + won(r.session_fee) + '원 (회기 수당 · 매월 수업 회수만큼)' : '없음', payday: '매월 8일', paymethod: '근로자 명의 예금계좌에 입금',
     leave: '연차유급휴가는 「근로기준법」에서 정하는 바에 따라 부여함', ins: r && r.insured ? '고용보험 · 산재보험 · 국민연금 · 건강보험' : '', sdate: '', addr: '', tel: t.phone || '' };
   KC_DAYS.forEach((w, i) => { d['t' + i + 'a'] = ''; d['t' + i + 'b'] = ''; });
   return d;
