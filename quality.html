@@ -471,7 +471,7 @@ async function saveSheet(){
   if (v.meet_on < a || v.meet_on > z) return say('⚠ ' + Y + '년 ' + Q + '분기 안의 날짜를 넣어 주세요');
   const row = { meet_on: v.meet_on, start_hm: v.start_hm || null, end_hm: v.end_hm || null, place: v.place.trim() || null, title: v.title.trim(),
     attendees: attText(SH.att) || null, attendee_cnt: SH.att.length || null, content: v.content.trim() || null, decision: v.decision.trim() || null,
-    plan: v.plan.trim() || null, budget: v.budget.trim() || null, writer: v.writer.trim() || null, updated_at: new Date().toISOString() };
+    plan: v.plan.trim() || null, budget: v.budget.trim() || null, writer: v.writer.trim() || writerName().trim() || null, updated_at: new Date().toISOString() };
   b.disabled = true; b.textContent = '저장 중…';
   const q = SH.id ? sb.from('nl_case_meetings').update(row).eq('id', SH.id).select('*') : sb.from('nl_case_meetings').insert(row).select('*');
   const { data, error } = await q;
