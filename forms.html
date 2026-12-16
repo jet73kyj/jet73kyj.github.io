@@ -198,6 +198,7 @@
     body.print-doc .gsheet:last-of-type { page-break-after:auto; }
     body.print-doc .dsheet { border:none; padding:0; max-width:none; margin:0; font-size:11px; }
     body.print-doc .dsheet input { border:none; padding:0; background:transparent; }
+    body.print-doc #dsLabor input::placeholder { color:transparent !important; } body.print-doc #dsLabor .lcmin { display:none !important; }
     body.print-doc .dsheet table { font-size:10.5px; }
     body.print-doc .dsheet th, body.print-doc .dsheet td { padding:2.5px 5px; }
     /* 입사 전 개인정보동의서 — A4 한 장을 위아래로 채움 (2026-11-16 은정님) · 쓸 수 있는 높이 277mm */
@@ -853,6 +854,8 @@ function orgBind() {
   placeTools();
 }
 async function openDoc(kind) {
+  if (DOC_KIND === 'hire' && HIRE_TAB === 'labor' && LC && LC.dirty && !confirm('저장하지 않은 계약서가 있습니다. 넘어갈까요?')) return;
+  if (LC) LC.dirty = false;
   if (GM_KINDS.includes(DOC_KIND) && GM_DIRTY && !confirm('저장하지 않은 공문이 있습니다. 넘어갈까요?')) return;
   if ((DOC_KIND === 'org' || DOC_KIND === 'info') && DOC_KIND !== kind && ORG_DIRTY
       && !confirm('저장하지 않은 내용이 있습니다. 다른 서식으로 넘어갈까요?')) return;
@@ -1098,17 +1101,174 @@ function gmFtDates(noTxt, date, d) {
 function gmKor(iso) { const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[1] + '년 ' + Number(m[2]) + '월 ' + Number(m[3]) + '일' : ''; }
 
 // ═════════════════════════════════════════════
+// 근로계약서 (2026-12-16 은정님) — 신규인력등록 안 갈래 · 원장님(8번)만
+//   편람 B1.1 필수 7항목: 계약기간 · 근무장소 · 업무내용 · 소정근로시간 · 근무일/휴일 · 임금 · 연차유급휴가 + 자필서명
+//   소정근로시간은 직접 적음 · 휴일 처음 값 「일요일, 월요일」 · 임금은 여기 적으면 계약서에 들어감 (2027년부터 사용)
+//   최저임금 — 주 소정근로시간 + 주휴(15시간 이상이면 시간/40×8, 40시간까지) → 한 달 시간 × 그해 시급과 견줌
+//   저장 = 표 nl_labor_contracts (선생님 · 연도마다 한 장 · data) · 서명은 인쇄해서 받음
+// ═════════════════════════════════════════════
+const LC_MINW = { 2025: 10030, 2026: 10320, 2027: 10700 };
+const LC_DAYS = ['월', '화', '수', '목', '금', '토', '일'];
+let LC = null;   // { staff, year, d, saved, dirty, list }
+function lcMinOf(y) { if (LC_MINW[y]) return LC_MINW[y]; const ks = Object.keys(LC_MINW).map(Number).filter(k => k <= y); return ks.length ? LC_MINW[Math.max(...ks)] : 0; }
+function lcHours(d) { const w = Number(String(d.week_h || '').replace(/[^\d.]/g, '')) || 0; const hol = w >= 15 ? Math.min(w, 40) / 40 * 8 : 0; return { w, hol, month: (w + hol) * 365 / 7 / 12 }; }
+function lcMinPay(d, y) { const h = lcHours(d), r = lcMinOf(y); return h.w && r ? Math.ceil(h.month * r / 10) * 10 : 0; }
+function lcDef(y, t) {
+  const d = { name: t ? t.name || '' : '', from: y + '-01-01', to: '', place: '자라는나무 (대전 서구 문정로22 10층)', work: '아동 발달 지원 서비스(치료) 및 관련 제반 업무',
+    week_h: '', rest: '', workdays: '화요일 ~ 토요일', holiday: '일요일, 월요일 (주휴일 : 일요일)', pay: '', pay_extra: '', payday: '매월 8일', paymethod: '을 명의의 예금계좌에 입금',
+    leave: '연차유급휴가는 「근로기준법」에서 정하는 바에 따라 부여함', ins: '고용보험 · 산재보험 · 국민연금 · 건강보험', sdate: '', addr: '', tel: '' };
+  LC_DAYS.forEach((w, i) => { d['t' + i + 'a'] = ''; d['t' + i + 'b'] = ''; });
+  return d;
+}
+function lcWon(n) { return n ? Number(n).toLocaleString() : ''; }
+function lcCheck(d, y) {
+  const mp = lcMinPay(d, y), pay = Number(String(d.pay || '').replace(/[^\d]/g, '')) || 0, h = lcHours(d), r = lcMinOf(y);
+  if (!h.w) return '<span style="color:#9a8b7c;">주 소정근로시간을 적으면 ' + y + '년 최저임금(' + lcWon(r) + '원)으로 최저 월급을 셉니다.</span>';
+  const base = '주 ' + h.w + '시간 + 주휴 ' + (Math.round(h.hol * 10) / 10) + '시간 → 한 달 ' + (Math.round(h.month * 10) / 10) + '시간 × ' + lcWon(r) + '원 = 최저 월급 <b>' + lcWon(mp) + '원</b>';
+  if (!pay) return base;
+  return base + (pay >= mp ? ' · <span style="color:#27500A;">✓ 적은 월급 ' + lcWon(pay) + '원 통과</span>' : ' · <span style="color:#c62828;font-weight:700;">✗ 적은 월급 ' + lcWon(pay) + '원이 ' + lcWon(mp - pay) + '원 모자랍니다</span>');
+}
+function docLabor() {
+  const d = LC.d, y = LC.year, v = k => esc(d[k] == null ? '' : d[k]);
+  const i = (k, st, ph) => '<input type="text" class="chgi lci" data-l="' + k + '" value="' + v(k) + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : '') + ' style="' + (st || 'width:100%;') + '">';
+  const dayRows = LC_DAYS.map((w, n) => '<tr><td style="text-align:center;">' + w + '요일</td><td>' + i('t' + n + 'a', 'width:100%;text-align:center;', '예 13:30') + '</td><td>' + i('t' + n + 'b', 'width:100%;text-align:center;', '예 19:30') + '</td></tr>').join('');
+  return '<div class="dsheet" id="dsLabor"><div class="dno">[양식 11호 참고] 표준근로계약서</div>'
+    + '<h2>표 준 근 로 계 약 서</h2>'
+    + '<p>자라는나무(이하 「사업주」)와 ' + i('name', 'width:110px;text-align:center;') + '(이하 「근로자」)은(는) 다음과 같이 근로계약을 체결한다.</p>'
+    + '<table><colgroup><col style="width:22%"><col></colgroup>'
+    + '<tr><th>1. 근로계약기간</th><td>' + i('from', 'width:120px;') + ' 부터 ' + i('to', 'width:120px;', '정함 없으면 비움') + ' 까지</td></tr>'
+    + '<tr><th>2. 근무 장소</th><td>' + i('place') + '</td></tr>'
+    + '<tr><th>3. 업무의 내용</th><td>' + i('work') + '</td></tr>'
+    + '<tr><th>4. 소정근로시간</th><td><table style="width:100%;margin:0;"><tr><th style="width:24%;">요일</th><th>시업</th><th>종업</th></tr>' + dayRows + '</table>'
+    +   '<div style="margin-top:6px;">휴게시간 : ' + i('rest', 'width:60%;', '예 없음 / 12:20~13:30') + '</div>'
+    +   '<div style="margin-top:4px;">주 소정근로시간 : ' + i('week_h', 'width:70px;text-align:center;') + ' 시간</div></td></tr>'
+    + '<tr><th>5. 근무일 / 휴일</th><td>근무일 : ' + i('workdays', 'width:70%;') + '<br>휴　일 : ' + i('holiday', 'width:70%;') + '</td></tr>'
+    + '<tr><th>6. 임 금</th><td>월급 : ' + i('pay', 'width:130px;text-align:right;') + ' 원 (세전)'
+    +   '<div class="no-print lcmin" style="font-size:11.5px;margin:4px 0;">' + lcCheck(d, y) + '</div>'
+    +   '기타 급여(제수당 등) : ' + i('pay_extra', 'width:60%;', '없음') + '<br>임금지급일 : ' + i('payday', 'width:140px;') + ' (휴일인 경우 전일 지급)<br>지급방법 : ' + i('paymethod', 'width:60%;') + '</td></tr>'
+    + '<tr><th>7. 연차유급휴가</th><td>' + i('leave') + '</td></tr>'
+    + '<tr><th>8. 사회보험 적용</th><td>' + i('ins') + '</td></tr>'
+    + '<tr><th>9. 근로계약서 교부</th><td>사업주는 근로계약을 체결함과 동시에 본 계약서를 사본하여 근로자의 교부요구와 관계없이 근로자에게 교부함 (근로기준법 제17조 이행)</td></tr>'
+    + '<tr><th>10. 법령 준수</th><td>근로자는 업무 수행 시 아동복지법 · 장애인복지법 · 개인정보보호법 등 관련 법령과 기관 운영 규정을 지키며, 고의 또는 중대한 과실로 법령을 위반하여 사업주에게 행정처분이나 손실을 입힌 경우 그에 따른 책임을 진다.</td></tr>'
+    + '<tr><th>11. 기 타</th><td>이 계약에 정함이 없는 사항은 근로기준법령과 기관 운영 규정에 의함. 계약서 2부를 작성하여 서명 또는 날인한 후 1부씩 보관한다.</td></tr>'
+    + '</table>'
+    + '<div style="text-align:center;margin:14px 0;">' + i('sdate', 'width:170px;text-align:center;', '0000년 00월 00일') + '</div>'
+    + '<table><colgroup><col style="width:50%"><col></colgroup><tr>'
+    +   '<td style="vertical-align:top;line-height:2;">(사업주)<br>사업체명 : 자라는나무 (전화 042-488-6011)<br>주　소 : 대전 서구 문정로22 10층<br>대표자 : 김은정　　　' + '<span style="position:relative;display:inline-block;">(인)<img class="gmstamp lcst" alt="" style="position:absolute;left:-14px;top:-18px;width:58px;opacity:.92;display:none;"></span>' + '</td>'
+    +   '<td style="vertical-align:top;line-height:2;">(근로자)<br>주　소 : ' + i('addr', 'width:70%;') + '<br>연락처 : ' + i('tel', 'width:60%;') + '<br>성　명 : <span class="lcnm">' + v('name') + '</span>　　　(서명)</td>'
+    + '</tr></table>'
+    + '<div class="lg lgb" style="margin-top:10px;text-align:center;"><img src="img/nl-logo.png" alt="자라는나무" style="height:28px;" onerror="this.style.display=\'none\'"></div></div>'
+    + docLcConsent() + docLcSecure();
+}
+// 함께 인쇄 — [양식 10호] 제공인력 개인정보 수집 · 이용 동의서 · 보안각서 (2026-12-16 은정님) · 주민등록번호는 늘 빈칸
+function lcDateTxt() { const m = String((LC && LC.d && LC.d.sdate) || '').match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/); return m ? m[1] + '년　' + Number(m[2]) + '월　' + Number(m[3]) + '일' : '20　　년　　월　　일'; }
+function lcStampHtml() { return '<span style="position:relative;display:inline-block;">(인)<img class="gmstamp lcst" alt="" style="position:absolute;left:-14px;top:-18px;width:58px;opacity:.92;display:none;"></span>'; }
+function docLcConsent() {
+  const d = LC.d, nm = esc(d.name || ''), box = '□ 동의함　　□ 동의하지 않음';
+  const sec = (t, body) => '<div style="margin-top:8px;"><b>□ ' + t + '</b><div style="padding-left:12px;">' + body + '</div></div>';
+  return '<div class="dsheet lcpage" style="page-break-before:always;break-before:page;"><div class="dno">[양식 10호] 제공인력</div>'
+    + '<h2>개인정보 수집 및 이용 동의서</h2>'
+    + '<table><colgroup><col style="width:22%"><col style="width:30%"><col style="width:18%"><col></colgroup>'
+    + '<tr><th>소속 제공기관명</th><td colspan="3">자라는나무</td></tr>'
+    + '<tr><th rowspan="2">서비스<br>제공인력</th><td>성명 : <span class="lcnm">' + nm + '</span></td><td colspan="2">주민등록번호 :</td></tr>'
+    + '<tr><td colspan="3">주소 : ' + esc(d.addr || '') + '　　(전화번호 : ' + esc(d.tel || '') + ')</td></tr></table>'
+    + '<p style="margin-top:8px;">보건복지부 및 한국사회보장정보원은 「개인정보 보호법」 제15조(개인정보의 수집･이용)에 의거하여 민감정보 및 고유식별정보를 수집합니다.</p>'
+    + sec('개인정보 수집 항목', '○ 성명, 주민번호, 주소, 연락처, 이메일, 자격･면허, 교육이력, 서비스 제공이력 등 제공인력 관리 서식에 명기된 항목(기본정보, 재직정보, 자격정보, 급여정보, 금융정보)')
+    + sec('개인정보 수집 및 이용 목적', '○ 바우처의 지불･정산 및 만족도조사 업무 수행에 활용<br>○ 사회서비스 전자바우처 제도 관련 본인 확인절차<br>○ 서비스 제공을 위한 바우처 카드 제작 및 배송<br>○ 서비스 결제 수행 및 우편물･휴대전화 문자메세지 발송<br>○ 서비스 중복수혜 및 부정수급 확인<br>○ 기타 사회서비스 전자바우처 제도 운영에 필요한 자료로 활용')
+    + sec('개인정보 보유 및 이용기간', '○ 상기 개인정보는 제공인력 퇴사처리 후 5년 동안 보유 및 이용됩니다.')
+    + sec('동의를 거부할 권리 및 거부 시 불이익', '○ 상기 내용은 사회서비스 전자바우처 업무와 지원을 위해 필요한 최소한의 정보에 해당하며, 개인정보 제공 동의를 거부할 권리가 있고 거부에 따른 불이익은 없습니다. 다만, 전자바우처 서비스를 제공할 수 있는 제공인력이 될 수 없음을 알려드립니다.')
+    + sec('개인정보 수집 및 이용에 관한 동의', '「개인정보 보호법」에 명기된 관련 법률에 의거, 개인정보 수집 및 이용에 동의하십니까?　' + box)
+    + sec('고유식별정보 수집에 관한 별도 동의', '본 기관은 사회서비스 전자바우처 제도 관련 서비스 제공 관리･감독 및 본인 확인절차를 위하여 고유식별정보(주민등록번호 등)를 수집합니다.<br>고유식별정보 수집에 동의하십니까?　' + box)
+    + sec('개인정보의 제3자 제공에 관한 동의', '보건복지부는 사회서비스 제공을 위하여 수집한 개인정보를 다음과 같이 제공합니다.<br>- 제공인력에 대한 지방자치단체 관리･감독 / - 고용노동부(일모아시스템) 일자리 현황 관리 · 중복수혜 방지<br>- 바우처 카드 제작 · 배송 / - 서비스 결제 · 우편물 · 문자 발송 / - 유사서비스 정부기관 · 공단 부정수급 확인<br>- 사회보험 관리주체(국민연금공단, 국민건강보험공단, 근로복지공단 등) 4대 보험 가입여부 확인<br>개인정보의 제3자 제공에 동의하십니까?　' + box)
+    + '<p style="margin-top:8px;">개인정보처리자가 준수하여야 할 개인정보보호 규정을 준수하며, 관련 법령에 의거하여 제공인력의 권익보호에 최선을 다하고 동의한 이용 목적 외에는 사용하지 않을 것을 약속드립니다.</p>'
+    + '<div style="text-align:center;margin:12px 0;">' + lcDateTxt() + '</div>'
+    + '<div style="text-align:right;line-height:2.2;">동의인 : <span class="lcnm">' + nm + '</span>　　　(서명)<br>자라는나무 대표 김은정　' + lcStampHtml() + '</div>'
+    + '<div style="text-align:center;margin-top:8px;"><img src="img/nl-logo.png" alt="자라는나무" style="height:26px;" onerror="this.style.display=\'none\'"></div></div>';
+}
+function docLcSecure() {
+  const d = LC.d, nm = esc(d.name || '');
+  return '<div class="dsheet lcpage" style="page-break-before:always;break-before:page;font-size:13.5px;line-height:1.9;">'
+    + '<h2 style="letter-spacing:10px;margin-top:30px;">보 안 각 서</h2>'
+    + '<p style="margin-top:24px;">본인은 【자라는나무】의 제공인력으로, 서비스 제공에 있어 업무상 알게 된 이용자의 개인정보에 관하여 「개인정보 보호법」에 따라 아래와 같이 비밀을 엄수할 것을 서약합니다.</p>'
+    + '<div style="text-align:center;margin:16px 0;">- 아　　래 -</div>'
+    + '<p>1. 업무 수행 기간 중 알게 된 이용자 및 보호자의 개인정보를 업무목적으로만 사용하며, 기관 내부 및 외부의 제3자에게 누설ㆍ유포하지 않으며 절대 비밀을 유지한다.</p>'
+    + '<p>2. 이용자의 정보를 개인적으로 보유하거나 유용하지 않으며, 무단으로 수집하여 사용하지 않는다.</p>'
+    + '<p>3. 본인의 고의 또는 과실로 이용자의 개인정보 유출 혹은 본 서약서상의 의무이행을 소홀히 함에 따른 문제 발생 시, 모든 민ㆍ형사상 책임을 지고, 어떠한 처벌도 감수한다.</p>'
+    + '<p>4. 바우처카드는 기관에서 절대 지참하지 않는다.(보호자 분실물 접수 제외) 담당치료사가 보호자 카드를 소지하여 문제가 발생할 경우, 모든 민ㆍ형사상 책임을 지고, 어떠한 처벌도 감수한다.</p>'
+    + '<p style="margin-top:20px;text-align:center;">본인은 위의 내용을 모두 확인하였습니다.</p>'
+    + '<div style="text-align:center;margin:26px 0;">' + lcDateTxt() + '</div>'
+    + '<div style="text-align:right;line-height:2.6;padding-right:30px;">서 약 자 : <span class="lcnm">' + nm + '</span>　　　(인)<br>제공기관장 : 자라는나무 대표 김은정　' + lcStampHtml() + '</div>'
+    + '<div style="text-align:center;margin-top:40px;"><img src="img/nl-logo.png" alt="자라는나무" style="height:30px;" onerror="this.style.display=\'none\'"></div></div>';
+}
+function lcCtl() {
+  return '<div class="gmctl"><div class="r"><b>선생님</b> <select id="lcStaff"><option value="">— 고르기 —</option>'
+    + (LC.list || []).map(t => '<option value="' + t.id + '"' + (String(LC.staff) === String(t.id) ? ' selected' : '') + '>' + t.id + '번 ' + esc(t.name || '') + '</option>').join('')
+    + '</select> <b>연도</b> <select id="lcYear">' + [LC.year - 1, LC.year, LC.year + 1].filter(v => v >= 2025).map(v => '<option' + (v === LC.year ? ' selected' : '') + '>' + v + '</option>').join('') + '</select>'
+    + ' <button type="button" id="lcSave" class="main">' + (LC.dirty ? '저장 전' : LC.saved ? '✓ 저장됨' : '저장') + '</button>'
+    + ' <span style="color:#888;font-size:12px;">' + (LC.saved ? LC.year + '년 계약서 저장되어 있음' : LC.from ? LC.from + '년 것을 이어받아 채움 · 저장하면 ' + LC.year + '년 것으로' : '새 계약서') + ' · 서명은 인쇄해서 받습니다</span></div></div>';
+}
+function lcRead() { document.querySelectorAll('#dsLabor [data-l]').forEach(el => { LC.d[el.dataset.l] = el.value; }); }
+function lcRender() {
+  $('dvBody').innerHTML = hireTabs() + lcCtl() + (LC.staff ? docLabor() : '<div style="padding:20px;color:#888;">선생님을 고르세요.</div>');
+  hireBind(); if (LC.staff) { placeTools(); gmStamp(); }
+  $('lcStaff').onchange = async e => { if (LC.dirty && !confirm('저장하지 않은 계약서가 있습니다. 넘어갈까요?')) { e.target.value = LC.staff || ''; return; } LC.staff = e.target.value; await lcLoad(); };
+  $('lcYear').onchange = async e => { if (LC.dirty && !confirm('저장하지 않은 계약서가 있습니다. 넘어갈까요?')) { e.target.value = LC.year; return; } LC.year = Number(e.target.value); await lcLoad(); };
+  $('lcSave').onclick = lcSave;
+  const sh = $('dsLabor'); if (!sh) return;
+  sh.addEventListener('input', e => {
+    if (!e.target.dataset.l) return;
+    lcRead(); LC.dirty = true; $('lcSave').textContent = '저장 전';
+    const m = sh.querySelector('.lcmin'); if (m) m.innerHTML = lcCheck(LC.d, LC.year);
+    document.querySelectorAll('#dvBody .lcnm').forEach(n => { n.textContent = LC.d.name || ''; });
+    if (['sdate', 'addr', 'tel'].includes(e.target.dataset.l)) { const k = document.querySelectorAll('#dvBody .lcpage'); k.forEach(x => x.remove()); sh.insertAdjacentHTML('afterend', docLcConsent() + docLcSecure()); gmStamp(); }
+  });
+}
+async function lcLoad() {
+  LC.saved = false; LC.dirty = false; LC.from = null;
+  const t = (LC.list || []).find(x => String(x.id) === String(LC.staff));
+  if (!LC.staff) { LC.d = null; lcRender(); return; }
+  $('dvBody').innerHTML = hireTabs() + '<div style="padding:20px;color:#888;">불러오는 중…</div>';
+  const { data, error } = await sb.from('nl_labor_contracts').select('year, data').eq('staff_id', Number(LC.staff)).lte('year', LC.year).order('year', { ascending: false }).limit(1);
+  if (error) $('dvHint').textContent = '저장된 계약서를 읽지 못했습니다 (' + (error.message || error) + ') · 화면에서 적어 인쇄는 됩니다';
+  const r = data && data[0];
+  if (r && r.year === LC.year) { LC.d = Object.assign(lcDef(LC.year, t), r.data || {}); LC.saved = true; }
+  else if (r) { LC.d = Object.assign(lcDef(LC.year, t), r.data || {}, { from: LC.year + '-01-01', sdate: '' }); LC.from = r.year; LC.dirty = true; }
+  else { LC.d = lcDef(LC.year, t); }
+  lcRender();
+}
+async function lcSave() {
+  if (!LC || !LC.staff) return;
+  lcRead();
+  const b = $('lcSave'); b.disabled = true; b.textContent = '저장 중…';
+  const { data, error } = await sb.from('nl_labor_contracts').upsert({ staff_id: Number(LC.staff), year: LC.year, data: LC.d, updated_at: new Date().toISOString() }, { onConflict: 'staff_id,year' }).select('year');
+  b.disabled = false;
+  if (error || !data || !data.length) { b.textContent = '저장 전'; alert('저장하지 못했습니다.\n' + (error ? error.message : '권한을 확인해 주세요')); return; }
+  LC.saved = true; LC.dirty = false; LC.from = null; lcRender();
+}
+async function openLabor() {
+  DOC_KIND = 'hire'; GM_MODE = 'refer'; GM_DIRTY = false; HIRE_TAB = 'labor';
+  $('dvTitle').textContent = '신규인력등록 — 근로계약서 (편람 필수 7항목)';
+  $('dvHint').textContent = '점선 칸은 고칠 수 있습니다 · 소정근로시간 · 임금을 적으면 그해 최저임금과 견줍니다 · 원장님만';
+  const y = new Date(Date.now() + 9 * 3600e3).getUTCFullYear();
+  if (!LC) LC = { staff: '', year: Math.max(2027, y), d: null, saved: false, dirty: false, list: [] };
+  try { const { data } = await sb.from('nl_therapists').select('id, name, role, left_on').order('id'); LC.list = (data || []).filter(x => x.role === '치료사' && !x.left_on); } catch (e) {}
+  if (LC.staff) await lcLoad(); else lcRender();
+}
+
+// ═════════════════════════════════════════════
 // 신규인력등록 — 입사 전 개인정보동의서(별지 8호 · 11/16 15호에서 바꿈) · 치료지원 제공인력 등록 공문 (2026-10-09 은정님)
 //   공문 번호는 발달의뢰서 공문과 같은 「대가 연도 - 번호」 줄을 함께 씀 (nl_gongmun_issue)
 //   선생님을 고르면 이름 · 직종 · 입사일이 본문에 들어감 · 칸은 모두 고칠 수 있음
 // ═════════════════════════════════════════════
 function hireTabs() {
-  return '<div class="gmtabs">' + [['consent', '입사 전 개인정보동의서'], ['staff', '치료지원 인력 등록'], ['devjoin', '발달재활 인력 등록'], ['leave', '발달재활 인력 퇴사'], ['free', '일반 공문'], ['change', '등록사항 변경 신청서']]
+  return '<div class="gmtabs">' + [['consent', '입사 전 개인정보동의서'], ['staff', '치료지원 인력 등록'], ['devjoin', '발달재활 인력 등록'], ['leave', '발달재활 인력 퇴사'], ['free', '일반 공문'], ['change', '등록사항 변경 신청서']].concat(ME && Number(ME.id) === 8 ? [['labor', '근로계약서']] : [])
     .map(([k, l]) => '<button type="button" data-htab="' + k + '"' + (HIRE_TAB === k ? ' class="on"' : '') + '>' + l + '</button>').join('') + '</div>';
 }
 function hireBind() {
   document.querySelectorAll('[data-htab]').forEach(b => b.onclick = async () => {
-    if (b.dataset.htab === HIRE_TAB && (HIRE_TAB === 'consent' || HIRE_TAB === 'change')) return;
+    if (b.dataset.htab === HIRE_TAB && (HIRE_TAB === 'consent' || HIRE_TAB === 'change' || HIRE_TAB === 'labor')) return;
+    if (HIRE_TAB === 'labor' && LC && LC.dirty && !confirm('저장하지 않은 계약서가 있습니다. 넘어갈까요?')) return;
+    if (b.dataset.htab === 'labor') { if (HIRE_TAB !== 'consent' && GM_DIRTY && !confirm('저장하지 않은 공문이 있습니다. 넘어갈까요?')) return; GM_DIRTY = false; GM_EDIT = false; await openLabor(); return; }
     if (HIRE_TAB === 'change') chgKeep();
     if (HIRE_TAB !== 'consent' && GM_DIRTY && !confirm('저장하지 않은 공문이 있습니다. 넘어갈까요?')) return;
     GM_DIRTY = false; GM_EDIT = false;
@@ -1916,7 +2076,7 @@ function printDoc() {
   window.print();
   setTimeout(off, 1500);
 }
-window.addEventListener('beforeunload', e => { if (HIRE_TAB === 'change' && DOC_KIND === 'hire') chgKeep(); if (chgDirty()) { e.preventDefault(); e.returnValue = ''; return; } if (((DOC_KIND === 'org' || DOC_KIND === 'info') && ORG_DIRTY) || (GM_KINDS.includes(DOC_KIND) && GM_DIRTY)) { e.preventDefault(); e.returnValue = ''; } });
+window.addEventListener('beforeunload', e => { if (DOC_KIND === 'hire' && HIRE_TAB === 'labor' && LC && LC.dirty) { e.preventDefault(); e.returnValue = ''; return; } if (HIRE_TAB === 'change' && DOC_KIND === 'hire') chgKeep(); if (chgDirty()) { e.preventDefault(); e.returnValue = ''; return; } if (((DOC_KIND === 'org' || DOC_KIND === 'info') && ORG_DIRTY) || (GM_KINDS.includes(DOC_KIND) && GM_DIRTY)) { e.preventDefault(); e.returnValue = ''; } });
 
 async function afterLogin(user) {
   const { data: me, error: e1 } = await sb
