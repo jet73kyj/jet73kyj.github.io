@@ -81,7 +81,7 @@
       <span id="kpick" style="font-size:14px;"></span></div>
     <div class="row"><span class="k">계약 기간</span>
       <input type="date" id="cFrom"> ~ <input type="date" id="cTo">
-      <span class="note">처음 값 — 시작일 ~ 그해 12월 31일</span></div>
+      <span class="note">처음 값 — 이번 달 1일(공휴일이면 2일) ~ 그해 12월 31일 · 늦게 쓰면 날짜를 고쳐 주세요</span></div>
     <div class="row"><span class="k">인쇄</span>
       <span class="pick"><label><input type="checkbox" class="pk" value="c" checked> 계약서</label><label><input type="checkbox" class="pk" value="p" checked> 개인정보 동의서</label><label><input type="checkbox" class="pk" value="h" checked> 인권존중 안내문</label></span>
       <span id="leftN" class="left"></span>
@@ -111,10 +111,18 @@ const REQ = ['k_name', 'k_birth', 'k_tel', 'g_name', 'g_rel', 'g_tel', 'keep', '
 let ME = null, KIDS = [], KID = null, D = {}, STAMP = '';
 
 async function readAll(mk) { let out = [], f = 0; for (;;) { const r = await mk().range(f, f + 999); if (r.error) return r; out = out.concat(r.data || []); if (!r.data || r.data.length < 1000) return { data: out }; f += 1000; } }
-function defPeriod() {
+// 계약 시작일 처음 값 (2026-12-16 은정님) — 이번 달 1일 (12월이면 다음 해 1월 1일) · 1일이 공휴일이면 2일 (그날도 공휴일이면 다음 날)
+//   공휴일은 휴무 표(nl_offdays 공휴일)로 봄 · 1월 1일은 늘 공휴일 · 늦게 쓰면 날짜 칸에서 고침
+async function defPeriod() {
   const t = kst(), y = Number(t.slice(0, 4)), m = Number(t.slice(5, 7));
-  const from = m === 12 ? (y + 1) + '-01-01' : t;
-  $('cFrom').value = from; $('cTo').value = from.slice(0, 4) + '-12-31';
+  const yy = m === 12 ? y + 1 : y, mm = m === 12 ? 1 : m;
+  const first = yy + '-' + String(mm).padStart(2, '0') + '-01', last = yy + '-' + String(mm).padStart(2, '0') + '-10';
+  let hol = new Set();
+  try { const r = await sb.from('nl_offdays').select('off_date').eq('kind', '공휴일').gte('off_date', first).lte('off_date', last); (r.data || []).forEach(x => hol.add(String(x.off_date).slice(0, 10))); } catch (e) {}
+  if (mm === 1) hol.add(first);
+  let d = first;
+  while (hol.has(d)) { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + 1); d = x.toISOString().slice(0, 10); }
+  $('cFrom').value = d; $('cTo').value = d.slice(0, 4) + '-12-31';
 }
 function I(k, w, ph) { const v = D[k] == null ? '' : D[k];
   return '<input type="text" class="ci' + (REQ.indexOf(k) >= 0 && !String(v).trim() ? ' hl' : '') + '" data-k="' + k + '" value="' + esc(v) + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : '') + ' style="width:' + (w || '180px') + ';">'; }
@@ -262,7 +270,7 @@ async function afterLogin(user) {
   const r = await readAll(() => sb.from('nl_children').select('id, name, birth, status, phone, guardian, disability, diagnosis').eq('status', '치료중').order('id'));
   if (r.error) { $('sheets').innerHTML = '<div class="note" style="color:#c62828;">아동을 읽지 못했습니다 — ' + esc(r.error.message) + '</div>'; return; }
   KIDS = r.data || [];
-  defPeriod(); bind();
+  await defPeriod(); bind();
 }
 (async () => {
   const { data } = await sb.auth.getSession();
