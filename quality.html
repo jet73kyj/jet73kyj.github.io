@@ -1370,11 +1370,12 @@ function lbState(t){
   const pay = k === '근로' ? (LB.S[id] ? LB.S[id].size : 0) : (LB.P[id] ? LB.P[id].size : 0);
   const ins = k === '위탁' ? 'na' : (LB.I[id] === true ? 'ok' : k ? 'no' : '');
   const ret = k === '위탁' ? 'na' : (r.retire_ok ? 'ok' : 'no');
-  const hlOn = LB.H[id] || '', hok = !!hlOn && Number(hlOn.slice(0, 4)) >= Y - 1;
+  const hlOn = LB.H[id] || '', hok = k === '위탁' || (!!hlOn && Number(hlOn.slice(0, 4)) >= Y - 1);   // 위탁은 건강진단서 확인 안 함 (FAQ Q5)
   const ok = !!k && !!r.contract_ok && !!r.consent_ok && pay > 0 && ins !== 'no' && ins !== '' && ret !== 'no' && hok;
   return { r, k, pay, ins, ret, hlOn, hok, ok };
 }
-function lbCount(){ const ro = hlRoster().filter(t => !leftIn(t) && !hlOut(t)); return { n: ro.length, got: ro.filter(t => lbState(t).ok).length }; }
+function lbOut(t){ return t.role !== '치료사'; }
+function lbCount(){ const ro = hlRoster().filter(t => !leftIn(t) && !lbOut(t)); return { n: ro.length, got: ro.filter(t => lbState(t).ok).length }; }
 function lbRows(pr){
   const ro = hlRoster(), c = 'text-align:center', okc = '#27500A', bad = '#c62828', na = '#8A817A';
   const mark = (v, txt) => v === 'ok' ? '<span style="color:' + okc + '">✓' + (txt ? ' ' + txt : '') + '</span>' : v === 'na' ? '<span style="color:' + na + '">해당 없음</span>' : '<span style="color:' + bad + '">' + (txt || '없음') + '</span>';
@@ -1383,8 +1384,8 @@ function lbRows(pr){
     + '<th>① 계약서 서명</th><th>① 개인정보 동의서</th><th>② 지급내역</th><th>③ 4대보험</th><th>④ 퇴직금</th><th>⑤ 건강진단서</th><th style="width:' + (pr ? '14%' : '150px') + '">비고</th></tr>';
   if (!ro.length) return h + '<tr><td colspan="11" class="note">대상 직원이 없습니다.</td></tr>';
   ro.forEach((t, i) => {
-    const s0 = lbState(t), r = s0.r, gray = leftIn(t) || hlOut(t);
-    const sub = leftTag(t, pr) + (hlOut(t) ? '<div style="font-size:' + (pr ? '8pt' : '11px') + ';color:#8A817A">비율 셈 제외</div>' : '');
+    const s0 = lbState(t), r = s0.r, gray = leftIn(t) || lbOut(t);
+    const sub = leftTag(t, pr) + (lbOut(t) ? '<div style="font-size:' + (pr ? '8pt' : '11px') + ';color:#8A817A">비율 셈 제외</div>' : '');
     h += '<tr' + (s0.ok ? ' style="background:#F4F9EE"' : '') + '><td style="' + c + '">' + (i + 1) + '</td><td style="' + c + '">' + esc(t.job) + '</td><td style="' + c + '">' + esc(t.name) + sub + '</td>'
       + '<td style="' + c + '">' + (s0.k || '<span style="color:' + (gray ? na : bad) + '">' + (LB.ctErr ? '—' : '미정') + '</span>') + '</td>'
       + '<td style="' + c + '">' + ck(t.id, 'contract_ok', r.contract_ok) + (pr ? (r.contract_on ? ' ' + esc(r.contract_on) : '') : ' <input type="date" class="lbdt" data-s="' + t.id + '" value="' + esc(r.contract_on || '') + '" style="width:140px">') + '</td>'
@@ -1392,7 +1393,7 @@ function lbRows(pr){
       + '<td style="' + c + '">' + (s0.k ? mark(s0.pay > 0 ? 'ok' : 'no', (s0.k === '근로' ? '명세서 ' : '정산 공개 ') + s0.pay + '달') : '') + '</td>'
       + '<td style="' + c + '">' + (s0.ins === '' ? '' : mark(s0.ins, s0.ins === 'ok' ? '가입' : '미가입')) + '</td>'
       + '<td style="' + c + '">' + (s0.ret === 'na' ? mark('na') : ck(t.id, 'retire_ok', r.retire_ok) + (pr ? '' : ' <span style="font-size:11px;color:#8A817A">적립</span>')) + '</td>'
-      + '<td style="' + c + '">' + (s0.hlOn ? mark(s0.hok ? 'ok' : 'no', s0.hlOn + (s0.hok ? '' : ' · 지남')) : mark('no')) + '</td>'
+      + '<td style="' + c + '">' + (s0.k === '위탁' ? mark('na') : s0.hlOn ? mark(s0.hok ? 'ok' : 'no', s0.hlOn + (s0.hok ? '' : ' · 지남')) : mark('no')) + '</td>'
       + '<td>' + (pr ? esc(r.memo || '') : '<input class="lbme" data-s="' + t.id + '" maxlength="200" value="' + esc(r.memo || '') + '" style="width:100%">') + '</td></tr>';
   });
   return h;
@@ -1421,7 +1422,7 @@ function lbDraw(){
     + (LB.ctErr || LB.rtErr ? '<div class="note" style="color:#c62828;margin-bottom:6px">이 계정은 위탁계약 정보를 읽을 수 없어 계약 · 4대보험 칸이 비어 보입니다 (원장 계정에서 보세요).</div>' : '')
     + '<div class="sheet" style="margin-bottom:12px"><b style="font-size:14px">기관 증빙 (해마다 한 번 출력해 보관)</b>' + LB_DOCS.map(doc).join('') + '</div>'
     + '<table class="lt">' + lbRows(false) + '</table>'
-    + '<div class="note" style="margin-top:8px">체크 · 날짜 · 비고는 바꾸면 바로 저장됩니다. ② ③은 급여명세서 · 정산 · 위탁계약에서, ⑤는 3분기 「건강진단서 명단」에서 저절로 들어옵니다. 계약 형태는 정산 → 위탁계약 카드에서 고칩니다 (프리랜서 = 위탁 · 그 밖 = 근로). 위탁은 편람대로 계약 체결 · 자필서명만 보고, 4대보험 · 퇴직금은 해당 없음입니다.</div>';
+    + '<div class="note" style="margin-top:8px">체크 · 날짜 · 비고는 바꾸면 바로 저장됩니다. ② ③은 급여명세서 · 정산 · 위탁계약에서, ⑤는 3분기 「건강진단서 명단」에서 저절로 들어옵니다. 계약 형태는 정산 → 위탁계약 카드에서 고칩니다 (프리랜서 = 위탁 · 그 밖 = 근로). 위탁은 편람대로 계약 체결 · 자필서명만 보고, 4대보험 · 퇴직금 · 건강진단서는 해당 없음입니다 (FAQ Q5).</div>';
   $('fclose').onclick = () => { FORM = ''; draw(); };
   $('lbprint').onclick = () => { const w = wrGet('labor'), cc = lbCount();
     prDoc(Y + '년 제공인력 노무관리 점검표', '<table class="mt2" style="margin-top:8px;font-size:8.5pt">' + lbRows(true) + '</table>'
@@ -1570,10 +1571,15 @@ function psDraw(){
 let HL = null;   // { y, rows, err, ed(고치는 줄 · {} = 새 줄), dirty }
 async function loadHealth(){
   const { data, error } = await sb.from('nl_qe_health').select('*').order('exam_on', { ascending: false }).order('id', { ascending: false });
-  HL = { y: Y, rows: error ? [] : (data || []), err: error ? error.message : '', ed: HL && HL.y === Y ? HL.ed : null, dirty: false };
+  // 프리랜서(위탁)는 노무관리 대상 아님 — FAQ Q5 · 건강진단서 확인 안 함 (2026-12-16 은정님) · 계약 형태는 원장 계정만 읽힘
+  let fr = {};
+  try { const r = await sb.from('nl_th_contract').select('therapist_id, contract_type'); (r.data || []).forEach(x => { if (x.contract_type === '프리랜서') fr[x.therapist_id] = true; }); } catch (e) {}
+  HL = { y: Y, rows: error ? [] : (data || []), err: error ? error.message : '', ed: HL && HL.y === Y ? HL.ed : null, dirty: false, fr };
 }
 function hlRoster(){ return safeRoster(); }
-function hlOut(t){ return t.role !== '치료사'; }
+function hlFree(t){ return !!(HL && HL.fr && HL.fr[t.id]); }
+function hlOut(t){ return t.role !== '치료사' || hlFree(t); }
+function hlOutTag(t, pr){ return hlOut(t) ? '<div style="font-size:' + (pr ? '8pt' : '11px') + ';color:#8A817A">' + (t.role === '치료사' && hlFree(t) ? '프리랜서 · 셈 제외' : '비율 셈 제외') + '</div>' : ''; }
 function hlLast(id){ return (HL ? HL.rows : []).filter(r => Number(r.staff_id) === Number(id) && r.exam_on <= Y + '-12-31')[0] || null; }
 function hlOk(r){ return !!r && Number(r.exam_on.slice(0, 4)) >= Y - 1; }
 function hlCount(){ const ro = hlRoster().filter(t => !leftIn(t) && !hlOut(t)); return { n: ro.length, got: ro.filter(t => hlOk(hlLast(t.id))).length }; }
@@ -1585,7 +1591,7 @@ function hlRows(pr){
   if (!ro.length) return h + '<tr><td colspan="9" class="note">대상 직원이 없습니다.</td></tr>';
   ro.forEach((t, i) => {
     const r = hlLast(t.id), ok = hlOk(r), gray = leftIn(t) || hlOut(t), col = ok ? '#27500A' : gray ? '#8A817A' : '#c62828';
-    const sub = leftTag(t, pr) + (hlOut(t) ? '<div style="font-size:' + (pr ? '8pt' : '11px') + ';color:#8A817A">비율 셈 제외</div>' : '');
+    const sub = leftTag(t, pr) + hlOutTag(t, pr);
     h += '<tr><td style="' + c + '">' + (i + 1) + '</td><td style="' + c + '">' + esc(t.job) + '</td><td style="' + c + '">' + esc(t.name) + sub + '</td>';
     if (r) h += '<td style="' + c + ';color:' + col + '">' + esc(r.exam_on) + '</td><td>' + esc(r.org || '') + '</td><td style="' + c + ';color:' + col + '">' + (Number(r.exam_on.slice(0, 4)) + 2) + '년' + (ok ? '' : ' · 지남') + '</td>'
       + (pr ? '' : '<td style="' + c + '">' + (r.file_path ? '<button class="hlview" data-p="' + esc(r.file_path) + '">보기</button>' : '<span style="color:#c62828">없음</span>') + '</td>')
@@ -1618,7 +1624,7 @@ async function drawHealth(){
       + '<div class="row" style="gap:8px;margin-top:10px">' + (ed.id ? '<button class="red" id="hl_del">이 줄 지우기</button>' : '') + '<button id="hl_cancel">그만</button><button class="pri" id="hl_save">저장</button></div></div>';
   }
   h += '<table class="lt">' + hlRows(false) + '</table>'
-    + '<div class="note" style="margin-top:8px">센터장 · 행정은 명단에만 보이고 비율 셈에서 빠집니다. 운영규정 제22조는 「연 1회」라 규정을 지키려면 해마다 받아 두세요.</div>';
+    + '<div class="note" style="margin-top:8px">센터장 · 행정 · 프리랜서(위탁 · FAQ Q5 — 노무관리 대상 아님)는 명단에만 보이고 비율 셈에서 빠집니다. 계약 형태는 원장 계정에서만 읽혀, 행정 계정에서는 프리랜서도 셉니다. 운영규정 제22조는 「연 1회」라 규정을 지키려면 해마다 받아 두세요.</div>';
   $('tb').innerHTML = h;
   $('fclose').onclick = () => { if (!hlLeave()) return; HL.ed = null; HL.dirty = false; FORM = ''; draw(); };
   $('hlprint').onclick = printHealth;
@@ -1663,7 +1669,7 @@ function printHealth(){
   const w = wrGet('health'), c = hlCount();
   prDoc(Y + '년 제공인력 건강진단서 확인 명단',
     '<table class="mt2" style="margin-top:8px">' + hlRows(true) + '</table>'
-    + '<div style="font-size:9pt;margin-top:4px">※ 건강진단서(건강검진 결과서) 사본 첨부 · 모든 제공인력 2년에 1회 (건강보험공단 검진 기준) · 치료사 ' + c.n + '명 중 ' + c.got + '명 갖춤 · 센터장 · 행정은 비율 셈 제외</div>',
+    + '<div style="font-size:9pt;margin-top:4px">※ 건강진단서(건강검진 결과서) 사본 첨부 · 모든 제공인력 2년에 1회 (건강보험공단 검진 기준) · 근로 치료사 ' + c.n + '명 중 ' + c.got + '명 갖춤 · 센터장 · 행정 · 프리랜서(위탁 · FAQ Q5)는 셈 제외</div>',
     { date: esc(wrDot(w.on)), writer: esc(w.name || '') });
 }
 
