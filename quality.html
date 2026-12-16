@@ -3361,6 +3361,7 @@ async function drawPlck(){
   const IC = {}, PD = {}, PRE = {};
   const icY = d => /^intake-\d{4}$/.test(d.doc_key || '') ? d.doc_key.slice(7) : ((String((d.data && d.data.dt) || '').match(/(20\d{2})/) || [])[1] || String(d.done_on || d.updated_at || '').slice(0, 4));
   dr.data.forEach(d => { if (d.doc_type === '초기상담') { if (icY(d) === String(y)) IC[d.child_id] = d; } else (PD[d.child_id] = PD[d.child_id] || []).push(d); });
+  const PIC = {}; dr.data.forEach(d => { if (d.doc_type !== '초기상담') return; const yy = icY(d); if (yy && yy < String(y) && (!PIC[d.child_id] || yy > icY(PIC[d.child_id]) || (yy === icY(PIC[d.child_id]) && String(d.updated_at) > String(PIC[d.child_id].updated_at)))) PIC[d.child_id] = d; });
   er.data.forEach(e => { if (e.test_on && (!PRE[e.child_id] || e.test_on < PRE[e.child_id])) PRE[e.child_id] = e.test_on; });
   const md = d => d ? Number(d.slice(5, 7)) + '/' + Number(d.slice(8, 10)) : '';
   const rows = Object.keys(live).map(Number).sort((p, q) => p - q).map(id => {
@@ -3388,7 +3389,8 @@ async function drawPlck(){
   const no = t => '<span style="color:#c62828;font-weight:600">' + (t || '빈칸') + '</span>';
   const planTxt = r => !r.plans.length ? no('수업 없음') : r.plans.map((p, i) => '<div style="white-space:nowrap">' + (r.plans.length > 1 ? (i + 1) + '. ' : '') + esc(PLK_SHORT[p.e.type] || '기타') + ' ' + (p.e.st === '0000-01-01' ? '' : md(p.e.st)) + ' — '
       + (p.st === 'ok' ? ok('서명') : p.st === 'unsigned' ? '<span style="color:#B07A2A;font-weight:600">서명 전</span>' : no('계획서 없음')) + '</div>').join('');
-  $('tb').innerHTML = '<div class="stop"><span class="note">' + y + '년 발달재활 아동 ' + rows.length + '명</span><button id="pkre">다시 읽기</button><button id="fclose">닫기</button></div>'
+  const carry = rows.filter(r => !IC[r.id] && PIC[r.id] && PIC[r.id].data).map(r => r.id);
+  $('tb').innerHTML = '<div class="stop"><span class="note">' + y + '년 발달재활 아동 ' + rows.length + '명</span>' + (carry.length && String(y) <= TODAY.slice(0, 4) ? '<button id="pkcarry" class="pri">지난해 초기상담 이어받기 (' + carry.length + '명)</button>' : '') + '<button id="pkre">다시 읽기</button><button id="fclose">닫기</button></div>'
     + '<div class="note" style="margin-bottom:10px">평가자는 무작위 10명을 골라 ① 초기상담(상담결과 서술) ② 초기상담 욕구를 계획서에 반영 ③ 이용자별 계획서 ④ 사전검사(' + y + '년 신규 아동)를 봅니다. 치료 영역이 바뀌면 계획서를 새로 씁니다. 빈칸은 「기록지 ↗」에서 적어 주세요.</div>'
     + '<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:8px">'
     + card('대상 아동', rows.length + '명') + card('네 가지 다 갖춤', okN + '명', true)
@@ -3403,6 +3405,19 @@ async function drawPlck(){
       + '</table>' : '<div class="note">' + y + '년 발달재활 아동이 없습니다.</div>');
   $('fclose').onclick = () => { FORM = ''; draw(); };
   $('pkre').onclick = drawPlck;
+  if ($('pkcarry')) $('pkcarry').onclick = async () => {
+    if (!confirm(y + '년 초기상담이 없는 ' + carry.length + '명에게 지난해 초기상담 내용을 그대로 이어받을까요?\n(상담일시의 해만 ' + y + '년으로 바뀝니다 · 이미 ' + y + '년 장이 있는 아동은 건너뜀)')) return;
+    const b = $('pkcarry'); b.disabled = true; b.textContent = '이어받는 중…';
+    let ok = 0, fail = 0;
+    for (const id of carry) {
+      const pv = PIC[id], d2 = Object.assign({}, pv.data); if (d2.dt) d2.dt = String(d2.dt).replace(/20\d{2}/, String(y));
+      const r = await sb.from('nl_dev_docs').upsert({ child_id: id, doc_type: '초기상담', doc_key: 'intake-' + y, data: d2, done: !!pv.done, done_on: pv.done ? TODAY : null, updated_by: ME_ID, updated_at: new Date().toISOString() },
+        { onConflict: 'child_id,doc_type,doc_key', ignoreDuplicates: true }).select('id');
+      if (r.error) fail++; else ok++;
+    }
+    if (fail) alert(ok + '명 이어받음 · ' + fail + '명 못 함');
+    drawPlck();
+  };
 }
 
 /* ---------- 서비스 종결 점검 (C3.5 · 4분기 · 2026-12-15 은정님) ----------

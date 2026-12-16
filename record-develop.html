@@ -2578,6 +2578,20 @@ async function icLoad(cid, mk) {
     const all = data || [];
     IC_DOC = all.find(d => d.doc_key === 'intake-' + IC_YEAR) || all.find(d => d.doc_key === 'intake' && icYearOf(d) === IC_YEAR) || null;
     IC_PAST = [...new Set(all.map(icYearOf).filter(y => y && y < IC_YEAR))].sort();
+    // 그해 장이 없으면 가장 최근 지난해 장을 그대로 이어받음 · 상담일시의 해만 그해로 (2026-12-16 은정님)
+    const nowY = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 4);
+    if (!IC_DOC && IC_PAST.length && IC_YEAR <= nowY) {
+      const py = IC_PAST[IC_PAST.length - 1], prev = all.filter(d => icYearOf(d) === py).sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)))[0];
+      if (prev && prev.data) {
+        const d2 = Object.assign({}, prev.data); if (d2.dt) d2.dt = String(d2.dt).replace(/20\d{2}/, IC_YEAR);
+        const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+        const ins = await sb.from('nl_dev_docs').upsert({ child_id: Number(cid), doc_type: '초기상담', doc_key: 'intake-' + IC_YEAR, data: d2, done: !!prev.done, done_on: prev.done ? today : null,
+          updated_by: ME ? ME.id : null, updated_at: new Date().toISOString() }, { onConflict: 'child_id,doc_type,doc_key', ignoreDuplicates: true }).select('id, doc_key, data, done, done_on, updated_at');
+        if (req !== IC_REQ) return;
+        if (!ins.error && ins.data && ins.data.length) IC_DOC = ins.data[0];
+        else { const re = await sb.from('nl_dev_docs').select('id, doc_key, data, done, done_on, updated_at').eq('child_id', Number(cid)).eq('doc_type', '초기상담').eq('doc_key', 'intake-' + IC_YEAR).maybeSingle(); if (re.data) IC_DOC = re.data; }
+      }
+    }
   } catch (e) { console.warn('초기상담 기록지를 불러오지 못했습니다', e); }
   if (typeof plIcFill === 'function') plIcFill();
   dlDraw();
