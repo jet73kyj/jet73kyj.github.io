@@ -110,13 +110,13 @@
 <div class="container">
   <div class="ctl">
     <div class="row"><span class="k">아동</span>
-      <span style="position:relative;"><input type="text" id="kq" placeholder="이름 또는 번호 (치료중)" autocomplete="off" style="width:240px;"><div id="kdrop" class="kdrop" style="display:none;"></div></span>
+      <span style="position:relative;"><input type="text" id="kq" placeholder="이름 또는 번호 (발달재활 아동)" autocomplete="off" style="width:240px;"><div id="kdrop" class="kdrop" style="display:none;"></div></span>
       <span id="kpick" style="font-size:14px;"></span></div>
     <div class="row"><span class="k">계약 기간</span>
       <input type="date" id="cFrom"> ~ <input type="date" id="cTo">
       <span class="note">처음 값 — 이번 달 1일(공휴일이면 2일) ~ 그해 12월 31일 · 늦게 쓰면 날짜를 고쳐 주세요</span></div>
     <div class="row"><span class="k">서류</span>
-      <span class="seg" id="seg"><button type="button" data-v="c" class="on">계약서</button><button type="button" data-v="p">개인정보 동의서</button><button type="button" data-v="h">인권존중 안내문</button><button type="button" data-v="all">세 가지 모두</button></span><button type="button" id="distBtn" class="dist">인권존중 안내문 · 치료중 아동 모두</button>
+      <span class="seg" id="seg"><button type="button" data-v="c" class="on">계약서</button><button type="button" data-v="p">개인정보 동의서</button><button type="button" data-v="h">인권존중 안내문</button><button type="button" data-v="all">세 가지 모두</button></span>
       <span id="leftN" class="left"></span>
       <button type="button" class="btn-main" id="prBtn" style="margin-left:auto;">인쇄</button></div>
     <div class="note">노란 칸(형광펜)을 채우면 사라집니다 · 주소 칸은 비워 인쇄하면 보호자가 직접 적습니다 · 장애유형 · 장애정도는 글자를 눌러 ○ 표시 · 저장하지 않고 인쇄해 서명받아 보관합니다 · 제공(이용)계획서는 발달 기록지에서 인쇄해 계약서 뒤에 붙여 주세요</div>
@@ -287,7 +287,7 @@ function drop() {
   const q = $('kq').value.trim(), dd = $('kdrop');
   if (!q) { dd.style.display = 'none'; return; }
   const list = KIDS.filter(k => String(k.id) === q || String(k.name || '').indexOf(q) >= 0).slice(0, 30);
-  dd.innerHTML = list.length ? list.map((k, i) => '<div data-k="' + k.id + '"' + (i ? '' : ' class="on"') + '>' + k.id + '번 ' + esc(k.name) + ' <span class="note">' + esc(b6(k.birth)) + '</span></div>').join('') : '<div style="color:#999;cursor:default;">치료중 아동 중에 없습니다</div>';
+  dd.innerHTML = list.length ? list.map((k, i) => '<div data-k="' + k.id + '"' + (i ? '' : ' class="on"') + '>' + k.id + '번 ' + esc(k.name) + ' <span class="note">' + esc(b6(k.birth)) + '</span></div>').join('') : '<div style="color:#999;cursor:default;">발달재활 아동 중에 없습니다</div>';
   dd.style.display = '';
   dd.querySelectorAll('[data-k]').forEach(el => el.onclick = () => pick(el.dataset.k));
 }
@@ -307,7 +307,7 @@ function bind() {
     sync(); });
   $('sheets').addEventListener('click', e => { const o = e.target.closest('.opt'); if (!o) return; const k = o.dataset.o; D[k] = D[k] === o.dataset.v ? '' : o.dataset.v;
     document.querySelectorAll('.opt[data-o="' + k + '"]').forEach(x => x.classList.toggle('on', D[k] === x.dataset.v)); sync(); });
-  $('distBtn').onclick = async () => { DIST = !DIST; $('distBtn').classList.toggle('on', DIST); document.querySelectorAll('#seg button').forEach(x => x.classList.toggle('on', !DIST && x.dataset.v === SEL)); if (DIST) await drawDist(); else if (KID) draw(); else if (SEL === 'h') drawBlank(); else $('sheets').innerHTML = '<div class="note" style="text-align:center;padding:40px;">아동을 고르면 서류가 채워집니다.</div>'; };
+  if ($('distBtn')) $('distBtn').onclick = async () => { DIST = !DIST; $('distBtn').classList.toggle('on', DIST); document.querySelectorAll('#seg button').forEach(x => x.classList.toggle('on', !DIST && x.dataset.v === SEL)); if (DIST) await drawDist(); else if (KID) draw(); else if (SEL === 'h') drawBlank(); else $('sheets').innerHTML = '<div class="note" style="text-align:center;padding:40px;">아동을 고르면 서류가 채워집니다.</div>'; };
   document.querySelectorAll('#seg button').forEach(b => b.onclick = () => { if (DIST) { DIST = false; $('distBtn').classList.remove('on'); if (KID) draw(); }SEL = b.dataset.v; if (!KID) { document.querySelectorAll('#seg button').forEach(x => x.classList.toggle('on', x === b)); if (SEL === 'h') drawBlank(); else $('sheets').innerHTML = '<div class="note" style="text-align:center;padding:40px;">아동을 고르면 서류가 채워집니다.</div>'; return; } document.querySelectorAll('#seg button').forEach(x => x.classList.toggle('on', x === b)); showSel(); sync(); });
   $('prBtn').onclick = () => {
     if (DIST) { const t0 = document.title; document.title = '인권존중 안내문 배포 ' + kst(); window.print(); setTimeout(() => { document.title = t0; }, 800); return; }
@@ -327,7 +327,10 @@ async function afterLogin(user) {
   if (![8, 19, 11].includes(Number(me.id))) { $('sheets').innerHTML = '<div class="note" style="text-align:center;padding:40px;">이 화면은 관리자 · 행정 · 데스크만 씁니다.</div>'; document.querySelector('.ctl').style.display = 'none'; return; }
   const r = await readAll(() => sb.from('nl_children').select('id, name, birth, status, phone, guardian, disability, diagnosis').eq('status', '치료중').order('id'));
   if (r.error) { $('sheets').innerHTML = '<div class="note" style="color:#c62828;">아동을 읽지 못했습니다 — ' + esc(r.error.message) + '</div>'; return; }
-  KIDS = r.data || [];
+  // 발달재활(2) 수업이 살아 있는 아동만 (2026-12-16 은정님 — 센터 아동은 넣지 않음)
+  const tr = await readAll(() => sb.from('nl_therapies').select('child_id, ended_on').eq('support_type_id', 2).order('id'));
+  const today = kst(), dev = new Set((tr.data || []).filter(t => !t.ended_on || String(t.ended_on).slice(0, 10) >= today).map(t => Number(t.child_id)));
+  KIDS = (r.data || []).filter(k => tr.error ? true : dev.has(Number(k.id)));
   await defPeriod(); bind();
 }
 (async () => {
