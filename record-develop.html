@@ -1294,6 +1294,7 @@ async function loadOne() {
     SCHED   = _allSc ? schedInMonth(_allSc) : (therapy ? schedInMonth(therapy.nl_therapy_schedules) : []);
     const gm = pickLatest(g.data, mk, 'child_id');
     GRADE   = gm[cid] || null;
+    GRADES_ALL = (g.data || []).slice();   // 변경계약서 — 등급이 실제로 바뀐 달 (2026-12-16)
     VOUCHER = (v.data || []).filter(r => (r.amount || 0) > 0);
 
     // 그 날 회기 시각 — 조각(40분 미만) · 휴무 · 취소 · 쉼은 뺌. 보강 · 완료를 먼저
@@ -2065,6 +2066,23 @@ function chgKor(iso) {
 // 변경계약서 (2026-11-27 은정님) — 자동으로 채우지 않는다. 오른쪽 「변경계약서」 라벨로 열어 직접 적는다
 //   열쇠 = 구분:적용일 (담당:2026-11-25 · 본인부담금:2026-11-01 · 기타:…) — 기록지 점검 · 담당 변경 셈이 이 열쇠를 씀
 //   라벨 빨강 = 서명 안 받은 계약서가 있거나, 이 달에 담당 · 본인부담금이 바뀌었는데 그 구분 계약서가 없음
+// 본인부담금 변경계약서인데 그 달에 등급이 실제로 안 바뀌었으면 (착오 변경을 되돌린 경우) 지우라고 알림 (2026-12-16 은정님 · 79번)
+//   바뀐 달 = 등급 줄을 적용 달 차례로 놓고 앞 줄과 등급 · 금액이 다른 줄의 달 (첫 줄은 변경 아님)
+let GRADES_ALL = [];
+let CHG_ORPHAN_SHOWN = {};
+function gradeChangeMonths() {
+  const rows = (GRADES_ALL || []).slice().sort((a, b) => String(a.from_month).localeCompare(String(b.from_month)));
+  const out = new Set();
+  const key = r => String(r.grade || '').replace(/형/g, '').trim() + '|' + Number(r.self_pay || 0);
+  for (let i = 1; i < rows.length; i++) if (key(rows[i]) !== key(rows[i - 1])) out.add(String(rows[i].from_month).slice(0, 7));
+  return out;
+}
+function chgOrphan(c) {
+  if (!c || c.isNew || c.kind !== '본인부담금') return false;
+  const m = String(chgVal(c, 'apply_on') || '').slice(0, 7);
+  if (!/^\d{4}-\d{2}$/.test(m)) return false;
+  return !gradeChangeMonths().has(m);
+}
 let CHG_NEED = [];         // 이 달에 바뀐 것 (서버 nl_change_need) — 라벨 빨강에만 씀
 const CHG_KIND = { '담당': '담당 치료사', '본인부담금': '본인부담금', '기타': '기타' };
 async function loadChg(cid, mk) {
@@ -2087,6 +2105,18 @@ async function loadChg(cid, mk) {
     }));
     chgStamp();
     chgDraw();
+    const orph = CHG.filter(chgOrphan);
+    const ok = cid + ':' + mk;
+    if (orph.length && !CHG_ORPHAN_SHOWN[ok]) {
+      CHG_ORPHAN_SHOWN[ok] = true;
+      setTimeout(() => {
+        if (req !== CHG_REQ) return;
+        alert('본인부담금 변경계약서를 확인해 주세요\n\n'
+          + orph.map(c => '적용일 ' + String(chgVal(c, 'apply_on') || '')).join(', ')
+          + ' — 그 달 등급 표에는 본인부담금 변경이 없습니다.\n'
+          + '착오로 바꿨다 되돌린 것이면 「변경계약서」를 열어 그 계약서를 지워 주세요.');
+      }, 300);
+    }
   } catch (e) {
     if (req !== CHG_REQ) return;
     console.warn('변경 계약서를 불러오지 못했습니다', e);
@@ -2109,7 +2139,7 @@ function chgVal(c, f) {      // 쓰던 글 → 저장된 글 → 빈 칸
 }
 function chgLabState() {
   if (!CHG.length && !CHG_NEED.length) return 'none';
-  if (CHG.some(c => c.isNew || !(c.doc && c.doc.done))) return 'need';
+  if (CHG.some(c => c.isNew || !(c.doc && c.doc.done) || chgOrphan(c))) return 'need';
   const mk = mkNow();
   const miss = CHG_NEED.some(k => !CHG.some(c => c.kind === k && String(chgVal(c, 'apply_on') || '').slice(0, 7) === mk));
   return miss ? 'need' : 'done';
@@ -2128,6 +2158,7 @@ function chgDraw() {
     + '<b>변경계약서</b> <span style="color:#888;">' + (CHG.length ? CHG.length + '장' : '저장한 계약서 없음') + '</span>'
     + '<button type="button" onclick="chgNew()">＋ 새 변경계약서</button>'
     + '<button type="button" onclick="chgClose()">닫기</button>'
+    + CHG.filter(chgOrphan).map(c => '<div class="chg-need">⚠ 본인부담금 변경계약서 (적용일 ' + esc(String(chgVal(c, 'apply_on') || '')) + ') — 그 달 등급 표에는 변경이 없습니다. 착오로 바꿨다 되돌린 것이면 아래 계약서의 「지우기」를 눌러 주세요.</div>').join('')
     + (need.length ? '<div class="chg-need">이 달에 ' + need.map(k => CHG_KIND[k] || k).join(' · ') + '이(가) 바뀌었습니다 — 계약서를 새로 써 주세요.</div>' : '')
     + '</div>';
   h += CHG.map((c, i) => chgSheetHtml(c, i)).join('');
@@ -2174,6 +2205,7 @@ function chgSheetHtml(c, i) {
     +     (CHG_STAMP ? ' src="' + CHG_STAMP + '" style="display:inline"' : '') + '></span></td></tr>'
     + '</table>'
     + '<div class="sheetlogo"><img src="img/nl-logo.png" alt="자라는나무"></div>'
+    + (chgOrphan(c) ? '<div class="no-print" style="margin:8px 0;padding:8px 10px;border:1px solid #E7B5A8;background:#FCEFEA;color:#B5402A;font-size:12.5px;">⚠ 이 달 등급 표에는 본인부담금 변경이 없습니다. 착오로 바꿨다 되돌린 것이면 「지우기」를 눌러 주세요. (실제로 다른 달에 바뀌었으면 적용일을 그 달로 고쳐 저장)</div>' : '')
     + '<div class="chg-act no-print">'
     +   '<button type="button" class="chg-save' + (c.doc && !c.dirty ? ' done' : '') + '" onclick="chgSave(' + i + ')">'
     +     (c.doc && !c.dirty ? '✓ 저장됨' : '저장 전') + '</button>'
