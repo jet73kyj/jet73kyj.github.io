@@ -85,6 +85,10 @@
   .fc b { display:block; font-size:14px; } .fc .s { display:block; font-size:12px; color:var(--dim); margin-top:2px; }
   .fc .st { display:inline-block; margin-top:8px; font-size:12px; padding:1px 8px; border-radius:6px; background:#F1EFE8; color:#5F5E5A; }
   .fc .st.ok { background:#EAF3DE; color:#27500A; }
+  .fc { cursor:pointer; } .fcx { display:flex; gap:10px; align-items:center; margin-top:8px; padding-top:6px; border-top:1px dashed #ECE8E3; font-size:12px; color:#6B635C; cursor:default; }
+  .fcx label { display:flex; align-items:center; gap:4px; cursor:pointer; } .fcx input[type=checkbox] { width:15px; height:15px; margin:0; }
+  .fcx .fmb { border:1px solid #E6DED4; background:#fff; border-radius:6px; padding:1px 8px; font-size:12px; color:#8A6A4C; cursor:pointer; }
+  .fc .fm { display:block; margin-top:6px; font-size:12px; color:#B5532E; white-space:pre-wrap; } .fc .fmi { width:100%; margin-top:6px; font-size:12px; min-height:46px; }
   .fc.done { border-color:#A9CF85; background:#F6FAF1; } .fc .dn { display:inline-block; margin-left:6px; padding:2px 8px; border-radius:10px; background:#3B7A1E; color:#fff; font-size:12px; font-weight:600; }
   table.lt .ftag { display:inline-block; font-size:11px; font-weight:600; padding:0 7px; border-radius:6px; background:#F8F1E8; color:#B07A4A; border:1px solid #E6D3BF; }
   .fc .ftag { display:inline-block; font-size:11px; font-weight:600; padding:0 7px; margin-right:6px; border-radius:6px; background:#F8F1E8; color:#B07A4A; border:1px solid #E6D3BF; vertical-align:1px; }
@@ -206,7 +210,7 @@ function draw(){
   if (FORM !== 'bizev' && typeof BZ !== 'undefined' && BZ) BZ.dirty = false;
   const cards = FS.map(f => { const st = formState(f[0]);
     const tag = f[0] === 'contract' ? cnTag() : f[4];
-    return '<button class="fc' + (FORM === f[0] ? ' on' : '') + (cardDone(f[0], st) ? ' done' : '') + '" data-f="' + f[0] + '"><b>' + (tag ? '<span class="ftag">' + tag + '</span>' : '') + f[1] + '</b><span class="s">' + f[2] + '</span><span class="st' + (st.ok ? ' ok' : '') + '">' + st.t + '</span>' + (cardDone(f[0], st) ? '<span class="dn">✓ 완료</span>' : '') + '</button>'; }).join('');
+    return '<div class="fc' + (FORM === f[0] ? ' on' : '') + (cardDone(f[0], st) ? ' done' : '') + '" data-f="' + f[0] + '" role="button" tabindex="0"><b>' + (tag ? '<span class="ftag">' + tag + '</span>' : '') + f[1] + '</b><span class="s">' + f[2] + '</span><span class="st' + (st.ok ? ' ok' : '') + '">' + st.t + '</span>' + (cardDone(f[0], st) ? '<span class="dn">✓ 완료</span>' : '') + cardFoot(f[0]) + '</div>'; }).join('');
   $('body').innerHTML =
     '<div class="card"><div class="row" style="justify-content:space-between">'
     + '<div class="row"><button id="pv">‹</button><span class="per">' + Y + '년 ' + Q + '분기</span><button id="nx">›</button></div>'
@@ -216,7 +220,8 @@ function draw(){
   $('pv').onclick = () => { if (!leaveOk()) return; Q--; if (Q < 1) { Q = 4; Y--; } SH = null; DIRTY.clear(); loadMeet(); };
   $('nx').onclick = () => { if (!leaveOk()) return; Q++; if (Q > 4) { Q = 1; Y++; } SH = null; DIRTY.clear(); loadMeet(); };
   $('fscore').onclick = () => { if (!leaveOk()) return; SH = null; FORM = FORM === 'score' ? '' : 'score'; draw(); };
-  document.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { if (!leaveOk()) return; SH = null; FORM = FORM === b.dataset.f ? '' : b.dataset.f; draw(); });
+  bindCardFoot();
+  document.querySelectorAll('.fc[data-f]').forEach(b => b.onclick = e => { if (e.target.closest('.fcx') || e.target.closest('.fmi')) return; if (!leaveOk()) return; SH = null; FORM = FORM === b.dataset.f ? '' : b.dataset.f; draw(); });
   if (FORM === 'score') drawScore();
   else if (FORM === 'meet') { if (SH) drawSheet(); else startSheet(); }
   else if (FORM === 'emo') drawEmo();
@@ -245,7 +250,36 @@ function draw(){
    분기를 열 때 카드 자료를 미리 읽어 「열어서 확인」 대신 실제 상태 · 나무링크 저절로 카드는 인쇄하면 완료 (nl_qe_tasks code pr_카드) */
 const AUTO_CARDS = ['emer', 'ledger', 'endck', 'plck'];
 function prDone(k){ return TASKS && TASKS.y === Y && TASKS.m && TASKS.m['pr_' + k] && TASKS.m['pr_' + k].done_on ? TASKS.m['pr_' + k].done_on : ''; }
-function cardDone(k, st){ if (AUTO_CARDS.indexOf(k) >= 0) return !!prDone(k); return !!(st && st.ok); }
+function cardMan(k){ return TASKS && TASKS.y === Y && TASKS.m ? TASKS.m['cd_' + k + '_q' + Q] || null : null; }
+function cardDone(k, st){ const m = cardMan(k); if (m && m.done_on) return true; if (AUTO_CARDS.indexOf(k) >= 0) return !!prDone(k); return !!(st && st.ok); }
+// 카드 아래 — 직접 완료 체크 · 남은 일 메모 (2026-12-16 은정님) · nl_qe_tasks code cd_카드_q분기
+let CARD_MEMO_ED = '';
+function cardFoot(k){
+  const m = cardMan(k) || {}, memo = String(m.memo || '');
+  return (CARD_MEMO_ED === k ? '<textarea class="fmi" data-fm="' + k + '" maxlength="300" placeholder="남은 일 (예: 12/20 가입명부 출력)">' + esc(memo) + '</textarea>'
+      : (memo ? '<span class="fm">남은 일 · ' + esc(memo) + '</span>' : ''))
+    + '<div class="fcx"><label><input type="checkbox" data-fd="' + k + '"' + (m.done_on ? ' checked' : '') + '> 완료' + (m.done_on ? ' ' + esc(m.done_on.slice(5).replace('-', '/')) : '') + '</label>'
+    + '<button type="button" class="fmb" data-fe="' + k + '">' + (CARD_MEMO_ED === k ? '메모 저장' : memo ? '메모 고치기' : '남은 일 메모') + '</button></div>';
+}
+async function cardSave(k, v){
+  const c = 'cd_' + k + '_q' + Q;
+  if (!TASKS || TASKS.y !== Y) await loadTasks();
+  let r = TASKS.m[c];
+  if (!r) { const ins = await sb.from('nl_qe_tasks').insert({ year: Y, code: c }).select('id'); if (ins.error || !ins.data || !ins.data.length) { alert('저장하지 못했습니다.\n' + (ins.error ? ins.error.message : '권한을 확인해 주세요')); return false; } await loadTasks(); r = TASKS.m[c]; }
+  const { data, error } = await sb.from('nl_qe_tasks').update(Object.assign({ updated_at: new Date().toISOString() }, v)).eq('id', r.id).select('id');
+  if (error || !data || !data.length) { alert('저장하지 못했습니다.\n' + (error ? error.message : '권한을 확인해 주세요')); return false; }
+  await loadTasks(); return true;
+}
+function cardRefresh(k){ const b = document.querySelector('.fc[data-f="' + k + '"]'); if (!b) return;
+  b.querySelectorAll('.fcx, .fm, .fmi').forEach(x => x.remove()); b.insertAdjacentHTML('beforeend', cardFoot(k)); cardChips(); bindCardFoot(); }
+function bindCardFoot(){
+  document.querySelectorAll('[data-fd]').forEach(el => el.onchange = async e => { e.stopPropagation(); el.disabled = true; const k = el.dataset.fd;
+    await cardSave(k, el.checked ? { done_on: TODAY, done_by: ME_ID } : { done_on: null, done_by: null }); cardRefresh(k); });
+  document.querySelectorAll('[data-fe]').forEach(b => b.onclick = async e => { e.stopPropagation(); const k = b.dataset.fe;
+    if (CARD_MEMO_ED === k) { const t = document.querySelector('[data-fm="' + k + '"]'); b.disabled = true; const ok = await cardSave(k, { memo: (t ? t.value.trim() : '') || null }); if (ok) CARD_MEMO_ED = ''; cardRefresh(k); return; }
+    const was = CARD_MEMO_ED; CARD_MEMO_ED = k; if (was) cardRefresh(was); cardRefresh(k); const t = document.querySelector('[data-fm="' + k + '"]'); if (t) t.focus(); });
+  document.querySelectorAll('.fmi').forEach(t => { t.onclick = e => e.stopPropagation(); t.onkeydown = e => e.stopPropagation(); });
+}
 let CARD_PF = '';
 async function cardPrefetch(){
   const key = Y + '-' + Q; if (CARD_PF === key) { cardChips(); return; } CARD_PF = key;
@@ -261,13 +295,14 @@ async function cardPrefetch(){
   need(loadContracts, ks.indexOf('contract') >= 0 && ME_ID === 8 && (!CN || CN.y !== Y));
   if (job.length) await Promise.all(job);
   if (Y + '-' + Q !== key || y !== Y) return;
-  cardChips();
+  document.querySelectorAll('.fc[data-f]').forEach(b => { b.querySelectorAll('.fcx, .fm, .fmi').forEach(x => x.remove()); b.insertAdjacentHTML('beforeend', cardFoot(b.dataset.f)); });
+  bindCardFoot(); cardChips();
 }
 function cardChips(){
   document.querySelectorAll('.fc[data-f]').forEach(b => { const k = b.dataset.f, st = formState(k), el = b.querySelector('.st');
     if (el) { el.textContent = st.t + (AUTO_CARDS.indexOf(k) >= 0 && prDone(k) ? ' · 인쇄 ' + prDone(k).slice(5).replace('-', '/') : ''); el.classList.toggle('ok', st.ok); }
     const d = cardDone(k, st); b.classList.toggle('done', d);
-    let dn = b.querySelector('.dn'); if (d && !dn) { dn = document.createElement('span'); dn.className = 'dn'; dn.textContent = '✓ 완료'; b.appendChild(dn); } else if (!d && dn) dn.remove(); });
+    let dn = b.querySelector('.dn'); if (d && !dn) { dn = document.createElement('span'); dn.className = 'dn'; dn.textContent = '✓ 완료'; const st0 = b.querySelector('.st'); if (st0) st0.after(dn); else b.appendChild(dn); } else if (!d && dn) dn.remove(); });
 }
 // 인쇄하면 그 카드에 「인쇄함」 표시 (나무링크 저절로 카드의 완료 딱지)
 (function(){ const op = window.print.bind(window);
