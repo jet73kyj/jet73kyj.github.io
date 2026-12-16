@@ -1754,8 +1754,9 @@ function cnPeople(){
     }
     const mon = Number(from.slice(5, 7));
     const d = cur && cur[kind] ? cur[kind] : null;
+    if (d && /^\d{4}-\d{2}-\d{2}$/.test(d.to || '') && d.to >= from) to = d.to;   // 계약 종료일은 고칠 수 있음 (1년 계약이 아닌 분)
     let st = 'none';
-    if (d) { KC = { kind, d, p: t }; st = kcLeft() ? 'half' : (cur.signed ? 'done' : 'sign'); }
+    if (d && Object.keys(d).some(x => x !== 'from' && x !== 'to')) { KC = { kind, d, p: t }; st = kcLeft() ? 'half' : (cur.signed ? 'done' : 'sign'); }
     out.push({ t, r, kind, from, to, mon, q: Math.ceil(mon / 3), st, cur });
   });
   KC = keep;
@@ -1780,8 +1781,8 @@ function cnDraw(){
     + '<td>' + esc(p.t.name) + (p.t.left ? '<div class="note">퇴사 ' + esc(p.t.left) + '</div>' : '') + '</td>'
     + '<td style="text-align:center">' + (p.kind === 'labor' ? '근로' : '프리') + (p.r ? '' : '<div class="note" style="color:#c62828">업무위탁 기록 없음</div>') + '</td>'
     + '<td style="white-space:nowrap">' + (p.kind === 'free'
-        ? '<input type="date" class="cnfrom" data-s="' + p.t.id + '" value="' + p.from + '" style="width:140px"> ~ ' + dt(p.to)
-        : dt(p.from) + ' ~ ' + dt(p.to)) + '</td>'
+        ? '<input type="date" class="cnfrom" data-s="' + p.t.id + '" value="' + p.from + '" style="width:140px">'
+        : dt(p.from)) + ' ~ <input type="date" class="cnto" data-s="' + p.t.id + '" data-k="' + p.kind + '" value="' + p.to + '" style="width:140px"></td>'
     + '<td style="text-align:right;white-space:nowrap">' + (p.r ? (p.kind === 'labor' ? '기본급 ' + won(p.r.declared_amt) : '1회 ' + won(p.r.session_fee)) : '—') + '</td>'
     + '<td style="color:' + CN_ST[p.st][1] + ';font-weight:600;white-space:nowrap">' + CN_ST[p.st][0] + '</td>'
     + '<td style="text-align:center"><button class="cnopen" data-s="' + p.t.id + '">계약서 (' + (p.kind === 'labor' ? '근로' : '프리') + ')</button></td></tr>';
@@ -1789,7 +1790,7 @@ function cnDraw(){
   $('tb').innerHTML = '<div class="stop"><span class="note">' + Y + '년 ' + Q + '분기에 쓸 계약서 <b>' + here.length + '명</b> · 끝 ' + here.filter(p => p.st === 'done').length + '명</span><button id="fclose">닫기</button></div>'
     + (CN.err ? '<div class="err">읽지 못했습니다. ' + esc(CN.err) + '</div>' : '')
     + '<table class="lt">' + head + (here.length ? here.map(p => row(p, false)).join('') : '<tr><td colspan="7" class="note">이 분기에 쓸 계약서가 없습니다.</td></tr>') + '</table>'
-    + '<div class="note" style="margin-top:4px">근로 = 업무위탁 4대보험 가입 · 1월에 1/1 ~ 12/31 · 프리 = 위탁계약서에 실제 계약한 날부터 12개월 (날짜를 고치면 작성 달이 바뀜) · 「서명 받음」까지 체크해야 「끝」</div>'
+    + '<div class="note" style="margin-top:4px">근로 = 업무위탁 4대보험 가입 · 1월에 1/1 ~ 12/31 · 프리 = 위탁계약서에 실제 계약한 날부터 12개월 (시작일을 고치면 작성 달이 바뀜) · 1년 계약이 아니면 종료일을 고쳐 주세요 · 「서명 받음」까지 체크해야 「끝」</div>'
     + (other.length ? '<details style="margin-top:10px"><summary class="note">다른 분기 ' + other.length + '명</summary><table class="lt" style="margin-top:6px">' + head + other.map(p => row(p, true)).join('') + '</table></details>' : '')
     + '<div id="kcWrap" style="display:none;margin-top:14px"><div id="kcHd" class="kchd"></div><div id="kcBody"></div></div>';
   $('fclose').onclick = () => { if (KC && KC.dirty && !confirm('저장하지 않은 계약서가 있습니다. 닫을까요?')) return; KC = null; FORM = ''; draw(); };
@@ -1798,7 +1799,18 @@ function cnDraw(){
     const v = b.value; if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return;
     if (v.slice(0, 4) !== String(Y)) { alert(Y + '년 날짜로 적어 주세요.'); cnDraw(); return; }
     const sid = Number(b.dataset.s), all = Object.assign({}, (CN.rows[sid] || {})[Y] || {});
-    all.free = Object.assign({}, all.free || {}, { from: v, to: cnPrevDay(cnAddY(v, 1)) });
+    const oldTo = all.free && all.free.to;
+    all.free = Object.assign({}, all.free || {}, { from: v, to: oldTo && oldTo >= v ? oldTo : cnPrevDay(cnAddY(v, 1)) });
+    const { data, error } = await sb.from('nl_labor_contracts').upsert({ staff_id: sid, year: Y, data: all, updated_at: new Date().toISOString() }, { onConflict: 'staff_id,year' }).select('year');
+    if (error || !data || !data.length) { alert('저장하지 못했습니다.\n' + (error ? error.message : '권한을 확인해 주세요')); cnDraw(); return; }
+    (CN.rows[sid] = CN.rows[sid] || {})[Y] = all; cnDraw();
+  });
+  document.querySelectorAll('.cnto').forEach(b => b.onchange = async () => {
+    const v = b.value, sid = Number(b.dataset.s), k = b.dataset.k, p = ps.find(x => x.t.id === sid || String(x.t.id) === String(sid));
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(v) || !p) return;
+    if (v < p.from) { alert('계약 종료일이 시작일보다 앞설 수 없습니다.'); cnDraw(); return; }
+    const all = Object.assign({}, (CN.rows[sid] || {})[Y] || {});
+    all[k] = Object.assign({}, all[k] || {}, { from: p.from, to: v });
     const { data, error } = await sb.from('nl_labor_contracts').upsert({ staff_id: sid, year: Y, data: all, updated_at: new Date().toISOString() }, { onConflict: 'staff_id,year' }).select('year');
     if (error || !data || !data.length) { alert('저장하지 못했습니다.\n' + (error ? error.message : '권한을 확인해 주세요')); cnDraw(); return; }
     (CN.rows[sid] = CN.rows[sid] || {})[Y] = all; cnDraw();
