@@ -146,7 +146,7 @@ const KEY_ = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZ
 const sb = window.supabase.createClient(URL_, KEY_, { auth: { storage: nlStore, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
 const $ = id => document.getElementById(id);
 const CAN_SEE = [8, 19];
-const FORMS = [['meet', '정기회의 결과보고서', 'C3.2 · 분기 1회'], ['moni', '모니터링 결과보고서', 'C3.3 · 2 · 4분기', [2, 4]], ['edu', '교육 결과보고서', 'A1 · C3.4 · 1분기(2월 정리)', [1]], ['emo', '정서·사회성 정리', 'D4.1 · 4분기', [4]], ['emer', '비상연락체계', 'A1.3 · 1분기 (직원 저절로)', [1]], ['safe', '안전교육 명단', 'A1.3 · 1분기 · 참석 90%', [1]], ['shr', '인권교육 명단', 'C3.4 · 1분기 · 참석 80%', [1]], ['srule', '규정 공유 교육 결과보고서', 'A1.1 ⑩ · 1분기 · 해마다 1회 이상 · 서명 · 사진', [1]], ['sjob', '직무교육 10시간 이상', 'B2.2 · 1분기 · 1인 10시간 · 법정의무교육 제외', [1]], ['ssup', '교육 명단', '1분기 · 치료지원 치료사 모두 · 7과목', [1], '치료지원'], ['sdev', '교육 명단', '1분기 · 발달재활 치료사 모두 · 7과목', [1], '발달재활'], ['slaw', '교육 명단', '1분기 · 모든 근무자 · 4과목', [1], '법정의무'], ['ledger', '고충·불만 처리 대장', 'B1.2 · C3.1 · 4분기 (1년 전체)', [4]], ['plck', '계획 점검', 'C2.1 · 4분기 (1년 전체)', [4]], ['endck', '서비스 종결 점검', 'C3.5 · 4분기 (1년 전체)', [4]], ['duty', '업무분장표', 'A1.1 별지 · 4분기 (직원 저절로)', [4]], ['acct', '결산서 게시', 'A1.2 회계관리 · 1분기 · 지난해 결산서 게시 사진 보관', [1], '1월'], ['health', '건강진단서 명단', 'B1.1 ⑤ · 3분기 · 모든 제공인력 2년에 1회 · 진단서 사진', [3]], ['labor', '노무관리 점검', 'B1.1 · 4분기 · 계약 · 지급 · 4대보험 · 퇴직금 · 건강', [4]], ['payslip', '급여명세서 목록', 'B1.1 ② · 4분기 · 세무사 급여대장으로 치료사 임금 · 사업소득 명세서 인쇄', [4]], ['contract', '계약서', 'B1.1 ① · 계약서 한 번 (기간 정함 없음) · 단가가 바뀐 달에 변경계약서', [1, 2, 3, 4]]];
+const FORMS = [['meet', '정기회의 결과보고서', 'C3.2 · 분기 1회'], ['moni', '모니터링 결과보고서', 'C3.3 · 2 · 4분기', [2, 4]], ['edu', '교육 결과보고서', 'A1 · C3.4 · 1분기(2월 정리)', [1]], ['emo', '정서·사회성 정리', 'D4.1 · 4분기', [4]], ['emer', '비상연락체계', 'A1.3 · 1분기 (직원 저절로)', [1]], ['safe', '안전교육 명단', 'A1.3 · 1분기 · 참석 90%', [1]], ['shr', '인권교육 명단', 'C3.4 · 1분기 · 참석 80%', [1]], ['srule', '규정 공유 교육 결과보고서', 'A1.1 ⑩ · 1분기 · 해마다 1회 이상 · 서명 · 사진', [1]], ['sjob', '직무교육 10시간 이상', 'B2.2 · 1분기 · 1인 10시간 · 법정의무교육 제외', [1]], ['ssup', '교육 명단', '1분기 · 치료지원 치료사 모두 · 7과목', [1], '치료지원'], ['sdev', '교육 명단', '1분기 · 발달재활 치료사 모두 · 7과목', [1], '발달재활'], ['slaw', '교육 명단', '1분기 · 모든 근무자 · 4과목', [1], '법정의무'], ['ledger', '고충·불만 처리 대장', 'B1.2 · C3.1 · 4분기 (1년 전체)', [4]], ['plck', '계획 점검', 'C2.1 · 4분기 (1년 전체)', [4]], ['endck', '서비스 종결 점검', 'C3.5 · 4분기 (1년 전체)', [4]], ['duty', '업무분장표', 'A1.1 별지 · 4분기 (직원 저절로)', [4]], ['acct', '결산서 게시', 'A1.2 회계관리 · 1분기 · 지난해 결산서 게시 사진 보관', [1], '1월'], ['health', '건강진단서 명단', 'B1.1 ⑤ · 3분기 · 모든 제공인력 2년에 1회 · 진단서 사진', [3]], ['labor', '노무관리 점검', 'B1.1 · 4분기 · 계약 · 지급 · 4대보험 · 퇴직금 · 건강', [4]], ['payslip', '급여명세서 목록', 'B1.1 ② · 4분기 · 세무사 급여대장으로 치료사 임금 · 사업소득 명세서 인쇄', [4]], ['contract', '계약서', 'B1.1 ① · 계약서 한 번 (기간 정함 없음) · 단가가 바뀐 달에 변경계약서', [1, 2, 3, 4]], ['bizev', '사업평가 결과보고서', 'C1.1 ② · 4분기 · 해마다 · 양식 18호 · 저장하면 정기회의 안건으로', [4]]];
 const CATS = ['이용자 만족도', '민원사항', '사례공유', '서비스 운영', '교육·공지', '기타'];
 const WD = ['일', '월', '화', '수', '목', '금', '토'];
 let FORM = sessionStorage.getItem('nl_qe_form') || '';
@@ -166,7 +166,7 @@ function initial(n){ n = String(n || '').trim(); if (!n) return '○○'; return
 function ageOf(b){ if (!b) return null; const d = new Date(b + 'T00:00:00Z'), t = new Date(TODAY + 'T00:00:00Z'); let a = t.getUTCFullYear() - d.getUTCFullYear(); if (t.getUTCMonth() < d.getUTCMonth() || (t.getUTCMonth() === d.getUTCMonth() && t.getUTCDate() < d.getUTCDate())) a--; return a; }
 function kidLab(id){ const k = KMAP[id]; if (!k) return id == null ? '' : id + '번'; const a = ageOf(k.birth), g = k.gender ? String(k.gender).slice(0, 1) : ''; return initial(k.name) + (g || a != null ? ' (' + [g, a != null ? '만 ' + a + '세' : ''].filter(Boolean).join(' · ') + ')' : ''); }
 async function readAll(mk){ let out = [], f = 0; for (;;) { const { data, error } = await mk().range(f, f + 999); if (error) return { error }; out = out.concat(data || []); if (!data || data.length < 1000) break; f += 1000; } return { data: out }; }
-function leaveOk(){ if (!DIRTY.size && !mfDirty()) return true; return confirm('저장하지 않은 칸이 있습니다. 그래도 나갈까요?'); }
+function leaveOk(){ if (!DIRTY.size && !mfDirty() && !(typeof BZ !== 'undefined' && BZ && BZ.dirty)) return true; return confirm('저장하지 않은 칸이 있습니다. 그래도 나갈까요?'); }
 function mfDirty(){ return !!(SH && SH.dirty) || !!(MO && MO.dirty && MO.touched) || (typeof DUTY_DIRTY !== 'undefined' && DUTY_DIRTY) || !!(typeof RS !== 'undefined' && RS && RS.ed && RS.dirty) || !!(typeof HL !== 'undefined' && HL && HL.ed && HL.dirty) || !!(typeof KC !== 'undefined' && KC && KC.dirty); }
 
 /* ---------- 그리기 (2026-12-14 간소화 — 분기 + 서식 단추 + 서식 한 장) ---------- */
@@ -189,6 +189,7 @@ function formState(k){
   if (k === 'contract') { if (!CN || CN.y !== Y) return { ok: false, t: '열어서 확인' }; const c = cnCount(); return { ok: c.got === c.n, t: c.n ? '끝 ' + c.got + ' / ' + c.n + '장' : '이 분기 없음' }; }
   if (k === 'labor') { if (!LB || LB.y !== Y) return { ok: false, t: '열어서 확인' }; const c = lbCount(); return { ok: c.n > 0 && c.got === c.n, t: c.got + ' / ' + c.n + '명' }; }
   if (k === 'health') { if (!HL || HL.y !== Y) return { ok: false, t: '열어서 확인' }; const c = hlCount(); return { ok: c.n > 0 && c.got === c.n, t: c.got + ' / ' + c.n + '명' }; }
+  if (k === 'bizev') { if (!BZ || BZ.y !== Y) return { ok: false, t: '열어서 확인' }; return BZ.row ? { ok: true, t: '저장됨' } : { ok: false, t: '작성 전' }; }
   if (k === 'duty') return DUTY_SAVED ? { ok: true, t: '저장됨' } : { ok: false, t: '작성 전' };
   return { ok: false, t: '빈 양식' };
 }
@@ -200,6 +201,7 @@ function draw(){
   if (FORM !== 'srule' && typeof RS !== 'undefined' && RS) { RS.ed = null; RS.dirty = false; }
   if (FORM !== 'health' && typeof HL !== 'undefined' && HL) { HL.ed = null; HL.dirty = false; }
   if (FORM !== 'contract' && typeof KC !== 'undefined') KC = null;
+  if (FORM !== 'bizev' && typeof BZ !== 'undefined' && BZ) BZ.dirty = false;
   const cards = FS.map(f => { const st = formState(f[0]);
     const tag = f[0] === 'contract' ? cnTag() : f[4];
     return '<button class="fc' + (FORM === f[0] ? ' on' : '') + '" data-f="' + f[0] + '"><b>' + (tag ? '<span class="ftag">' + tag + '</span>' : '') + f[1] + '</b><span class="s">' + f[2] + '</span><span class="st' + (st.ok ? ' ok' : '') + '">' + st.t + '</span></button>'; }).join('');
@@ -227,6 +229,7 @@ function draw(){
   else if (FORM === 'labor') drawLabor();
   else if (FORM === 'payslip') drawPayslip();
   else if (FORM === 'contract') drawContract();
+  else if (FORM === 'bizev') drawBz();
   else if (EDK[FORM]) drawSafe();
   else if (FORM) { $('tb').innerHTML = '<div class="stop"><button id="fclose">닫기</button></div><div class="note" style="margin-bottom:10px">' + ({
     moni: '2026 하반기 학부모 모니터링(상·하반기 각 1회) — 설문지를 인쇄해 받고, 결과보고서에 정리합니다. 화면에 바로 적는 서식은 다음 차례에 만듭니다.',
@@ -324,6 +327,26 @@ async function meetAuto(v, mid, marks, texts){
     if (add('decision', '[제공인력 인권보장] 부당행위가 생기면', RIGHTS_TEXT.decision)) n++;
     if (add('plan', '[제공인력 인권보장] 해마다', RIGHTS_TEXT.plan)) n++;
     if (n) done.push('제공인력 인권보장 교육');
+  }
+  // ④ 고충처리 (B1.2 ②③ · 2026-12-16 은정님) — 2026년 4분기
+  if (Y === 2026 && Q === 4) {
+    let n = 0;
+    if (add('content', '[고충처리] 치료사 건의', '[고충처리] 치료사 건의 — 오전에 이용 아동이 적어 9:50 한 타임을 마친 뒤 오후 수업까지 기다리는 것이 힘듦')) n++;
+    if (add('decision', '[고충처리] 오전 시간대', '[고충처리] 오전 시간대 아동 모집에 힘쓰기로 하고, 결과를 치료사에게 안내함')) n++;
+    if (n) done.push('치료사 고충 처리');
+  }
+  // ⑤ 사업평가 (C1.1 ② · 2026-12-16 은정님) — 4분기 · 그해 사업평가 결과보고서를 저장했으면
+  if (Q === 4) {
+    if (!BZ || BZ.y !== Y) await loadBz();
+    const d = BZ && BZ.row ? BZ.row.data || {} : null;
+    if (d) {
+      const mk = '[사업평가] ' + Y + '년 사업평가', cut = t => { t = String(t || '').trim(); return t.length > 700 ? t.slice(0, 700) + ' …' : t; };
+      let n = 0;
+      if (add('content', mk, mk + ' — 사업평가 결과보고서 공유\n· 추진실적\n' + cut(d.perf) + (String(d.result || '').trim() ? '\n· 추진성과\n' + cut(d.result) : '') + (String(d.weak || '').trim() ? '\n· 미흡한 점\n' + cut(d.weak) : ''))) n++;
+      if (add('decision', '[사업평가] 향후 추진계획', '[사업평가] 향후 추진계획\n' + cut(d.plan))) n++;
+      if (add('plan', '[사업평가] 분석 결과', '[사업평가] 분석 결과를 ' + (Y + 1) + '년도 사업계획 수립 때 반영함')) n++;
+      if (n) done.push(Y + '년 사업평가 결과 공유');
+    }
   }
   return done;
 }
@@ -2768,6 +2791,122 @@ function printLedger(){
 }
 
 const KJ_COLS = ['담 당', '센터장'];
+/* ---------- 사업평가 결과보고서 (C1.1 ② · 양식 18호 · 2026-12-16 은정님) ----------
+   한 해에 한 장 · 표 nl_qe_bizevals (year · data jsonb · writer · updated_at)
+   추진실적은 나무링크 자료로 처음 글을 채움 (발달재활 완료 회기 · 신규 · 종결 · 정기회의 · 모니터링 · 고충) · 나머지는 처음 글을 넣어 두고 고침
+   저장하면 4분기 정기회의에 [사업평가] 안건으로 저절로 들어감 */
+let BZ = null;   // { y, row, err, v, dirty }
+const BZ_F = [['purpose', '목적', 400, 40], ['held', '일시 · 장소 · 참석자', 400, 50], ['perf', '추진실적', 2000, 110], ['result', '추진성과', 2000, 80], ['weak', '미흡한 점 (장애요인 및 해결방안)', 2000, 80], ['plan', '향후 추진계획', 2000, 70], ['budget', '소요예산', 300, 30]];
+async function loadBz(){
+  const { data, error } = await sb.from('nl_qe_bizevals').select('*').eq('year', Y).maybeSingle();
+  BZ = { y: Y, row: error ? null : (data || null), err: error ? error.message : '' };
+}
+async function bzAuto(){
+  const a = Y + '-01-01', z = Y + '-12-31', n = x => Number(x || 0).toLocaleString();
+  const [ss, th, mt, mo, wn] = await Promise.all([
+    readAll(() => sb.from('nl_sessions').select('child_id, minutes').eq('support_type_id', 2).eq('status', '완료').gte('plan_date', a).lte('plan_date', z).order('id')),
+    readAll(() => sb.from('nl_therapies').select('child_id, started_on, ended_on').eq('support_type_id', 2).order('id')),
+    sb.from('nl_case_meetings').select('meet_on').gte('meet_on', a).lte('meet_on', z),
+    sb.from('nl_qe_monitors').select('half, resp_cnt, target_cnt, result').eq('year', Y).order('half'),
+    readAll(() => sb.from('nl_work_notes').select('kind, status').in('kind', ['학부모 민원', '치료사 민원']).gte('note_date', a).lte('note_date', z).order('id'))
+  ]);
+  const L = [];
+  if (!ss.error) { const r = (ss.data || []).filter(x => x.minutes == null || x.minutes >= 40); L.push('- 발달재활서비스 이용 아동 ' + new Set(r.map(x => x.child_id)).size + '명, 제공 회기 ' + n(r.length) + '회'); }
+  if (!th.error) { const t = th.data || [], ns = new Set(t.filter(x => x.started_on && x.started_on >= a && x.started_on <= z).map(x => x.child_id)), es = new Set(t.filter(x => x.ended_on && x.ended_on >= a && x.ended_on <= z).map(x => x.child_id)); L.push('- 신규 이용 ' + ns.size + '명 · 서비스 종결 ' + es.size + '명'); }
+  if (!mt.error) L.push('- 서비스 제공 관련 정기회의 ' + (mt.data || []).length + '회 (분기마다)');
+  L.push('- 제공인력 교육 실시 (안전교육 · 인권교육 · 규정 공유 교육 · 이용자 부당행위 대응 교육)');
+  let sat = '';
+  if (!mo.error && (mo.data || []).length) {
+    L.push('- 이용자 모니터링 ' + mo.data.map(m => (m.half === 1 ? '상반기' : '하반기') + (m.resp_cnt ? ' (응답 ' + m.resp_cnt + '명' + (m.target_cnt ? ' / ' + m.target_cnt + '명' : '') + ')' : '')).join(' · '));
+    mo.data.forEach(m => { const ln = String(m.result || '').split('\n').find(l => l.indexOf('전반적') >= 0); if (ln) sat = (m.half === 1 ? '상반기 ' : '하반기 ') + ln.replace(/^[·•\-\s]+/, '').trim(); });
+  }
+  if (!wn.error) { const w = wn.data || []; L.push('- 이용자 · 제공인력 고충(불만) ' + w.length + '건 접수 · 처리 (학부모 ' + w.filter(x => x.kind === '학부모 민원').length + '건 · 치료사 ' + w.filter(x => x.kind === '치료사 민원').length + '건)'); }
+  return { perf: L.join('\n'), sat };
+}
+function bzHeld(){
+  const m = MEETS && MEETS[0] && Q === 4 ? MEETS[0] : null;
+  if (!m) return '';
+  const att = attParse(m.attendees || ''), nm = att.map(p => p.name).filter(Boolean);
+  return dotDate(m.meet_on) + (m.start_hm ? ' ' + hm(m.start_hm) + (m.end_hm ? ' ~ ' + hm(m.end_hm) : '') : '') + (m.place ? ' · ' + m.place : '') + (att.length ? '\n참석자 ' + att.length + '명 (' + nm.join(', ') + ')' : '') + '\n(' + Y + '년 ' + Q + '분기 정기회의와 함께 실시)';
+}
+async function drawBz(){
+  $('tb').innerHTML = '<div class="dim">불러오는 중…</div>';
+  if (!BZ || BZ.y !== Y || BZ.v === undefined) { if (!BZ || BZ.y !== Y) await loadBz(); }
+  if (FORM !== 'bizev') return;
+  if (BZ.err) { $('tb').innerHTML = '<div class="msg err">읽지 못했습니다. ' + esc(BZ.err) + '<br>표 nl_qe_bizevals 를 먼저 만들어야 합니다 (Claude 에게 「사업평가 표 SQL」).</div>'; return; }
+  if (!BZ.v) {
+    const d = BZ.row ? BZ.row.data || {} : null;
+    if (d) BZ.v = Object.assign({ writer: BZ.row.writer || '' }, d);
+    else {
+      const au = await bzAuto(); if (FORM !== 'bizev') return;
+      BZ.v = { writer: '',
+        purpose: Y + '년 사업 운영의 문제점을 분석하고 개선 방안을 찾아, ' + (Y + 1) + '년 사업(운영)계획 수립에 활용하고자 함',
+        held: bzHeld(),
+        perf: au.perf,
+        result: '- 나무링크로 일정 · 출석 · 기록지 · 결제 점검을 한곳에서 관리해 기록 누락과 결제 오류가 줄어듦\n- 학부모 앱으로 결석 · 보강 신청과 공지를 받아 보호자 소통이 빨라짐' + (au.sat ? '\n- 이용자 모니터링 ' + au.sat : ''),
+        weak: '- 오전 시간대 이용 아동이 적어, 치료사가 9:50 한 타임 뒤 오후까지 기다리는 공백이 생김 → 오전 이용 아동 모집에 힘씀\n- 정서 · 사회성 사전 · 사후 검사를 종이로 관리해 결과 모으기가 어려움 → ' + (Y + 1) + '년부터 나무링크 발달 기록지에 기록',
+        plan: '- 오전 시간대 홍보와 신규 아동 오전 배정 확대\n- ' + (Y + 1) + '년 상반기부터 학부모 앱으로 모니터링 설문 실시\n- 사업 분석 결과는 ' + (Y + 1) + '년도 사업계획 수립 때 반영',
+        budget: '없음' };
+      BZ.dirty = true;
+    }
+  }
+  const v = BZ.v;
+  $('tb').innerHTML = '<div class="stop"><span class="msg" id="bmsg"></span>' + (BZ.row ? '<button class="red" id="bdel">이 보고서 지우기</button>' : '') + '<button id="bauto">추진실적 숫자 다시 채우기</button><button id="bclose">닫기</button><button id="bprint">인쇄</button><button class="pri" id="bsave">' + (BZ.dirty || !BZ.row ? '저장 전' : '✓ 저장됨') + '</button></div>'
+    + '<div class="sheet">' + kjScreen() + '<h2>' + Y + '년도 사업평가 결과보고서</h2>'
+    + '<table class="st">' + BZ_F.map(f => '<tr><th style="width:18%">' + f[1] + '</th><td><textarea id="b_' + f[0] + '" maxlength="' + f[2] + '" style="min-height:' + f[3] + 'px">' + esc(v[f[0]] || '') + '</textarea></td></tr>').join('')
+    + '<tr><th>작성자</th><td><input id="b_writer" maxlength="12" value="' + esc(v.writer || '') + '" placeholder="' + esc(bzWr() || '이름') + '" style="width:160px"></td></tr></table>'
+    + '<div class="note" style="margin-top:8px">저장하면 ' + Y + '년 4분기 정기회의에 [사업평가] 안건으로 저절로 들어갑니다 (회의 서식을 다시 열 때). 아동 · 보호자 실명은 적지 말아 주세요.</div></div>';
+  const grow = el => { el.style.height = 'auto'; el.style.height = (el.scrollHeight + 4) + 'px'; };
+  const mark = () => { BZ.dirty = true; $('bsave').textContent = '저장 전'; $('bmsg').textContent = ''; };
+  BZ_F.forEach(f => { const el = $('b_' + f[0]); el.style.overflow = 'hidden'; el.style.resize = 'none'; grow(el); el.oninput = () => { grow(el); mark(); }; });
+  $('b_writer').oninput = mark;
+  $('bauto').onclick = async () => { const au = await bzAuto(); bzRead(); BZ.v.perf = au.perf; if (!BZ.v.held.trim()) BZ.v.held = bzHeld(); BZ.dirty = true; drawBz(); };
+  $('bclose').onclick = () => { if (BZ.dirty && !confirm('저장하지 않은 칸이 있습니다. 그래도 닫을까요?')) return; BZ.v = null; BZ.dirty = false; FORM = ''; draw(); };
+  $('bprint').onclick = () => { bzRead(); if (BZ.dirty && !confirm('저장하지 않은 칸이 있습니다. 화면에 적힌 그대로 인쇄할까요?')) return; printBz(); };
+  $('bsave').onclick = saveBz;
+  if ($('bdel')) $('bdel').onclick = async () => {
+    if (!confirm(Y + '년 사업평가 결과보고서를 지웁니다. 지운 뒤에는 되살릴 수 없습니다. 지울까요?')) return;
+    const { data, error } = await sb.from('nl_qe_bizevals').delete().eq('year', Y).select('year');
+    if (error || !data || !data.length) { alert('지우지 못했습니다.\n' + (error ? error.message : '지운 줄을 돌려받지 못했습니다')); return; }
+    BZ = null; FORM = ''; draw();
+  };
+}
+function bzWr(){ return (staffOn(TODAY).find(t => t.job === '행정') || {}).name || ME_NAME || ''; }
+function bzRead(){ const v = BZ.v; BZ_F.forEach(f => { v[f[0]] = $('b_' + f[0]).value; }); v.writer = $('b_writer').value; }
+async function saveBz(){
+  const b = $('bsave'); if (b.disabled) return; bzRead();
+  const v = BZ.v, say = (t, ok) => { $('bmsg').textContent = t; $('bmsg').className = 'msg ' + (ok ? 'ok' : 'err'); };
+  if (!String(v.perf || '').trim()) return say('⚠ 추진실적을 적어 주세요');
+  if (!String(v.plan || '').trim()) return say('⚠ 향후 추진계획을 적어 주세요');
+  const data = {}; BZ_F.forEach(f => { data[f[0]] = String(v[f[0]] || '').trim(); });
+  b.disabled = true; b.textContent = '저장 중…';
+  const r = await sb.from('nl_qe_bizevals').upsert({ year: Y, data, writer: String(v.writer || '').trim() || null, updated_at: new Date().toISOString() }, { onConflict: 'year' }).select('*');
+  b.disabled = false;
+  if (r.error || !r.data || !r.data.length) { b.textContent = '저장 전'; say('❌ 저장하지 못했습니다'); alert('저장하지 못했습니다.\n' + (r.error ? r.error.message : '저장된 줄을 돌려받지 못했습니다')); return; }
+  BZ.row = r.data[0]; BZ.dirty = false; b.textContent = '✓ 저장됨'; say('저장했습니다', true);
+  const card = document.querySelector('[data-f="bizev"] .st'); if (card) { card.textContent = '저장됨'; card.className = 'st ok'; }
+}
+function printBz(){
+  const v = BZ.v, o = orgInfo();
+  const wr = String(v.writer || '').trim() || bzWr() || '　　　　';
+  const H = h => '<div style="font-size:12pt;font-weight:700;margin:9px 0 3px">□ ' + h + '</div>';
+  const S = h => '<div style="font-size:10.5pt;font-weight:700;margin:5px 0 2px;padding-left:8px">○ ' + h + '</div>';
+  const P = x => '<div style="white-space:pre-wrap;padding-left:18px;line-height:1.55;font-size:10pt">' + esc(x || '') + '</div>';
+  const li = (k, x) => '<div style="padding-left:8px;line-height:1.6;font-size:10pt;display:flex"><span style="white-space:nowrap">○ ' + k + ' :&nbsp;</span><span style="white-space:pre-wrap">' + esc(x || '') + '</span></div>';
+  $('pr').innerHTML = '<div class="pp" style="font-family:\'Malgun Gothic\',\'맑은 고딕\',sans-serif;color:#111">'
+    + '<div style="border:1px solid #555;padding:7mm 9mm 5mm;min-height:240mm;box-sizing:border-box">'
+    + '<div style="display:flex;align-items:center;gap:6mm"><div style="flex:1;text-align:center"><div style="font-size:17pt;font-weight:700;letter-spacing:1px">' + Y + '년도 사업평가 결과 보고서</div>'
+    + '<div style="font-size:10pt;color:#444;margin-top:2mm">' + esc(o.org) + ' · ' + esc(o.biz) + '</div></div>' + kjHtml() + '</div>'
+    + H('추진개요') + li('목적', v.purpose) + li('일시 · 장소 · 참석자', v.held)
+    + H('주요내용') + S('추진실적 (' + Y + '. 1 ~ ' + Y + '. 12)') + P(v.perf) + S('추진성과') + P(v.result) + S('미흡한 점 (장애요인 및 해결방안)') + P(v.weak) + S('향후 추진계획') + P(v.plan)
+    + H('소요예산') + P(v.budget)
+    + '<div style="text-align:right;margin-top:6mm;font-size:11pt">작성자 : ' + esc(wr) + '　　　(서명)</div>'
+    + '<div style="font-size:9.5pt;color:#333;margin-top:3mm">[붙임] 사업평가회의(4분기 정기회의) 참석자 명단(서명) 및 사진</div>'
+    + '<div style="text-align:center;margin-top:4mm"><img src="img/nl-logo.png" alt="" style="height:20px"></div>'
+    + '</div></div>';
+  const tt = document.title; document.title = Y + ' 사업평가 결과보고서';
+  setTimeout(() => { window.print(); document.title = tt; }, 150);
+}
 function kjHtml(){ return '<table class="kj"><tr><td rowspan="2" class="kl">결<br><br>재</td>' + KJ_COLS.map(c => '<td>' + c + '</td>').join('') + '</tr><tr class="s">' + KJ_COLS.map(() => '<td></td>').join('') + '</tr></table>'; }
 function kjScreen(){ return '<table class="skj"><tr><td rowspan="2" class="kl">결<br>재</td>' + KJ_COLS.map(c => '<td>' + c + '</td>').join('') + '</tr><tr class="s">' + KJ_COLS.map(() => '<td></td>').join('') + '</tr></table>'; }
 
