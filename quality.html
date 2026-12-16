@@ -2211,7 +2211,7 @@ async function loadHealth(){
   // 프리랜서(위탁)는 노무관리 대상 아님 — FAQ Q5 · 건강진단서 확인 안 함 (2026-12-16 은정님) · 계약 형태는 원장 계정만 읽힘
   let fr = {};
   try { const r = await sb.from('nl_th_contract').select('therapist_id, contract_type'); (r.data || []).forEach(x => { if (x.contract_type === '프리랜서') fr[x.therapist_id] = true; }); } catch (e) {}
-  HL = { y: Y, rows: error ? [] : (data || []), err: error ? error.message : '', ed: HL && HL.y === Y ? HL.ed : null, dirty: false, fr };
+  HL = { y: Y, rows: error ? [] : (data || []), err: error ? error.message : '', ed: HL && HL.y === Y ? HL.ed : null, dirty: false, fr, up: HL && HL.y === Y ? (HL.up || []) : [] };
 }
 function hlRoster(){ return safeRoster(); }
 function hlFree(t){ return !!(HL && HL.fr && HL.fr[t.id]); }
@@ -2260,6 +2260,7 @@ async function drawHealth(){
       + '<label style="display:inline-block;border:1px solid #C9A27E;color:#B07A4A;border-radius:8px;padding:4px 12px;cursor:pointer;font-size:13px">' + (ed.file_path ? '사진 바꾸기' : '사진 고르기') + '<input type="file" id="hl_file" accept="image/*" style="display:none"></label><span class="note" id="hl_fn"></span></div>'
       + '<div class="row" style="gap:8px;margin-top:10px">' + (ed.id ? '<button class="red" id="hl_del">이 줄 지우기</button>' : '') + '<button id="hl_cancel">그만</button><button class="pri" id="hl_save">저장</button></div></div>';
   }
+  if (!ed) h += hlUpHtml();
   h += '<table class="lt">' + hlRows(false) + '</table>'
     + '<div class="note" style="margin-top:8px">센터장 · 행정 · 프리랜서(위탁 · FAQ Q5 — 노무관리 대상 아님)는 명단에만 보이고 비율 셈에서 빠집니다. 계약 형태는 원장 계정에서만 읽혀, 행정 계정에서는 프리랜서도 셉니다. 운영규정 제22조는 「연 1회」라 규정을 지키려면 해마다 받아 두세요.</div>';
   $('tb').innerHTML = h;
@@ -2268,7 +2269,7 @@ async function drawHealth(){
   document.querySelectorAll('.hlview').forEach(b => b.onclick = async () => { const u = await phUrl(b.dataset.p); if (u) window.open(u, '_blank'); else alert('사진을 열지 못했습니다.'); });
   document.querySelectorAll('.hlnew').forEach(b => b.onclick = () => { if (!hlLeave()) return; HL.ed = { staff_id: Number(b.dataset.s) }; HL.dirty = false; drawHealth(); });
   document.querySelectorAll('.hled').forEach(b => b.onclick = () => { if (!hlLeave()) return; const r = HL.rows.find(x => String(x.id) === b.dataset.id); HL.ed = Object.assign({}, r); HL.dirty = false; drawHealth(); });
-  if (!ed) return;
+  if (!ed) { hlUpBind(); return; }
   let file = null;
   ['hl_on', 'hl_org', 'hl_me'].forEach(id => $(id).addEventListener('input', () => { HL.dirty = true; }));
   $('hl_file').onchange = () => { file = $('hl_file').files[0] || null; $('hl_fn').textContent = file ? file.name : ''; if (file) HL.dirty = true; };
@@ -2301,6 +2302,116 @@ async function drawHealth(){
       b.disabled = false; b.textContent = '저장'; alert('저장하지 못했습니다.\n' + (e.message || e)); return;
     }
     HL.ed = null; HL.dirty = false; await loadHealth(); drawHealth(); };
+}
+/* 진단서 파일 올리기 · 저절로 읽기 (2026-12-16 은정님)
+   PDF = 글자를 읽음 (글자가 없으면 그림으로 바꿔 글자 인식) · 사진 = 한글 글자 인식(tesseract)
+   성명 → 명단 선생님 · 검진일 · 검진기관만 뽑음 (주민번호 등은 화면에 안 옮김) · 저장은 첫 쪽을 JPEG 로 */
+let TESS = null;
+async function hlTess(){
+  if (TESS) return TESS;
+  await new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js'; sc.onload = ok; sc.onerror = () => no(new Error('글자 인식 도구를 불러오지 못했습니다')); document.head.appendChild(sc); });
+  TESS = window.Tesseract; return TESS;
+}
+function hlParse(text){
+  const raw = String(text || ''), flat = raw.replace(/[ \t ]+/g, ' '), nos = raw.replace(/\s+/g, '');
+  const ro = hlRoster().filter(t => t.name && !leftIn(t));
+  const hit = ro.filter(t => nos.indexOf(String(t.name).replace(/\s+/g, '')) >= 0);
+  const dre = /(20\d{2})\s*[.\-/년]\s*(\d{1,2})\s*[.\-/월]\s*(\d{1,2})/g, okd = (y, m, d) => { const v = y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0'); return (Number(m) >= 1 && Number(m) <= 12 && Number(d) >= 1 && Number(d) <= 31 && v >= '2015-01-01' && v <= TODAY) ? v : ''; };
+  let on = '';
+  const kw = flat.search(/(검진|수검)\s*(일|일자|날짜)/);
+  if (kw >= 0) { const seg = flat.slice(kw, kw + 60); let m; dre.lastIndex = 0; while ((m = dre.exec(seg))) { on = okd(m[1], m[2], m[3]); if (on) break; } }
+  if (!on) { const all = []; let m; dre.lastIndex = 0; while ((m = dre.exec(flat))) { const v = okd(m[1], m[2], m[3]); if (v) all.push(v); } if (all.length) on = all.sort()[0]; }
+  let org = '';
+  const ok = flat.match(/검진\s*기관\s*(?:명|명칭)?\s*[:：]?\s*([^\n]{2,40})/);
+  if (ok) { const t = ok[1].match(/[가-힣A-Za-z0-9()]+(?:병원|의원|의료원|센터|클리닉|의료재단|건강관리협회[가-힣]*|검진원)/); org = t ? t[0] : ''; }
+  if (!org) { const t = flat.match(/[가-힣()]{2,20}(?:병원|의원|의료원|건강검진센터|검진센터|건강관리협회[가-힣 ]{0,8}지부)/); org = t ? t[0].trim() : ''; }
+  return { sid: hit.length === 1 ? Number(hit[0].id) : null, on, org: org.slice(0, 60) };
+}
+async function hlCanvasBlob(c){ return new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('그림으로 바꾸지 못했습니다')), 'image/jpeg', 0.82)); }
+async function hlReadOne(u){
+  const f = u.file, isPdf = /pdf/i.test(f.type) || /\.pdf$/i.test(f.name);
+  let text = '', img = null;
+  if (isPdf) {
+    const pdfjs = await psPdfjs(), buf = new Uint8Array(await f.arrayBuffer());
+    const doc = await pdfjs.getDocument({ data: buf, cMapUrl: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/cmaps/', cMapPacked: true, standardFontDataUrl: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/standard_fonts/' }).promise;
+    for (let i = 1; i <= Math.min(doc.numPages, 3); i++) { const pg = await doc.getPage(i), tc = await pg.getTextContent(); text += tc.items.map(x => x.str + (x.hasEOL ? '\n' : ' ')).join('') + '\n'; }
+    const pg = await doc.getPage(1), vp0 = pg.getViewport({ scale: 1 }), sc = Math.min(2.5, 1600 / Math.max(vp0.width, vp0.height)), vp = pg.getViewport({ scale: sc });
+    const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+    const cx = c.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, c.width, c.height);
+    await pg.render({ canvasContext: cx, viewport: vp }).promise;
+    u.blob = await hlCanvasBlob(c); img = c;
+  } else {
+    u.blob = await shrinkImg(f); img = u.blob;
+  }
+  if (text.replace(/\s/g, '').length < 20) {
+    u.st = '글자 인식 중…'; hlUpDraw();
+    const T = await hlTess(), r = await T.recognize(img, 'kor');
+    text = (r && r.data && r.data.text) || '';
+  }
+  const p = hlParse(text); u.sid = p.sid; u.on = p.on; u.org = p.org;
+  u.st = (p.sid && p.on) ? '읽음' : '확인 필요';
+}
+function hlUpHtml(){
+  const L = HL.up || [];
+  const ro = hlRoster().filter(t => !leftIn(t));
+  let h = '<div class="sheet" style="margin-bottom:12px"><b style="font-size:14px">진단서 파일 올리기</b> <span class="note">PDF · 사진 · 여러 개 한꺼번에 — 성명 · 검진일 · 검진기관을 저절로 읽습니다</span>'
+    + '<label id="hl_drop" style="display:block;margin-top:8px;border:2px dashed #C9A27E;border-radius:10px;padding:18px;text-align:center;color:#B07A4A;cursor:pointer;background:#FBF7F2">여기에 끌어다 놓거나 눌러서 고르기<input type="file" id="hl_files" accept="image/*,application/pdf,.pdf" multiple style="display:none"></label>';
+  if (L.length) {
+    h += '<table class="lt" style="margin-top:10px"><tr><th>파일</th><th style="width:150px">선생님</th><th style="width:160px">검진일</th><th>검진기관</th><th style="width:90px">상태</th><th style="width:40px"></th></tr>'
+      + L.map((u, i) => { const bad = u.st === '확인 필요' || (!u.busy && (!u.sid || !u.on)), red = 'style="background:#FCEFEA"';
+        return '<tr><td style="font-size:12px;word-break:break-all">' + esc(u.file.name) + '</td>'
+          + '<td ' + (!u.busy && !u.sid ? red : '') + '><select data-hu="' + i + '" data-k="sid"' + (u.busy ? ' disabled' : '') + '><option value="">— 고르기</option>' + ro.map(t => '<option value="' + t.id + '"' + (Number(u.sid) === Number(t.id) ? ' selected' : '') + '>' + esc(t.name) + '</option>').join('') + '</select></td>'
+          + '<td ' + (!u.busy && !u.on ? red : '') + '><input type="date" data-hu="' + i + '" data-k="on" value="' + esc(u.on || '') + '" max="' + TODAY + '"' + (u.busy ? ' disabled' : '') + ' style="width:150px"></td>'
+          + '<td><input data-hu="' + i + '" data-k="org" maxlength="60" value="' + esc(u.org || '') + '"' + (u.busy ? ' disabled' : '') + '></td>'
+          + '<td style="font-size:12px;color:' + (u.st === '읽음' || u.st === '저장함' ? '#27500A' : bad ? '#c62828' : '#8A817A') + '">' + esc(u.st || '') + '</td>'
+          + '<td>' + (u.busy || u.st === '저장함' ? '' : '<button data-hx="' + i + '" title="빼기">✕</button>') + '</td></tr>'; }).join('') + '</table>'
+      + '<div class="row" style="gap:8px;margin-top:8px;justify-content:flex-end"><span class="msg" id="hl_umsg"></span><button id="hl_uclear">그만</button><button class="pri" id="hl_usave">모두 저장</button></div>';
+  }
+  return h + '</div>';
+}
+function hlUpDraw(){ const box = $('hl_drop') ? $('hl_drop').closest('.sheet') : null; if (!box) return; const t = document.createElement('div'); t.innerHTML = hlUpHtml(); box.replaceWith(t.firstChild); hlUpBind(); }
+async function hlUpAdd(files){
+  HL.up = HL.up || [];
+  const add = [...files].filter(f => /^image\//.test(f.type) || /pdf/i.test(f.type) || /\.pdf$/i.test(f.name)).map(f => ({ file: f, st: '읽는 중…', busy: true }));
+  if (!add.length) { alert('PDF 또는 사진 파일만 올릴 수 있습니다.'); return; }
+  HL.up.push(...add); HL.dirty = true; hlUpDraw();
+  for (const u of add) {
+    try { await hlReadOne(u); } catch (e) { u.st = '확인 필요'; u.err = e.message || String(e); if (!u.blob && /^image\//.test(u.file.type)) { try { u.blob = await shrinkImg(u.file); } catch (e2) {} } }
+    u.busy = false; hlUpDraw();
+  }
+}
+function hlUpBind(){
+  const inp = $('hl_files'), drop = $('hl_drop'); if (!inp) return;
+  inp.onchange = () => { const fs = inp.files; if (fs && fs.length) hlUpAdd(fs); inp.value = ''; };
+  drop.ondragover = e => { e.preventDefault(); drop.style.background = '#F3E7D8'; };
+  drop.ondragleave = () => { drop.style.background = '#FBF7F2'; };
+  drop.ondrop = e => { e.preventDefault(); drop.style.background = '#FBF7F2'; if (e.dataTransfer.files.length) hlUpAdd(e.dataTransfer.files); };
+  document.querySelectorAll('[data-hu]').forEach(el => el.onchange = () => { const u = HL.up[Number(el.dataset.hu)]; if (!u) return; const k = el.dataset.k; u[k] = k === 'sid' ? (el.value ? Number(el.value) : null) : el.value.trim(); if (u.sid && u.on) u.st = '읽음'; hlUpDraw(); });
+  document.querySelectorAll('[data-hx]').forEach(b => b.onclick = () => { HL.up.splice(Number(b.dataset.hx), 1); if (!HL.up.length) HL.dirty = false; hlUpDraw(); });
+  if ($('hl_uclear')) $('hl_uclear').onclick = () => { if (HL.up.some(u => u.st !== '저장함') && !confirm('올린 파일을 저장하지 않고 비울까요?')) return; HL.up = []; HL.dirty = false; hlUpDraw(); };
+  if ($('hl_usave')) $('hl_usave').onclick = async () => {
+    const L = HL.up.filter(u => u.st !== '저장함');
+    if (L.some(u => u.busy)) { alert('아직 읽는 중인 파일이 있습니다. 잠시 뒤 눌러 주세요.'); return; }
+    const bad = L.filter(u => !u.sid || !u.on || u.on > TODAY || u.on < '2015-01-01' || !u.blob);
+    if (bad.length) { alert('선생님 · 검진일이 빈(또는 틀린) 줄이 ' + bad.length + '개 있습니다. 빨간 칸을 채우거나 ✕로 빼 주세요.'); return; }
+    if (!L.length) return;
+    const b = $('hl_usave'); b.disabled = true; b.textContent = '저장 중…';
+    let ok = 0, fail = [];
+    for (const u of L) {
+      let path = null;
+      try {
+        path = 'health/' + u.on.slice(0, 4) + '/' + u.sid + '-' + Date.now() + '.jpg';
+        const up = await sb.storage.from(PHOTO_BUCKET).upload(path, u.blob, { contentType: 'image/jpeg' }); if (up.error) throw up.error;
+        const r = await sb.from('nl_qe_health').insert({ created_by: ME_ID, staff_id: u.sid, exam_on: u.on, org: u.org || null, memo: null, file_path: path, updated_at: new Date().toISOString() }).select('id');
+        if (r.error || !r.data || !r.data.length) throw (r.error || new Error('권한을 확인해 주세요'));
+        u.st = '저장함'; ok++;
+      } catch (e) { if (path) await sb.storage.from(PHOTO_BUCKET).remove([path]); u.st = '확인 필요'; fail.push(u.file.name + ' — ' + (e.message || e)); }
+    }
+    await loadHealth();
+    HL.up = HL.up.filter(u => u.st !== '저장함'); HL.dirty = HL.up.length > 0;
+    drawHealth();
+    if (fail.length) alert(ok + '개 저장 · ' + fail.length + '개 못 함\n' + fail.join('\n'));
+  };
 }
 function printHealth(){
   const w = wrGet('health'), c = hlCount();
