@@ -2293,7 +2293,8 @@ function kcMinPay(d, y){ const h = kcHours(d), r = kcMin(y); return h.w && r ? M
 function kcNum(v){ return Number(String(v || '').replace(/[^\d]/g, '')) || 0; }
 function kcPer(r){ const a = r ? String(r.started_on || '').slice(2, 7).replace('-', '.') : '', b = r && r.contract_end ? String(r.contract_end).slice(2, 7).replace('-', '.') : ''; return a ? a + ' ~ ' + b : '기간 미정'; }
 function kcBtns(rates){
-  const ks = kcKinds(CT && CT.ct && CT.ct.contract_type); if (!ks.length) return '';
+  const ks = kcKinds(CT && CT.ct && CT.ct.contract_type);
+  if (!ks.length) return '<button type="button" class="ctsm" data-kc="none" style="margin-left:0;background:#fff59d;border-color:#e8c400;">계약서 · 계약 형태를 먼저 정해 주세요</button>';
   const p = kcPer(rates[0]);
   return ks.map(k => '<button type="button" class="ctsm kcbtn" data-kc="' + k + '" style="margin-left:0;background:#FBF5EE;border-color:#C9A27E;">계약서 (' + (k === 'labor' ? '근로' : '프리') + ') · ' + esc(p) + '</button>').join('');
 }
@@ -2556,6 +2557,7 @@ function drawCard(){
     const gb = ev.target.closest('[data-gtt]');
     if (gb) { CT_GTT = Number(gb.dataset.gtt); drawCard(); return; }
     const kb = ev.target.closest('[data-kc]');
+    if (kb && kb.dataset.kc === 'none') { alert('계약 형태(프리랜서 · 근로+프리랜서 · 근로기본회기+수당)를 정해야 계약서가 열립니다.\n「수정」 창에서 계약 형태를 고르고 저장해 주세요.'); openCardEdit(); return; }
     if (kb) { if (KC && KC.dirty && !confirm('저장하지 않은 계약서가 있습니다. 넘어갈까요?')) return; kcOpen(kb.dataset.kc); return; }
     if (ev.target.closest('#ctEditBtn')) openCardEdit();
   };
