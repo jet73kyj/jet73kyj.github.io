@@ -1110,7 +1110,7 @@ function printEmer(){
    표 nl_qe_safety (kind 안전/직무/인권/규정 · staff_id · course · org · hours · done_on · memo) · 잠금 8 · 19번
    명단 = 그해에 근무한 직원 (STAFF · 업무 계정 11 · 19 뺌 · 그해 전에 퇴사한 사람 · 그해 뒤 입사자 뺌)
    직무 = 사람마다 시간 합 10시간 이상이면 이수 (법정의무교육은 넣지 않음)
-   매일 점검 39 「품질평가 - ○○교육 …」은 서버 nl_qe_edu_missing (안전 · 인권 · 규정 4/1 · 직무 10/1 · 입사자 30일 뒤) */
+   매일 점검 39 「품질평가 - ○○교육 …」은 서버 nl_qe_edu_missing (안전 · 인권 = 사람마다 4/1 · 입사자 30일 뒤 / 규정 = 그해 결과보고서가 4/1까지 없으면 한 줄 · 2026-12-16) */
 const EDK = { safe: '안전', shr: '인권', srule: '규정', sjob: '직무', ssup: '치료지원', sdev: '발달재활', slaw: '법정' };   // 직무는 명단만 · 매일 점검 없음 (2026-12-15 은정님)
 const EDU = {
   '안전': { t: '안전교육', doc: '안전교육 이수 명단', rule: 'A1.3 · 직원 90% 이상 참석 · 결과보고서(9호) · 서명 · 사진', pct: 90,
@@ -1385,7 +1385,7 @@ async function drawRule(){
     + (ed.id ? '<button class="red" id="rsdel">이 보고서 지우기</button>' : '') + '<button id="rsprint">인쇄</button><button class="pri" id="rssave">' + (RS.dirty || !ed.id ? '저장 전' : '✓ 저장됨') + '</button>'
     + '<button id="fclose">닫기</button></div>'
     + (RS.err ? '<div class="err">읽지 못했습니다. ' + esc(RS.err) + '</div>' : '')
-    + (miss.length ? '<div class="note" style="margin-bottom:8px;color:#c62828">아직 참석 안 한 직원 — ' + miss.map(t => esc(t.job + ' ' + t.name)).join(', ') + ' (4월 1일부터 매일 점검에 뜹니다 · 입사자는 입사 30일 뒤부터)</div>' : '');
+    + (miss.length ? '<div class="note" style="margin-bottom:8px;color:#c62828">아직 참석 안 한 직원 — ' + miss.map(t => esc(t.job + ' ' + t.name)).join(', ') + ' (참고 · 규정 공유는 기관이 해마다 1회 하면 됩니다 · 매일 점검은 4월 1일까지 그해 결과보고서가 없을 때만 뜹니다)</div>' : '');
   {
     RS.slots = Math.max(RS.slots || 8, Math.ceil(ed.att.length / 2) * 2, 8);
     const ph = ed.id ? (TASKS.ph['rule_' + ed.id] || []) : [];
