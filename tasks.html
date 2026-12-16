@@ -282,7 +282,7 @@ function noteDraft(){
   if (n) {
     return $('wcontent').value !== (n.content || '') || $('wimprove').value !== (n.improve || '')
         || $('wresult').value !== (n.result || '') || $('wkind').value !== n.kind
-        || $('wtime').value !== hm(n.note_time) || $('wchild').value !== (n.child_id == null ? '' : String(n.child_id));
+        || $('wdate').value !== n.note_date || $('wtime').value !== hm(n.note_time) || $('wchild').value !== (n.child_id == null ? '' : String(n.child_id));
   }
   return ['wcontent', 'wimprove', 'wresult'].some(id => $(id).value.trim());
 }
@@ -394,6 +394,7 @@ function formHtml(){
   return '<div class="nf" style="background:#FBF7F2;border:1px solid var(--camB);border-radius:10px;padding:10px 12px;margin:6px 0 4px">'
      + '<div style="grid-column:1/-1;font-size:13px;font-weight:600;color:#7E5530">' + (ed ? '업무일지 고치기' : t ? '업무일지 · ' + esc(t.title) : '추가 업무') + '</div>'
      + '<div><label>갈래</label><select id="wkind">' + KINDS.map(k => '<option' + (kind === k ? ' selected' : '') + '>' + k + '</option>').join('') + '</select></div>'
+     + '<div><label>날짜 (민원은 접수일)</label><input type="date" id="wdate" max="' + today() + '" value="' + esc(ed ? ed.note_date : DAY) + '" style="width:150px"></div>'
      + '<div><label>시각</label><input type="time" id="wtime" value="' + (ed ? hm(ed.note_time) : nowHm()) + '"></div>'
      // 아동 표를 못 보는 계정(홍보)은 아동 칸을 감춤 — 칸은 숨긴 채 남겨 저장 셈은 그대로 (2026-10-10)
      + '<div style="position:relative' + (KIDS.length ? '' : ';display:none') + '"><label>아동 (이름을 치면 목록이 나옵니다 · 없으면 비움)</label>'
@@ -818,12 +819,15 @@ function bind(){
       if (hit.length === 1) $('wchild').value = hit[0].id;
       else { wmsg(hit.length ? '⚠ 같은 이름이 ' + hit.length + '명 — 목록에서 골라 주세요' : '⚠ 목록에서 아동을 골라 주세요', false); $('wkidq').focus(); return; }
     }
+    const wd = $('wdate').value;
+    if (!wd) { wmsg('⚠ 날짜를 적어 주세요', false); $('wdate').focus(); return; }
+    if (wd > today()) { wmsg('⚠ 앞날은 적을 수 없습니다', false); $('wdate').focus(); return; }
     const cv = $('wchild').value.trim();
-    const row = { kind: $('wkind').value, note_time: $('wtime').value || null, child_id: cv ? Number(cv) : null,
+    const row = { note_date: wd, kind: $('wkind').value, note_time: $('wtime').value || null, child_id: cv ? Number(cv) : null,
                   content: content, improve: $('wimprove').value.trim() || null, result: $('wresult').value.trim() || null };
     b.disabled = true; b.textContent = '저장 중…';
     const q = FORM.note ? sb.from('nl_work_notes').update(row).eq('id', FORM.note).select('id')
-                        : sb.from('nl_work_notes').insert(Object.assign({ note_date: DAY, staff_id: ME_ID, task_id: FORM.task === 'free' ? null : FORM.task }, row)).select('id');
+                        : sb.from('nl_work_notes').insert(Object.assign({ staff_id: ME_ID, task_id: FORM.task === 'free' ? null : FORM.task }, row)).select('id');
     const { data, error } = await q;
     if (error || !data || !data.length) {
       b.disabled = false; b.textContent = FORM.note ? '고친 것 저장' : '저장';
@@ -833,7 +837,8 @@ function bind(){
     }
     const was = FORM.note; FORM = null;
     msg(was ? '✓ 고친 것을 저장했습니다' : '✓ 업무일지를 저장했습니다', true);
-    await load(); msg(was ? '✓ 고친 것을 저장했습니다' : '✓ 업무일지를 저장했습니다', true);
+    const okt = (was ? '✓ 고친 것을 저장했습니다' : '✓ 업무일지를 저장했습니다') + (wd !== DAY ? ' — ' + Number(wd.slice(5, 7)) + '월 ' + Number(wd.slice(8)) + '일 칸에 들어갔습니다' : '');
+    await load(); msg(okt, true);
   };
   if (NMSG) { wmsg(NMSG.t, NMSG.ok); NMSG = null; }
   document.querySelectorAll('button[data-ndel]').forEach(b => b.onclick = async () => {
