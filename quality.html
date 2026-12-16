@@ -85,6 +85,7 @@
   .fc b { display:block; font-size:14px; } .fc .s { display:block; font-size:12px; color:var(--dim); margin-top:2px; }
   .fc .st { display:inline-block; margin-top:8px; font-size:12px; padding:1px 8px; border-radius:6px; background:#F1EFE8; color:#5F5E5A; }
   .fc .st.ok { background:#EAF3DE; color:#27500A; }
+  .fc.done { border-color:#A9CF85; background:#F6FAF1; } .fc .dn { display:inline-block; margin-left:6px; padding:2px 8px; border-radius:10px; background:#3B7A1E; color:#fff; font-size:12px; font-weight:600; }
   table.lt .ftag { display:inline-block; font-size:11px; font-weight:600; padding:0 7px; border-radius:6px; background:#F8F1E8; color:#B07A4A; border:1px solid #E6D3BF; }
   .fc .ftag { display:inline-block; font-size:11px; font-weight:600; padding:0 7px; margin-right:6px; border-radius:6px; background:#F8F1E8; color:#B07A4A; border:1px solid #E6D3BF; vertical-align:1px; }
   table.mat td.ok { color:#27500A; background:#F3F8EC; text-align:center; } table.mat td.no { color:#c62828; text-align:center; } table.mat th { font-size:12px; font-weight:600; line-height:1.3; }
@@ -205,7 +206,7 @@ function draw(){
   if (FORM !== 'bizev' && typeof BZ !== 'undefined' && BZ) BZ.dirty = false;
   const cards = FS.map(f => { const st = formState(f[0]);
     const tag = f[0] === 'contract' ? cnTag() : f[4];
-    return '<button class="fc' + (FORM === f[0] ? ' on' : '') + '" data-f="' + f[0] + '"><b>' + (tag ? '<span class="ftag">' + tag + '</span>' : '') + f[1] + '</b><span class="s">' + f[2] + '</span><span class="st' + (st.ok ? ' ok' : '') + '">' + st.t + '</span></button>'; }).join('');
+    return '<button class="fc' + (FORM === f[0] ? ' on' : '') + (cardDone(f[0], st) ? ' done' : '') + '" data-f="' + f[0] + '"><b>' + (tag ? '<span class="ftag">' + tag + '</span>' : '') + f[1] + '</b><span class="s">' + f[2] + '</span><span class="st' + (st.ok ? ' ok' : '') + '">' + st.t + '</span>' + (cardDone(f[0], st) ? '<span class="dn">✓ 완료</span>' : '') + '</button>'; }).join('');
   $('body').innerHTML =
     '<div class="card"><div class="row" style="justify-content:space-between">'
     + '<div class="row"><button id="pv">‹</button><span class="per">' + Y + '년 ' + Q + '분기</span><button id="nx">›</button></div>'
@@ -238,7 +239,48 @@ function draw(){
     edu: '규정 공유(해마다 1회) · 안전교육(참석 90% 이상) · 인권교육(참석 80% 이상) — 결과보고서와 참석자 서명 명부를 인쇄합니다. 화면에 바로 적는 서식은 다음 차례에 만듭니다.',
     emo: '3개월(또는 10회) 넘게 다닌 아동의 정서 안정 · 사회성 사전 · 사후 검사 결과를 정리합니다. 결과는 실제 검사 결과지대로만 적습니다. 화면에 바로 적는 서식은 다음 차례에 만듭니다.'
   })[FORM] + '</div>' + printBox(); bindPrintBox(); $('fclose').onclick = () => { FORM = ''; draw(); }; }
+  cardPrefetch();
 }
+/* 카드 완료 딱지 (2026-12-16 은정님) — 할 일을 다 하면 「✓ 완료」
+   분기를 열 때 카드 자료를 미리 읽어 「열어서 확인」 대신 실제 상태 · 나무링크 저절로 카드는 인쇄하면 완료 (nl_qe_tasks code pr_카드) */
+const AUTO_CARDS = ['emer', 'ledger', 'endck', 'plck'];
+function prDone(k){ return TASKS && TASKS.y === Y && TASKS.m && TASKS.m['pr_' + k] && TASKS.m['pr_' + k].done_on ? TASKS.m['pr_' + k].done_on : ''; }
+function cardDone(k, st){ if (AUTO_CARDS.indexOf(k) >= 0) return !!prDone(k); return !!(st && st.ok); }
+let CARD_PF = '';
+async function cardPrefetch(){
+  const key = Y + '-' + Q; if (CARD_PF === key) { cardChips(); return; } CARD_PF = key;
+  const ks = FORMS.filter(f => !f[3] || f[3].indexOf(Q) >= 0).map(f => f[0]), y = Y;
+  const job = [];
+  const need = (f, cond) => { if (cond) job.push(Promise.resolve().then(f).catch(() => {})); };
+  need(loadTasks, !TASKS || TASKS.y !== Y);
+  need(loadSafe, ks.some(k => EDK[k]) && (!SAFE || SAFE.y !== Y));
+  need(loadHealth, ks.indexOf('health') >= 0 && (!HL || HL.y !== Y));
+  need(loadLabor, ks.indexOf('labor') >= 0 && (!LB || LB.y !== Y));
+  need(loadBz, ks.indexOf('bizev') >= 0 && (!BZ || BZ.y !== Y));
+  need(loadPayslip, ks.indexOf('payslip') >= 0 && ME_ID === 8 && (!PS || PS.y !== Y));
+  need(loadContracts, ks.indexOf('contract') >= 0 && ME_ID === 8 && (!CN || CN.y !== Y));
+  if (job.length) await Promise.all(job);
+  if (Y + '-' + Q !== key || y !== Y) return;
+  cardChips();
+}
+function cardChips(){
+  document.querySelectorAll('.fc[data-f]').forEach(b => { const k = b.dataset.f, st = formState(k), el = b.querySelector('.st');
+    if (el) { el.textContent = st.t + (AUTO_CARDS.indexOf(k) >= 0 && prDone(k) ? ' · 인쇄 ' + prDone(k).slice(5).replace('-', '/') : ''); el.classList.toggle('ok', st.ok); }
+    const d = cardDone(k, st); b.classList.toggle('done', d);
+    let dn = b.querySelector('.dn'); if (d && !dn) { dn = document.createElement('span'); dn.className = 'dn'; dn.textContent = '✓ 완료'; b.appendChild(dn); } else if (!d && dn) dn.remove(); });
+}
+// 인쇄하면 그 카드에 「인쇄함」 표시 (나무링크 저절로 카드의 완료 딱지)
+(function(){ const op = window.print.bind(window);
+  window.print = function(){ const k = FORM; try { if (k && AUTO_CARDS.indexOf(k) >= 0) markPrinted(k); } catch (e) {} return op(); }; })();
+async function markPrinted(k){
+  const c = 'pr_' + k;
+  if (!TASKS || TASKS.y !== Y) await loadTasks();
+  if (!TASKS.m[c]) { const { error } = await sb.from('nl_qe_tasks').insert({ year: Y, code: c }).select('id'); if (error) return; await loadTasks(); }
+  const r = TASKS.m[c]; if (!r || r.done_on === TODAY) return;
+  await sb.from('nl_qe_tasks').update({ done_on: TODAY, done_by: ME_ID, updated_at: new Date().toISOString() }).eq('id', r.id).select('id');
+  await loadTasks(); cardChips();
+}
+
 
 /* ---------- ① 정기회의 — 서식 한 장 ---------- */
 async function startSheet(){
