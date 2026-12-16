@@ -151,7 +151,7 @@ const KEY_ = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZ
 const sb = window.supabase.createClient(URL_, KEY_, { auth: { storage: nlStore, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
 const $ = id => document.getElementById(id);
 const CAN_SEE = [8, 19];
-const FORMS = [['meet', '정기회의 결과보고서', 'C3.2 · 분기 1회'], ['moni', '모니터링 결과보고서', 'C3.3 · 2 · 4분기', [2, 4]], ['edu', '교육 결과보고서', 'A1 · C3.4 · 1분기(2월 정리)', [1]], ['emo', '정서·사회성 정리', 'D4.1 · 4분기', [4]], ['emer', '비상연락체계', 'A1.3 · 1분기 (직원 저절로)', [1]], ['safe', '안전교육 명단', 'A1.3 · 1분기 · 참석 90%', [1]], ['shr', '인권교육 명단', 'C3.4 · 1분기 · 참석 80%', [1]], ['srule', '규정 공유 교육 결과보고서', 'A1.1 ⑩ · 1분기 · 해마다 1회 이상 · 서명 · 사진', [1]], ['sjob', '직무교육 10시간 이상', 'B2.2 · 1분기 · 1인 10시간 · 법정의무교육 제외', [1]], ['ssup', '교육 명단', '1분기 · 치료지원 치료사 모두 · 7과목', [1], '치료지원'], ['sdev', '교육 명단', '1분기 · 발달재활 치료사 모두 · 7과목', [1], '발달재활'], ['slaw', '교육 명단', '1분기 · 모든 근무자 · 4과목', [1], '법정의무'], ['ledger', '고충·불만 처리 대장', 'B1.2 · C3.1 · 4분기 (1년 전체)', [4]], ['plck', '계획 점검', 'C2.1 · 4분기 (1년 전체)', [4]], ['endck', '서비스 종결 점검', 'C3.5 · 4분기 (1년 전체)', [4]], ['duty', '업무분장표', 'A1.1 별지 · 4분기 (직원 저절로)', [4]], ['acct', '결산서 게시', 'A1.2 회계관리 · 1분기 · 지난해 결산서 게시 사진 보관', [1], '1월'], ['health', '건강진단서 명단', 'B1.1 ⑤ · 3 · 4분기 · 모든 제공인력 2년에 1회 · 진단서 사진', [3, 4]], ['labor', '노무관리 점검', 'B1.1 · 4분기 · 계약 · 지급 · 4대보험 · 퇴직금 · 건강', [4]], ['payslip', '급여명세서 목록', 'B1.1 ② · 4분기 · 세무사 급여대장으로 치료사 임금 · 사업소득 명세서 인쇄', [4]], ['contract', '계약서', 'B1.1 ① · 계약서 한 번 (기간 정함 없음) · 단가가 바뀐 달에 변경계약서', [1, 2, 3, 4]], ['certs', '졸업 · 재직 · 경력증명서', 'B2.3 · 1분기 · 계약 뒤 해마다 재직 · 경력증명서 발급 · 계약서와 함께 보관', [1]], ['bplan', '사업(운영)계획서', 'C1.1 ① ③ · 1분기 · 양식 17호 · 지난해 사업평가 환류 저절로', [1]], ['info', '서비스 정보게시', 'C1.2 · 4분기 · 안내자료(종이) + 블로그 · 필수항목 6개 (기관명 · 사업명 · 대상 · 내용 · 연락처 · 비용)', [4]], ['bizev', '사업평가 결과보고서', 'C1.1 ② · 4분기 · 해마다 · 양식 18호 · 저장하면 정기회의 안건으로', [4]]];
+const FORMS = [['meet', '정기회의 결과보고서', 'C3.2 · 분기 1회'], ['moni', '모니터링 결과보고서', 'C3.3 · 2 · 4분기', [2, 4]], ['edu', '교육 결과보고서', 'A1 · C3.4 · 1분기(2월 정리)', [1]], ['emo', '정서·사회성 정리', 'D4.1 · 4분기', [4]], ['emer', '비상연락체계', 'A1.3 · 1분기 (직원 저절로)', [1]], ['safe', '안전교육 명단', 'A1.3 · 1분기 · 참석 90%', [1]], ['shr', '인권교육 명단', 'C3.4 · 1분기 · 참석 80%', [1]], ['srule', '규정 공유 교육 결과보고서', 'A1.1 ⑩ · 1분기 · 해마다 1회 이상 · 서명 · 사진', [1]], ['sjob', '직무교육 10시간 이상', 'B2.2 · 1분기 · 1인 10시간 · 법정의무교육 제외', [1]], ['ssup', '교육 명단', '1분기 · 치료지원 치료사 모두 · 7과목', [1], '치료지원'], ['sdev', '교육 명단', '1분기 · 발달재활 치료사 모두 · 7과목', [1], '발달재활'], ['slaw', '교육 명단', '1분기 · 모든 근무자 · 4과목', [1], '법정의무'], ['ledger', '고충·불만 처리 대장', 'B1.2 · C3.1 · 4분기 (1년 전체)', [4]], ['plck', '계획 점검', 'C2.1 · 4분기 (1년 전체)', [4]], ['endck', '서비스 종결 점검', 'C3.5 · 4분기 (1년 전체)', [4]], ['duty', '업무분장표', 'A1.1 별지 · 4분기 (직원 저절로)', [4]], ['acct', '결산서 게시', 'A1.2 회계관리 · 1분기 · 지난해 결산서 게시 사진 보관', [1], '1월'], ['health', '건강진단서 명단', 'B1.1 ⑤ · 3 · 4분기 · 모든 제공인력 2년에 1회 · 진단서 사진', [3, 4]], ['labor', '노무관리 점검', 'B1.1 · 4분기 · 계약 · 지급 · 4대보험 · 퇴직금 · 건강', [4]], ['payslip', '급여명세서 목록', 'B1.1 ② · 4분기 · 세무사 급여대장으로 치료사 임금 · 사업소득 명세서 인쇄', [4]], ['contract', '계약서', 'B1.1 ① · 계약서 한 번 (기간 정함 없음) · 단가가 바뀐 달에 변경계약서', [1, 2, 3, 4]], ['certs', '졸업 · 재직 · 경력증명서', 'B2.3 · 1분기 · 계약 뒤 해마다 재직 · 경력증명서 발급 · 계약서와 함께 보관', [1]], ['bplan', '사업(운영)계획서', 'C1.1 ① ③ · 1분기 · 양식 17호 · 지난해 사업평가 환류 저절로', [1]], ['info', '서비스 정보게시', 'C1.2 · 4분기 · 안내자료(종이) + 블로그 · 필수항목 6개 (기관명 · 사업명 · 대상 · 내용 · 연락처 · 비용)', [4]], ['onsite', '현장평가 당일 점검', 'C3.4 · A1.2 · E1 · 평가 날 아침 · 컴퓨터 잠금 · 사물함 잠금 · 통장 · 결산서 게시 · 기관장 인터뷰', [1, 2, 3, 4]], ['bizev', '사업평가 결과보고서', 'C1.1 ② · 4분기 · 해마다 · 양식 18호 · 저장하면 정기회의 안건으로', [4]]];
 const CATS = ['이용자 만족도', '민원사항', '사례공유', '서비스 운영', '교육·공지', '기타'];
 const WD = ['일', '월', '화', '수', '목', '금', '토'];
 let FORM = sessionStorage.getItem('nl_qe_form') || '';
@@ -196,6 +196,7 @@ function formState(k){
   if (k === 'certs') { if (!TASKS || TASKS.y !== Y) return { ok: false, t: '열어서 확인' }; const c = ctCount(); return { ok: c.n > 0 && c.got === c.n, t: c.got + ' / ' + c.n + '명' }; }
   if (k === 'bplan') { if (!BP || BP.y !== bpYear()) return { ok: false, t: '열어서 확인' }; return BP.row ? { ok: true, t: bpYear() + '년 저장됨' } : { ok: false, t: bpYear() + '년 작성 전' }; }
   if (k === 'info') { if (!TASKS || TASKS.y !== Y) return { ok: false, t: '열어서 확인' }; const d = INFO_ITEMS.filter(i => (TASKS.m[i[0]] || {}).done_on).length; return { ok: d === INFO_ITEMS.length, t: d + ' / ' + INFO_ITEMS.length }; }
+  if (k === 'onsite') { if (!TASKS || TASKS.y !== Y) return { ok: false, t: '열어서 확인' }; const cs = osCodes(), d = cs.filter(c => (TASKS.m[c] || {}).done_on).length; return { ok: d === cs.length, t: d + ' / ' + cs.length }; }
   if (k === 'labor') { if (!LB || LB.y !== Y) return { ok: false, t: '열어서 확인' }; const c = lbCount(); return { ok: c.n > 0 && c.got === c.n, t: c.got + ' / ' + c.n + '명' }; }
   if (k === 'health') { if (!HL || HL.y !== Y) return { ok: false, t: '열어서 확인' }; const c = hlCount(); return { ok: c.n > 0 && c.got === c.n, t: c.got + ' / ' + c.n + '명' }; }
   if (k === 'bizev') { if (!BZ || BZ.y !== Y) return { ok: false, t: '열어서 확인' }; return BZ.row ? { ok: true, t: '저장됨' } : { ok: false, t: '작성 전' }; }
@@ -237,6 +238,7 @@ function draw(){
   else if (FORM === 'acct') drawAcct();
   else if (FORM === 'health') drawHealth();
   else if (FORM === 'labor') drawLabor();
+  else if (FORM === 'onsite') drawOnsite();
   else if (FORM === 'info') drawInfo();
   else if (FORM === 'bplan') drawBp();
   else if (FORM === 'certs') drawCerts();
@@ -2826,6 +2828,56 @@ function printInfo(){
     + '<tr><th ' + th + '>연락처</th><td ' + td + '><b style="font-size:14pt">' + esc(t.tel) + '</b><br>' + esc(t.addr) + '</td></tr>'
     + '</table><div class="lg" style="margin-top:8mm"><img src="img/nl-logo.png" alt=""></div></div>';
   const o = document.title; document.title = t.biz + ' 안내'; setTimeout(() => { window.print(); document.title = o; }, 200);
+}
+
+/* ---------- 현장평가 당일 점검 (2026-12-16 은정님) — 평가 날 아침에 하나씩 확인
+   체크 = nl_qe_tasks code os_* (해마다) · 기관장 인터뷰 준비 · 추가 점검은 memo */
+const OS_ITEMS = [
+  ['C3.4 ① 이용자 개인정보 보호 (현장 확인)', [
+    ['os_pc_lock', '컴퓨터 잠금 — 바우처 업무에 쓰는 모든 PC(행정실 · 데스크 · 치료실)에서 윈도우키 + L 을 누르면 비밀번호 화면이 뜨는지'],
+    ['os_pc_av', '보안 프로그램 — 작업표시줄에 V3 · 알약 또는 Windows Defender(윈도우 10 이상)가 켜져 있는지'],
+    ['os_cabinet', '서류 보관 사물함 · 캐비닛 잠금장치(도어락 · 열쇠)가 잠겨 있는지 — 잠금장치 있는 문서고 · 서류 보관실도 인정'],
+    ['os_desk', '책상 · 프린터 · 복사기 · 대기실에 아동 서류가 나와 있지 않은지 (권장)']]],
+  ['A1.2 회계관리', [
+    ['os_bank', '서비스별 통장 — 통장 앞면에 「발달재활서비스」 서비스명이 적혀 있는지'],
+    ['os_ledger', '서비스별 수입 · 지출 장부 비치 — 세무사에게 맡겨도 회계 서류는 기관에 있어야 인정'],
+    ['os_settle', '세입 · 세출 결산서 게시판 게시 (공간이 없으면 게시했던 사진)']]],
+  ['C1.2 정보게시 · A1.3 안전', [
+    ['os_info', '서비스 안내자료(필수 6항목) 대기실 게시 · 블로그 글 바로 열 수 있게'],
+    ['os_emer', '비상연락망 및 응급의료기관 게시 (대기실 · 행정실)']]],
+  ['E1.2 평가자료 수준', [
+    ['os_binder', '지표별 증빙 서류를 배점표 차례로 바인더 정리 · 나무링크 품질평가 화면을 열어 둠']]]];
+const OS_CEO = '기관장 인터뷰 (E1.1) — ① 전문성 ② 적극성 ③ 의사소통 ④ 리더십 ⑤ 제공인력 관리 · 다섯 가지 모두 말해야 2점';
+function osCodes(){ const a = []; OS_ITEMS.forEach(g => g[1].forEach(i => { if (i[0] !== 'os_desk') a.push(i[0]); })); return a; }
+async function drawOnsite(){
+  const y = Y;
+  if (!TASKS || TASKS.y !== Y) { $('tb').innerHTML = '<div class="note">불러오는 중…</div>'; await loadTasks(); }
+  if (FORM !== 'onsite' || Y !== y) return;
+  const st = document.querySelector('[data-f="onsite"] .st'); if (st) { const f = formState('onsite'); st.textContent = f.t; st.classList.toggle('ok', f.ok); }
+  const ck = i => { const r = TASKS.m[i[0]] || {};
+    return '<label style="display:flex;align-items:flex-start;gap:10px;padding:7px 0;font-size:14px;border-bottom:1px solid #F3F0EC;cursor:pointer"><input type="checkbox" class="osck" data-c="' + i[0] + '"' + (r.done_on ? ' checked' : '') + ' style="width:20px;height:20px;margin:1px 0 0;flex:none"><span>' + esc(i[1])
+      + (r.done_on ? ' <span style="color:#27500A;font-size:12px">· ✓ ' + esc(r.done_on) + '</span>' : '') + '</span></label>'; };
+  const ceo = (TASKS.m.os_ceo || {}).memo || '', more = (TASKS.m.os_more || {}).memo || '';
+  $('tb').innerHTML = '<div class="stop"><span class="note">' + Y + '년 현장평가 당일 점검 · 평가 날 아침에 하나씩 확인하고 체크</span><button id="osprint">점검표 인쇄</button><button id="osreset">체크 모두 풀기</button><button id="fclose">닫기</button></div>'
+    + OS_ITEMS.map(g => '<div class="sheet" style="margin-bottom:10px"><b style="font-size:15px">' + esc(g[0]) + '</b>' + g[1].map(ck).join('') + '</div>').join('')
+    + '<div class="sheet" style="margin-bottom:10px"><b style="font-size:15px">' + esc(OS_CEO) + '</b><div class="note">말할 거리를 적어 두세요 (예: 품질평가 서류를 나무링크로 관리 · 선생님 고충 처리 · 직무교육 · 사업평가 환류)</div>'
+    + '<textarea id="osceo" maxlength="2000" style="width:100%;min-height:90px;margin-top:6px">' + esc(ceo) + '</textarea></div>'
+    + '<div class="sheet"><b style="font-size:15px">추가 점검 메모</b><textarea id="osmore" maxlength="2000" style="width:100%;min-height:60px;margin-top:6px" placeholder="새로 생각난 점검 거리">' + esc(more) + '</textarea>'
+    + '<div class="row" style="justify-content:flex-end;margin-top:6px"><span class="msg" id="osmsg"></span><button class="pri" id="ossave">메모 저장</button></div></div>';
+  $('fclose').onclick = () => { FORM = ''; draw(); };
+  const upd = async (code, v) => {
+    if (!(await ensureTask(code))) return false;
+    const { data, error } = await sb.from('nl_qe_tasks').update(Object.assign({ updated_at: new Date().toISOString() }, v)).eq('id', TASKS.m[code].id).select('id');
+    if (error || !data || !data.length) { alert('저장하지 못했습니다.\n' + (error ? error.message : '권한을 확인해 주세요')); return false; }
+    await loadTasks(); return true; };
+  document.querySelectorAll('.osck').forEach(b => b.onchange = async () => { b.disabled = true; await upd(b.dataset.c, b.checked ? { done_on: TODAY, done_by: ME_ID } : { done_on: null, done_by: null }); drawOnsite(); });
+  $('ossave').onclick = async () => { $('ossave').disabled = true; const a = await upd('os_ceo', { memo: $('osceo').value.trim() || null }), b = await upd('os_more', { memo: $('osmore').value.trim() || null }); $('ossave').disabled = false; if (a && b) { $('osmsg').textContent = '✓ 저장했습니다'; $('osmsg').style.color = '#2e7d32'; } };
+  $('osreset').onclick = async () => { if (!confirm('체크를 모두 풀까요? (평가 날 아침에 새로 점검할 때)')) return; for (const c of osCodes().concat(['os_desk'])) if ((TASKS.m[c] || {}).done_on) await upd(c, { done_on: null, done_by: null }); drawOnsite(); };
+  $('osprint').onclick = () => {
+    const ceo2 = $('osceo').value.trim();
+    prDoc(Y + '년 현장평가 당일 점검표', OS_ITEMS.map(g => '<div style="font-weight:700;margin:10px 0 4px">' + esc(g[0]) + '</div><table class="mt2">' + g[1].map(i => '<tr><td style="width:7%;text-align:center;font-size:14pt">□</td><td>' + esc(i[1]) + '</td></tr>').join('') + '</table>').join('')
+      + '<div style="font-weight:700;margin:12px 0 4px">' + esc(OS_CEO) + '</div><div style="border:1px solid #4a4a4a;padding:8px;min-height:30mm;white-space:pre-wrap">' + esc(ceo2) + '</div>', { kj: false });
+  };
 }
 
 function printHealth(){
