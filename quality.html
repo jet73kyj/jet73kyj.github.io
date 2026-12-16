@@ -128,7 +128,7 @@ const KEY_ = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZ
 const sb = window.supabase.createClient(URL_, KEY_, { auth: { storage: nlStore, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
 const $ = id => document.getElementById(id);
 const CAN_SEE = [8, 19];
-const FORMS = [['meet', '정기회의 결과보고서', 'C3.2 · 분기 1회'], ['moni', '모니터링 결과보고서', 'C3.3 · 2 · 4분기', [2, 4]], ['edu', '교육 결과보고서', 'A1 · C3.4 · 1분기(2월 정리)', [1]], ['emo', '정서·사회성 정리', 'D4.1 · 4분기', [4]], ['emer', '비상연락체계', 'A1.3 · 1분기 (직원 저절로)', [1]], ['safe', '안전교육 명단', 'A1.3 · 1분기 · 참석 90%', [1]], ['shr', '인권교육 명단', 'C3.4 · 1분기 · 참석 80%', [1]], ['srule', '규정 공유 교육 결과보고서', 'A1.1 ⑩ · 1분기 · 해마다 1회 이상 · 서명 · 사진', [1]], ['sjob', '직무교육 10시간 이상', 'B2.2 · 1분기 · 1인 10시간 · 법정의무교육 제외', [1]], ['ssup', '교육 명단', '1분기 · 치료지원 치료사 모두 · 7과목', [1], '치료지원'], ['sdev', '교육 명단', '1분기 · 발달재활 치료사 모두 · 7과목', [1], '발달재활'], ['slaw', '교육 명단', '1분기 · 모든 근무자 · 4과목', [1], '법정의무'], ['ledger', '고충·불만 처리 대장', 'B1.2 · C3.1 · 4분기 (1년 전체)', [4]], ['plck', '계획 점검', 'C2.1 · 4분기 (1년 전체)', [4]], ['endck', '서비스 종결 점검', 'C3.5 · 4분기 (1년 전체)', [4]], ['duty', '업무분장표', 'A1.1 별지 · 4분기 (직원 저절로)', [4]], ['acct', '결산서 게시', 'A1.2 회계관리 · 4분기 · 게시 사진 보관', [4]]];
+const FORMS = [['meet', '정기회의 결과보고서', 'C3.2 · 분기 1회'], ['moni', '모니터링 결과보고서', 'C3.3 · 2 · 4분기', [2, 4]], ['edu', '교육 결과보고서', 'A1 · C3.4 · 1분기(2월 정리)', [1]], ['emo', '정서·사회성 정리', 'D4.1 · 4분기', [4]], ['emer', '비상연락체계', 'A1.3 · 1분기 (직원 저절로)', [1]], ['safe', '안전교육 명단', 'A1.3 · 1분기 · 참석 90%', [1]], ['shr', '인권교육 명단', 'C3.4 · 1분기 · 참석 80%', [1]], ['srule', '규정 공유 교육 결과보고서', 'A1.1 ⑩ · 1분기 · 해마다 1회 이상 · 서명 · 사진', [1]], ['sjob', '직무교육 10시간 이상', 'B2.2 · 1분기 · 1인 10시간 · 법정의무교육 제외', [1]], ['ssup', '교육 명단', '1분기 · 치료지원 치료사 모두 · 7과목', [1], '치료지원'], ['sdev', '교육 명단', '1분기 · 발달재활 치료사 모두 · 7과목', [1], '발달재활'], ['slaw', '교육 명단', '1분기 · 모든 근무자 · 4과목', [1], '법정의무'], ['ledger', '고충·불만 처리 대장', 'B1.2 · C3.1 · 4분기 (1년 전체)', [4]], ['plck', '계획 점검', 'C2.1 · 4분기 (1년 전체)', [4]], ['endck', '서비스 종결 점검', 'C3.5 · 4분기 (1년 전체)', [4]], ['duty', '업무분장표', 'A1.1 별지 · 4분기 (직원 저절로)', [4]], ['acct', '결산서 게시', 'A1.2 회계관리 · 1분기 · 지난해 결산서 게시 사진 보관', [1], '1월']];
 const CATS = ['이용자 만족도', '민원사항', '사례공유', '서비스 운영', '교육·공지', '기타'];
 const WD = ['일', '월', '화', '수', '목', '금', '토'];
 let FORM = sessionStorage.getItem('nl_qe_form') || '';
@@ -951,7 +951,7 @@ function attPickHtml(cur){
 /* ---------- 할 일 체크 (4분기 · 2026-12-15 은정님) — 하고 나서 체크로 완료 표기 · 표 nl_qe_tasks (연도 · 할 일 열쇠 한 줄) · 8 · 19번 */
 let TASKS = null;
 function ACCT_ITEMS(){ return [
-  { code: 'acct_post', t: Y + ' 결산서 기관 내 게시하고 사진 찍어 보관하기', s: 'A1.2 회계관리 · 세입세출결산서 공개 증빙 (게시 사진)' }
+  { code: 'acct_post', t: (Y - 1) + ' 결산서 기관 내 게시하고 사진 찍어 보관하기', s: 'A1.2 회계관리 · 세입세출결산서 공개 증빙 (게시 사진)' }
 ]; }
 async function loadTasks(){
   const [t, ph] = await Promise.all([sb.from('nl_qe_tasks').select('id, year, code, done_on, done_by, memo, post_on, post_place').eq('year', Y),
@@ -978,7 +978,7 @@ async function drawAcct(){
   if (FORM !== 'acct' || Y !== y) return;
   const st = document.querySelector('[data-f="acct"] .st'); if (st) { const f = formState('acct'); st.textContent = f.t; st.classList.toggle('ok', f.ok); }
   const nm = id => (STAFF.concat(STAFF_OLD).find(t => Number(t.id) === Number(id)) || {}).name || '';
-  $('tb').innerHTML = '<div class="stop"><span class="note">' + Y + '년 4분기 할 일 · 하고 나서 체크</span>' + wrBar('acct') + '<button class="pri" id="acprint">서식 인쇄</button><button id="fclose">닫기</button></div>'
+  $('tb').innerHTML = '<div class="stop"><span class="note">' + Y + '년 1월 할 일 · 12월 말 정산이 끝난 ' + (Y - 1) + '년 결산서를 게시하고 체크</span>' + wrBar('acct') + '<button class="pri" id="acprint">서식 인쇄</button><button id="fclose">닫기</button></div>'
     + (TASKS.err ? '<div class="err">읽지 못했습니다. ' + esc(TASKS.err) + '</div>' : '')
     + ACCT_ITEMS().map(i => { const r = TASKS.m[i.code] || {}, done = !!r.done_on, ph = TASKS.ph[i.code] || [];
       return '<div style="border:1px solid ' + (done ? '#CFE3B8' : '#F2D3C8') + ';background:' + (done ? '#F3F8EC' : '#FCF6F3') + ';border-radius:10px;padding:12px 14px;margin-bottom:10px">'
@@ -1053,14 +1053,14 @@ async function printAcct(){
   const cell = s => '<td style="width:50%;height:78mm;text-align:center;vertical-align:middle;padding:3mm">' + (s ? '<img src="' + s + '" style="max-width:100%;max-height:72mm">' : '') + '</td>';
   const rows = []; const list = imgs.length ? imgs : ['', ''];
   for (let k = 0; k < list.length; k += 2) rows.push('<tr>' + cell(list[k]) + cell(list[k + 1] || '') + '</tr>');
-  const body = '<table class="mt2" style="margin-top:8px"><tr><th style="width:18%">게시 내용</th><td>' + Y + '년 세입세출 결산서</td></tr>'
+  const body = '<table class="mt2" style="margin-top:8px"><tr><th style="width:18%">게시 내용</th><td>' + (Y - 1) + '년 세입세출 결산서</td></tr>'
     + '<tr><th>게시 일자</th><td>' + (r.post_on ? esc(wrDot(r.post_on)) : blankDate()) + '</td></tr>'
     + '<tr><th>게시 장소</th><td>' + esc(r.post_place || '') + '</td></tr>'
     + '<tr><th>근거</th><td>A1.2 회계관리 — 세입세출결산서 공개</td></tr></table>'
     + '<div style="font-weight:600;margin:10px 0 4px">게시 사진</div><table class="mt2">' + rows.join('') + '</table>'
     + (r.memo ? '<div style="font-size:9.5pt;margin-top:4px">비고 : ' + esc(r.memo) + '</div>' : '');
   const w = wrGet('acct');
-  prDoc(Y + '년 세입세출 결산서 공개(게시) 증빙', body, { date: esc(wrDot(w.on)), writer: esc(w.name || '') });
+  prDoc((Y - 1) + '년 세입세출 결산서 공개(게시) 증빙', body, { date: esc(wrDot(w.on)), writer: esc(w.name || '') });
 }
 
 /* ---------- 결재란 — 품질평가 모든 인쇄 문서가 이것을 씀 (평가 자료는 작성일 · 결재가 있어야 인정) ---------- */
@@ -2113,7 +2113,7 @@ async function loadMeet(){
   if (error) { draw(); $('tb').innerHTML = '<div class="err">회의를 읽지 못했습니다. ' + esc(error.message) + '</div>'; return; }
   MEETS = data || [];
   MONI = null; if (Q === 2 || Q === 4) await loadMoni();
-  if (Q === 4 && (!TASKS || TASKS.y !== Y)) { try { await loadTasks(); } catch (e) { TASKS = null; } }
+  if (Q === 1 && (!TASKS || TASKS.y !== Y)) { try { await loadTasks(); } catch (e) { TASKS = null; } }
   if (MEETS.length) {
     const { data: its } = await sb.from('nl_case_meeting_items').select('meeting_id').in('meeting_id', MEETS.map(m => m.id)).limit(5000);
     const c = {}; (its || []).forEach(i => { c[i.meeting_id] = (c[i.meeting_id] || 0) + 1; }); MEETS.forEach(m => { m._n = c[m.id] || 0; });
