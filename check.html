@@ -264,9 +264,9 @@ async function run(){
       (sf || []).forEach(function(x){
         const nm = EL[x.kind] || x.kind;
         if (x.kind === '규정') { rows.push({ '항목': '39 품질평가 - 규정 공유 교육 결과보고서 없음', '아동': null, _who: '센터',
-                    '내용': '품질평가 → 1분기 「규정 공유 교육 결과보고서」를 올해 날짜로 저장해 주세요 · 기한 ' + x.due_on }); return; }
-        rows.push({ '항목': '39 품질평가 - ' + nm + ' 제출 누락', '아동': null, _who: x.staff_name + ' (' + x.job + ')',
-                    '내용': '품질평가 - ' + nm + ' ' + x.staff_name + ' 제출 누락 · 기한 ' + x.due_on });
+                    '내용': '올해(' + String(x.due_on).slice(0, 4) + '년) 날짜를 적은 「규정 공유 교육 결과보고서」가 아직 저장되지 않았습니다 · 품질평가 → 1분기 「규정 공유 교육 결과보고서」에서 저장 · 기한 ' + x.due_on }); return; }
+        rows.push({ '항목': '39 품질평가 - ' + nm + ' 이수증 없음', '아동': null, _who: x.staff_name + ' (' + x.job + ')',
+                    '내용': x.staff_name + ' ' + x.job + ' — 올해 ' + nm + ' 이수증(수료증)이 명단에 없습니다 · 품질평가 → 1분기 「' + nm.replace('관리교육', '교육').replace('인권교육', '인권교육') + ' 명단」에 넣어 주세요 · 기한 ' + x.due_on });
       });
     } catch (e) {}
   }

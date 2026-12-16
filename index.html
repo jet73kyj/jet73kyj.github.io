@@ -386,7 +386,7 @@ async function calcCheck(meId){
   try {
     const { data: sf } = await sb.rpc('nl_qe_edu_missing');
     const EL = { '안전': '안전관리교육', '인권': '인권교육', '규정': '규정 공유 교육' };
-    (sf || []).forEach(x => rows.push(x.kind === '규정' ? { '항목': '39 품질평가 - 규정 공유 교육 결과보고서 없음', '아동': null, _who: '센터' } : { '항목': '39 품질평가 - ' + (EL[x.kind] || x.kind) + (' 제출 누락'), '아동': null, _who: x.staff_name }));
+    (sf || []).forEach(x => rows.push(x.kind === '규정' ? { '항목': '39 품질평가 - 규정 공유 교육 결과보고서 없음', '아동': null, _who: '센터' } : { '항목': '39 품질평가 - ' + (EL[x.kind] || x.kind) + ' 이수증 없음', '아동': null, _who: x.staff_name }));
   } catch (e) {}
   if (!rows.length) return;
 
