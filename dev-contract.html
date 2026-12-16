@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>발달재활 계약 서류 - 나무링크</title>
+<!-- 발달재활 계약 서류 (2026-12-16 은정님) — 서식 화면 「신청서(학생용)」에서 엶 · 관리자 · 행정 · 데스크
+     ① 장애아동 발달재활서비스 제공(이용)계약서 — 2026 장애아동가족지원 사업안내 서식 6호 (품질평가 22호)
+     ② 개인정보 수집 및 이용 동의서 — 서식 7호 (품질평가 23호)
+     ③ 제공인력 인권존중 안내문 — 품질평가 B1.2 ④ (센터 작성 · 보호자 확인 서명)
+     아동을 고르면 이름 · 생년월일 · 보호자 · 연락처가 채워짐 · 비어 있는 칸은 형광펜 · 적으면 사라짐
+     계약 기간 = 시작일 ~ 그해 12월 31일 (고칠 수 있음) · 직인 · 로고 · 저장하지 않음 (인쇄해 서명받아 보관)
+     제공(이용)계획서(서식 8호)는 발달 기록지에서 인쇄해 계약서 뒤에 붙임 -->
+<style>
+  :root{ --bg:#F5F4F2; --sf:#FFFFFF; --line:#ECE8E3; --tx:#2F2926; --dim:#A39C95; --cam:#B07A4A; --camL:#F8F1E8; --camB:#C9A27E; }
+  body { font-family:'Malgun Gothic','맑은 고딕',sans-serif; background:var(--bg); margin:0; color:var(--tx); }
+  header { background:var(--sf); border-bottom:1px solid var(--line); padding:10px 16px; display:flex; align-items:center; gap:10px; }
+  header img.lg { height:22px; display:block; }
+  header .bar0 { width:1px; height:16px; background:var(--line); }
+  header .hbtn { display:inline-flex; align-items:center; box-sizing:border-box; height:30px; margin:0; background:#fff; color:#B07A4A;
+    text-decoration:none; border:1px solid #ECE8E3; border-radius:8px; padding:0 12px; font-size:13px; font-weight:500; font-family:inherit; line-height:1; cursor:pointer; white-space:nowrap; }
+  header #nlMenuBtn, header #nlReload { margin-right:0 !important; }
+  .container { max-width:900px; margin:0 auto; padding:16px; }
+  button { border:1px solid var(--line); border-radius:8px; padding:7px 16px; font-size:14px; cursor:pointer; background:var(--sf); color:var(--tx); font-family:inherit; }
+  button:hover { background:var(--camL); }
+  .btn-main { background:var(--cam); border-color:var(--cam); color:#fff; font-weight:700; }
+  input[type=text], input[type=date] { padding:7px 9px; border:1px solid #DDD3C7; border-radius:8px; font-size:15px; font-family:inherit; background:#fff; color:var(--tx); }
+  .ctl { background:#fff; border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin-bottom:14px; }
+  .ctl .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:6px 0; }
+  .ctl .k { color:#7E5530; font-weight:600; font-size:14px; min-width:70px; }
+  .kdrop { position:absolute; top:100%; left:0; z-index:20; background:#fff; border:1px solid #DDD3C7; border-radius:8px; max-height:260px; overflow:auto; min-width:260px; box-shadow:0 4px 14px rgba(0,0,0,.08); }
+  .kdrop div { padding:7px 10px; cursor:pointer; font-size:14px; } .kdrop div:hover, .kdrop div.on { background:var(--camL); }
+  .note { font-size:12.5px; color:#8a7a6a; line-height:1.6; }
+  .left { font-weight:700; }
+  .sheet { background:#fff; border:1px solid #ddd; padding:28px 34px; max-width:780px; margin:0 auto 16px; font-size:13px; line-height:1.7; color:#111; }
+  .sheet h2 { text-align:center; font-size:19px; letter-spacing:2px; margin:6px 0 16px; }
+  .sheet .no { font-size:11px; color:#555; }
+  .sheet p { margin:4px 0; }
+  .sheet .art { margin:6px 0; }
+  .sheet .blk { margin:8px 0; line-height:2; }
+  .sheet .sec { margin-top:8px; } .sheet .sec b { display:block; }
+  input.ci { border:1px dashed #d8c7b3; background:#fffdf9; font:inherit; font-size:13px; padding:1px 4px; border-radius:3px; box-sizing:border-box; }
+  input.ci.hl { background:#fff59d; border-color:#e8c400; }
+  .opt { display:inline-block; padding:0 6px; margin:0 1px; border:1px solid transparent; border-radius:999px; cursor:pointer; }
+  .opt.on { border-color:#111; font-weight:700; }
+  .optg.hl { background:#fff59d; border-radius:4px; }
+  .stp { position:relative; display:inline-block; }
+  .stp img { position:absolute; left:-14px; top:-18px; width:58px; opacity:.92; display:none; }
+  .logo { text-align:center; margin-top:12px; } .logo img { height:28px; }
+  .rule li { margin:6px 0; }
+  .pick label { margin-right:14px; font-size:14px; white-space:nowrap; }
+  @media print {
+    @page { size:A4; margin:14mm; }
+    body { background:#fff; }
+    header, .ctl, .no-print, #nlMenuBtn, #nlMenuPanel, #nlReload { display:none !important; }
+    .container { padding:0; max-width:none; }
+    .sheet { border:none; padding:0; max-width:none; margin:0; font-size:11pt; line-height:1.65; page-break-after:always; break-after:page; }
+    .sheet:last-of-type { page-break-after:auto; break-after:auto; }
+    .sheet.skip { display:none !important; }
+    input.ci, input.ci.hl { border:none; background:transparent; padding:0; }
+    input.ci::placeholder { color:transparent; }
+    .optg.hl { background:transparent; }
+    body { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  }
+</style>
+</head>
+<body>
+<div id="mainBox" style="display:none;">
+<header>
+  <img src="img/nl-logo.png" alt="" class="lg" onerror="this.style.display='none'">
+  <span class="bar0"></span>
+  <h1 style="margin:0;font-size:15px;font-weight:600;">발달재활 계약 서류</h1>
+  <span style="margin-left:auto;font-size:12px;color:#A39C95;" id="who"></span>
+  <a href="forms.html" class="hbtn">서식</a>
+  <a href="index.html" class="hbtn">처음으로</a>
+</header>
+<div class="container">
+  <div class="ctl">
+    <div class="row"><span class="k">아동</span>
+      <span style="position:relative;"><input type="text" id="kq" placeholder="이름 또는 번호 (치료중)" autocomplete="off" style="width:240px;"><div id="kdrop" class="kdrop" style="display:none;"></div></span>
+      <span id="kpick" style="font-size:14px;"></span></div>
+    <div class="row"><span class="k">계약 기간</span>
+      <input type="date" id="cFrom"> ~ <input type="date" id="cTo">
+      <span class="note">처음 값 — 시작일 ~ 그해 12월 31일</span></div>
+    <div class="row"><span class="k">인쇄</span>
+      <span class="pick"><label><input type="checkbox" class="pk" value="c" checked> 계약서</label><label><input type="checkbox" class="pk" value="p" checked> 개인정보 동의서</label><label><input type="checkbox" class="pk" value="h" checked> 인권존중 안내문</label></span>
+      <span id="leftN" class="left"></span>
+      <button type="button" class="btn-main" id="prBtn" style="margin-left:auto;">인쇄</button></div>
+    <div class="note">노란 칸(형광펜)을 채우면 사라집니다 · 장애유형 · 장애정도는 글자를 눌러 ○ 표시 · 저장하지 않고 인쇄해 서명받아 보관합니다 · 제공(이용)계획서는 발달 기록지에서 인쇄해 계약서 뒤에 붙여 주세요</div>
+  </div>
+  <div id="sheets"><div class="note" style="text-align:center;padding:40px;">아동을 고르면 서류가 채워집니다.</div></div>
+</div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="nl-login.js"></script>
+<script>
+const URL_ = 'https://mrezaqgfyvgdtukzkidb.supabase.co';
+const KEY_ = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1yZXphcWdmeXZnZHR1a3praWRiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE3MjMxNjEsImV4cCI6MjA5NzI5OTE2MX0.xNWlRG9XajOg4cE6SgeVne8kFiO8ZiQCatJHRymT6nc';
+const sb = window.supabase.createClient(URL_, KEY_, { auth: { storage: nlStore, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
+const $ = id => document.getElementById(id);
+function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+function kst() { return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10); }
+function b6(iso) { const m = String(iso || '').match(/^\d{2}(\d{2})-(\d{2})-(\d{2})/); return m ? m[1] + m[2] + m[3] : ''; }
+function dot(iso) { const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[1] + '. ' + Number(m[2]) + '. ' + Number(m[3]) + '.' : ''; }
+function kor(iso) { const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[1] + '년　' + Number(m[2]) + '월　' + Number(m[3]) + '일' : '20　　년　　월　　일'; }
+
+const ORG = { name: '자라는나무', ceo: '김은정', addr: '대전 서구 문정로22 10층', tel: '042-488-6011' };
+const DIS = ['시각', '청각', '언어', '지적', '자폐성', '뇌병변'], LV = ['심함', '심하지 않음'];
+const REQ = ['k_name', 'k_birth', 'k_addr', 'k_tel', 'g_name', 'g_rel', 'g_addr', 'g_tel', 'keep', 'sdate'];
+let ME = null, KIDS = [], KID = null, D = {}, STAMP = '';
+
+async function readAll(mk) { let out = [], f = 0; for (;;) { const r = await mk().range(f, f + 999); if (r.error) return r; out = out.concat(r.data || []); if (!r.data || r.data.length < 1000) return { data: out }; f += 1000; } }
+function defPeriod() {
+  const t = kst(), y = Number(t.slice(0, 4)), m = Number(t.slice(5, 7));
+  const from = m === 12 ? (y + 1) + '-01-01' : t;
+  $('cFrom').value = from; $('cTo').value = from.slice(0, 4) + '-12-31';
+}
+function I(k, w, ph) { const v = D[k] == null ? '' : D[k];
+  return '<input type="text" class="ci' + (REQ.indexOf(k) >= 0 && !String(v).trim() ? ' hl' : '') + '" data-k="' + k + '" value="' + esc(v) + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : '') + ' style="width:' + (w || '180px') + ';">'; }
+function OPT(key, list) { const on = D[key] || '';
+  return '<span class="optg' + (on ? '' : ' hl') + '" data-og="' + key + '">' + list.map(x => '<span class="opt' + (on === x ? ' on' : '') + '" data-o="' + key + '" data-v="' + esc(x) + '">' + x + '</span>').join(',') + '</span>'; }
+function STAMPH() { return '<span class="stp">(인)<img class="stimg" alt=""' + (STAMP ? ' src="' + STAMP + '" style="display:block"' : '') + '></span>'; }
+function LOGO() { return '<div class="logo"><img src="img/nl-logo.png" alt="자라는나무" onerror="this.style.display=\'none\'"></div>'; }
+function NM(k) { return '<span class="sync" data-s="' + k + '">' + esc(D[k] || '') + '</span>'; }
+
+function sheetContract() {
+  return '<div class="sheet" data-sh="c"><div class="no">[서식 6호]</div><h2>장애아동 발달재활서비스 제공(이용)계약서</h2>'
+    + '<div class="blk"><b>○ 서비스 대상자(갑)</b><br>'
+    + '　성　명 : ' + I('k_name', '120px') + ' (인),　생년월일 : ' + I('k_birth', '130px') + '<br>'
+    + '　주　소 : ' + I('k_addr', '70%') + '<br>'
+    + '　연락처 : ' + I('k_tel', '160px') + '<br>'
+    + '　등록(예견) 장애유형 : ' + OPT('dis', DIS) + ' (O표)<br>'
+    + '　장애정도 : ' + OPT('lv', LV) + ' (등록 장애에 한함, O표)<br>'
+    + '　<span style="font-size:11.5px;">* 장애 미등록 9세 미만 아동은 9세 도래 달 이후 자격 중지될 수 있음.</span></div>'
+    + '<div class="blk"><b>○ 대리인(보호자)</b><br>'
+    + '　성　명 : ' + I('g_name', '120px') + ' (인) ("갑"과의 관계 : ' + I('g_rel', '70px') + ')<br>'
+    + '　주　소 : ' + I('g_addr', '70%', '대상자와 같으면 「같음」') + '<br>'
+    + '　연락처 : ' + I('g_tel', '160px') + ' (E-mail : ' + I('g_mail', '200px') + ')</div>'
+    + '<div class="blk"><b>○ 서비스 제공기관(을)</b><br>　기관명 : ' + ORG.name + '　(대표자 : ' + ORG.ceo + '　' + STAMPH() + ')<br>　주　소 : ' + ORG.addr + '</div>'
+    + '<div class="blk"><b>○ 계약기간 : <span class="per">' + kor($('cFrom').value) + ' ∼ ' + kor($('cTo').value) + '</span></b></div>'
+    + '<div class="blk"><b>○ 서비스 종류, 내용 및 금액은 "사회복지서비스 제공계획서"와 같다.</b></div>'
+    + '<p>상기 당사자(이하 "갑", "을"이라 한다) 또는 대리인은 다음 계약내용에 의거하여 사회복지서비스 이용계약서를 작성하고 기명날인 후, 각각 1통씩 보관한다.</p>'
+    + '<p style="text-align:center;margin:10px 0;">- 다　음 -</p>'
+    + '<div class="art"><b>제1조(서비스 제공)</b> ① "을"은 「장애아동 복지지원법」 및 장애아동가족지원 사업지침(이하 "시행지침"이라 한다)에 따른 인력을 배치하고, "갑"의 일상생활에 필요한 사회복지서비스(이하 "서비스"라 한다)를 상기의 "사회복지서비스 제공계획서(일정표 포함)"와 같이 제공한다.<br>② "을"은 서비스의 지속성이 최대한 보장되도록 서비스 제공자를 배치한다.<br>③ "을"은 사회복지서비스 대상인정서 상의 서비스 종류와 내용의 범위 내에서 해당 시･군･구청(이하 "시･군･구청"이라 한다)에서 통보한 "사회복지서비스 신청결과 통보서"를 참고하여 서비스 계획을 수립하여 서비스를 제공하고 제공한 서비스 내용을 서비스 제공 기록지에 기입한다.</div>'
+    + '<div class="art"><b>제2조(계약기간 및 계약의 만료 등)</b> ① 이 계약의 효력기간은 상기의 기간동안 발생하며, 당사자간 협의에 따라 계약기간을 변경할 수 있다.<br>② 이 계약은 "갑"의 해약 통지나 사망으로 종료된다.<br>③ 이 계약은 다음 각 호에 해당하는 경우 해약할 수 있다.<br>　1. "갑"이 계약 해지를 통지한 때. 다만, 해약의 통지는 7일 전에 하여야 한다.<br>　2. "을"이 사회복지서비스 제공을 지속할 수 없는 부득이한 사유가 발생하여 이를 "갑"에게 통지한 때. 다만, 해약의 통지는 14일 전에 하여야 한다.<br>④ 일시적인 병원 입원 등의 경우에는 이 계약의 효력을 정지할 수 있다.</div>'
+    + '<div class="art"><b>제3조(사회복지서비스 비용)</b> ① 사회복지서비스 비용은 사회복지서비스 가격기준에 의한다.<br>② 사회복지서비스 비용 중 본인부담액과 월 이용한도액을 초과하는 비용은 "을"의 청구에 의해 "갑"이 지급한다.<br>③ "갑"이 서비스를 이용하기로 한 날의 전날 "을"의 운영 시간까지 "을"에게 알리지 않고 서비스를 이용하지 않은 경우(무단결석)에는 해당 회의 본인부담금을 환급하지 않을 수 있다.</div>'
+    + '<div class="art"><b>제4조(사회복지서비스 내용의 변경)</b> ① 서비스 제공과정에서 "을"(종사원을 포함한다)의 부주의 또는 실수로 인하여 계약서에 기록된 사항을 충족시키지 못하거나 "갑"의 합리적인 요구사항을 충족시키지 못하는 경우 "을"은 "갑"의 요구에 따라 서비스 내용을 변경할 수 있다. 다만, 계약서에 포함되지 않은 요구사항은 서비스 내용의 변경사항으로 보지 아니한다.<br>② 계약기간 및 서비스 비용의 변경 등 주요내용이 변경되는 경우에는 해당사항에 대해 "변경계약서"를 별도 작성한다.</div>'
+    + '<div class="art"><b>제5조(통지사항)</b> ① "을"은 "갑"에 대한 서비스 제공에 있어 응급상황 등 필요한 경우 대리인에게 연락을 취하여야 한다.<br>② "갑"의 대리인은 대리인의 주소 또는 연락처 등이 변경되었거나 금치산 또는 파산선고 등을 받아 "갑"의 보호 의무를 다하지 못할 사유가 발생 하였을 때는 즉시 서면으로 "을"에게 통지하여야 한다.<br>③ "을"은 "갑"의 상태변화 등 서비스의 변경사유가 발생 시에는 "갑"이 서비스 변경신청 등을 할 수 있도록 조치하여야 한다.</div>'
+    + '<div class="art"><b>제6조(개인정보 보호의무)</b> ① "을"은 "갑"의 개인정보를 관계 규정에 따라 보호하여야 한다.<br>② "을"은 사회복지서비스 제공에 필요한 "갑"의 개인정보 자료를 수집하고 활용하며 동 자료를 사회복지서비스 운영주체 등에게 관계규정에 따라 제출할 수 있다.<br>③ "을"의 개인정보 수집 및 활용에 대한 "갑"의 승낙은 "개인정보 수집 및 이용 동의서"로 한다.<br>④ "갑"은 "을"이 수집･관리하는 본인의 개인정보에 대해 알 권리가 있다.</div>'
+    + '<div class="art"><b>제7조(손해배상책임)</b> 서비스 실시 중에 "을"(종사원을 포함한다)의 귀책사유로 인하여 발생한 "갑"의 손해에 대하여는 "을"은 "갑"에게 배상한다. 다만, 천재지변, 제3자의 귀책사유로 인한 손해에 대해서는 배상책임을 지지 아니한다. "갑"이 "을"에게 손해를 끼친 경우에도 또한 같다.</div>'
+    + '<div class="art"><b>제8조(분쟁해결방법)</b> 본 서비스 이용계약과 관련하여 발생한 분쟁에 대하여 "갑"과 "을"이 합의에 따라 원만히 처리하며, 만약 당사자간 합의에 도달하지 못한 경우에는 관련 법규나 관례에 따른다.</div>'
+    + '<div style="text-align:center;margin:16px 0 6px;">' + I('sdate', '170px', '0000-00-00') + '</div>'
+    + '<div style="text-align:right;line-height:2.2;">갑(대상자) : ' + NM('k_name') + '　　(인)<br>대리인(보호자) : ' + NM('g_name') + '　　(인)<br>을(제공기관) : ' + ORG.name + ' 대표 ' + ORG.ceo + '　' + STAMPH() + '</div>'
+    + LOGO() + '</div>';
+}
+function sheetPrivacy() {
+  const sec = (t, b) => '<div class="sec"><b>□ ' + t + '</b><div style="padding-left:12px;">' + b + '</div></div>';
+  return '<div class="sheet" data-sh="p"><div class="no">[서식 7호]</div><h2>개인정보 수집 및 이용 동의서</h2>'
+    + '<p>' + ORG.name + '은(는) 「사회서비스 이용 및 이용권 관리에 관한 법률」 시행령 제8조의3(민감정보 및 고유식별번호의 처리) 및 「개인정보 보호법」 제15조(개인정보의 수집･이용)에 따라 개인정보를 수집합니다.</p>'
+    + sec('개인정보 수집 항목', '○ 필수항목 : 성명, 생년월일, 주소, 연락처<br>○ 선택항목 : 대상자 자격판정 자료(건강정보, 가구정보, 소득정보), 개인 서비스 이력(서비스 자격 이력, 서비스 이용 이력) 등')
+    + sec('개인정보 수집 및 이용 목적', '○ 사회서비스 제공의 연속성을 위하여 제공기관 간의 서비스 연계와 관련한 사항에 관한 정보 제공<br>○ 사회서비스 제공을 위한 욕구조사 및 만족도 조사(모니터링 등)에 활용<br>○ 기타 사회서비스 계획 수립과 관련한 정보에 활용 등<br><span style="font-size:11.5px;">※ 사회서비스 이용과 관련된 계약체결 및 이행, 서비스 제공과 관련하여 「개인정보 보호법」 제15조, 「사회서비스 이용 및 이용권 관리에 관한 법률」 시행령 제8조의3 등 관련 법령에 따라 개인정보를 별도 동의 없이 수집･이용할 수 있습니다.</span>')
+    + sec('개인정보 보유 및 이용기간', '○ 상기 개인정보는 서비스 자격 종료 후 ' + I('keep', '40px') + ' 년 동안 보유 및 이용됩니다.')
+    + sec('동의를 거부할 권리 및 거부 시 불이익', '○ 상기 내용은 사회서비스 전자바우처 업무와 지원을 위해 필요한 최소한의 정보에 해당하며 그 내용에 관하여 개인정보 제공 동의를 거부할 권리가 있으며, 동의 거부에 따른 불이익은 없습니다. 다만, ' + ORG.name + '을(를) 통해 서비스를 제공 받을 수 없음을 알려드립니다. (선택 항목은 예외 적용)')
+    + sec('개인정보 수집 및 이용에 관한 동의', '위와 같이 개인정보 수집 및 이용에 동의하십니까?　　　□ 동의함　　□ 동의하지 않음')
+    + '<p style="margin-top:10px;">개인정보 보호법에 명기된 법률상의 개인정보처리자가 준수하여야 할 개인정보보호 규정을 준수하고, 관련법령에 의거하여 대상자의 권익보호에 최선을 다하고 있으며 허가된 이용 목적 외에는 사용하지 않을 것을 약속드립니다.</p>'
+    + '<p style="font-size:11.5px;">※ 만 14세 미만 아동인 경우 반드시 법정대리인의 동의가 필요함</p>'
+    + '<div style="text-align:center;margin:14px 0;" class="dt">' + kor(D.sdate) + '</div>'
+    + '<div style="text-align:right;line-height:2.2;">대상자 : ' + NM('k_name') + ' (생년월일 ' + NM('k_birth') + ')<br>신청인(대리인) : ' + NM('g_name') + '　　(서명)<br>법정대리인 : 　　　　　　(서명)　연락처 : ' + NM('g_tel') + '</div>'
+    + LOGO() + '</div>';
+}
+function sheetHuman() {
+  return '<div class="sheet" data-sh="h"><h2 style="margin-top:24px;">선생님의 인권을 함께 지켜 주세요</h2>'
+    + '<p>' + ORG.name + '는 아이와 보호자, 그리고 아이를 만나는 선생님 모두가 존중받는 곳이 되도록 노력하고 있습니다.<br>선생님이 마음 놓고 아이에게 집중할 수 있도록 아래 내용을 꼭 지켜 주세요.</p>'
+    + '<ol class="rule" style="margin:14px 0;">'
+    + '<li>선생님께 욕설 · 고함 · 위협하는 말 등 폭언을 하지 않습니다.</li>'
+    + '<li>선생님을 밀치거나 때리는 등 폭행을 하지 않습니다.</li>'
+    + '<li>성적인 말이나 행동, 원하지 않는 신체 접촉 등 성희롱 · 성폭력을 하지 않습니다.</li>'
+    + '<li>수업 시간 외 개인 연락, 사적인 만남이나 부탁을 하지 않습니다. (연락은 센터 전화 ' + ORG.tel + ' · 자라는나무 채널로)</li>'
+    + '<li>불편한 점이나 바라는 점은 선생님 개인이 아니라 센터에 말씀해 주시면 바로 살피겠습니다.</li></ol>'
+    + '<p>위 내용을 어겨 선생님이 피해를 입으면, 센터는 선생님을 보호하기 위해 수업 조정이나 계약 해지 등 필요한 조치를 할 수 있습니다.</p>'
+    + '<p style="font-size:12px;">※ 아동의 발달 특성에서 나오는 행동은 이에 해당하지 않으며, 선생님과 함께 지도 방법을 찾습니다.</p>'
+    + '<p style="margin-top:24px;text-align:center;">위 내용을 안내받고 확인하였습니다.</p>'
+    + '<div style="text-align:center;margin:14px 0;" class="dt">' + kor(D.sdate) + '</div>'
+    + '<div style="text-align:right;line-height:2.4;">아동 : ' + NM('k_name') + '<br>보호자 : ' + NM('g_name') + '　　(서명)<br>' + ORG.name + ' 대표 ' + ORG.ceo + '　' + STAMPH() + '</div>'
+    + LOGO() + '</div>';
+}
+function leftN() {
+  let n = REQ.filter(k => !String(D[k] || '').trim()).length;
+  if (!D.dis) n++; if (!D.lv) n++;
+  return n;
+}
+function draw() {
+  if (!KID) return;
+  $('sheets').innerHTML = sheetContract() + sheetPrivacy() + sheetHuman();
+  sync();
+}
+function sync() {
+  document.querySelectorAll('.sync').forEach(e => { e.textContent = D[e.dataset.s] || ''; });
+  document.querySelectorAll('.dt').forEach(e => { e.textContent = kor(D.sdate); });
+  document.querySelectorAll('.per').forEach(e => { e.textContent = kor($('cFrom').value) + ' ∼ ' + kor($('cTo').value); });
+  document.querySelectorAll('input.ci').forEach(e => e.classList.toggle('hl', REQ.indexOf(e.dataset.k) >= 0 && !e.value.trim()));
+  document.querySelectorAll('.optg').forEach(g => g.classList.toggle('hl', !D[g.dataset.og]));
+  const n = leftN(); $('leftN').textContent = KID ? (n ? '형광펜 칸 ' + n + '곳 남음' : '✓ 빠진 칸 없음') : ''; $('leftN').style.color = n ? '#c62828' : '#27500A';
+}
+async function pick(id) {
+  const k = KIDS.find(x => Number(x.id) === Number(id)); if (!k) return;
+  KID = k; $('kdrop').style.display = 'none'; $('kq').value = '';
+  $('kpick').innerHTML = '<b>' + k.id + '번 ' + esc(k.name) + '</b> <span class="note">' + esc(b6(k.birth)) + '</span>';
+  const g = await sb.from('nl_guardians').select('relation, name, phone, is_primary').eq('child_id', k.id).order('is_primary', { ascending: false }).order('id');
+  const gs = (g.data || []), g0 = gs.find(x => x.is_primary) || gs[0] || {};
+  const rel = String(g0.relation || '');
+  D = { k_name: k.name || '', k_birth: dot(k.birth), k_addr: '', k_tel: g0.phone || k.phone || '',
+        g_name: g0.name || k.guardian || '', g_rel: ({ '모': '모', '부': '부', '조모': '조모', '조부': '조부' })[rel] || (rel && rel !== '미상' ? rel : ''),
+        g_addr: '', g_tel: g0.phone || k.phone || '', g_mail: '', keep: '5', sdate: $('cFrom').value, dis: '', lv: '' };
+  const ds = String(k.disability || '') + ' ' + String(k.diagnosis || '');
+  DIS.forEach(x => { if (!D.dis && ds.indexOf(x) >= 0) D.dis = x; });
+  if (/심하지\s*않/.test(ds)) D.lv = '심하지 않음'; else if (/심함|심한|중증/.test(ds)) D.lv = '심함';
+  draw();
+  if (!STAMP) { try { const s = await sb.storage.from('nl-private').download('stamp.png'); if (s.data) { STAMP = URL.createObjectURL(s.data); document.querySelectorAll('.stimg').forEach(im => { im.src = STAMP; im.style.display = 'block'; }); } } catch (e) {} }
+}
+function drop() {
+  const q = $('kq').value.trim(), dd = $('kdrop');
+  if (!q) { dd.style.display = 'none'; return; }
+  const list = KIDS.filter(k => String(k.id) === q || String(k.name || '').indexOf(q) >= 0).slice(0, 30);
+  dd.innerHTML = list.length ? list.map((k, i) => '<div data-k="' + k.id + '"' + (i ? '' : ' class="on"') + '>' + k.id + '번 ' + esc(k.name) + ' <span class="note">' + esc(b6(k.birth)) + '</span></div>').join('') : '<div style="color:#999;cursor:default;">치료중 아동 중에 없습니다</div>';
+  dd.style.display = '';
+  dd.querySelectorAll('[data-k]').forEach(el => el.onclick = () => pick(el.dataset.k));
+}
+function bind() {
+  $('kq').addEventListener('input', drop);
+  $('kq').addEventListener('keydown', e => { if (e.key === 'Enter') { const f = $('kdrop').querySelector('.on[data-k]') || $('kdrop').querySelector('[data-k]'); if (f) { e.preventDefault(); pick(f.dataset.k); } } });
+  document.addEventListener('click', e => { if (!e.target.closest('#kdrop') && e.target !== $('kq')) $('kdrop').style.display = 'none'; });
+  $('cFrom').addEventListener('change', () => {
+    const v = $('cFrom').value; if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return;
+    if (!$('cTo').value || $('cTo').value.slice(0, 4) !== v.slice(0, 4) || $('cTo').value < v) $('cTo').value = v.slice(0, 4) + '-12-31';
+    if (KID && (!D.sdate || D.sdate < v || true)) { D.sdate = v; const s = document.querySelector('input.ci[data-k="sdate"]'); if (s) s.value = v; }
+    sync();
+  });
+  $('cTo').addEventListener('change', () => { if ($('cTo').value && $('cTo').value < $('cFrom').value) { alert('계약 종료일이 시작일보다 앞설 수 없습니다.'); $('cTo').value = $('cFrom').value.slice(0, 4) + '-12-31'; } sync(); });
+  $('sheets').addEventListener('input', e => { const k = e.target.dataset && e.target.dataset.k; if (!k) return; D[k] = e.target.value;
+    if (k === 'sdate' || k === 'k_name' || k === 'g_name' || k === 'k_birth' || k === 'g_tel') document.querySelectorAll('input.ci[data-k="' + k + '"]').forEach(x => { if (x !== e.target) x.value = e.target.value; });
+    sync(); });
+  $('sheets').addEventListener('click', e => { const o = e.target.closest('.opt'); if (!o) return; const k = o.dataset.o; D[k] = D[k] === o.dataset.v ? '' : o.dataset.v;
+    document.querySelectorAll('.opt[data-o="' + k + '"]').forEach(x => x.classList.toggle('on', D[k] === x.dataset.v)); sync(); });
+  $('prBtn').onclick = () => {
+    if (!KID) { alert('아동을 먼저 골라 주세요.'); return; }
+    const on = [...document.querySelectorAll('.pk:checked')].map(x => x.value);
+    if (!on.length) { alert('인쇄할 서류를 하나 이상 골라 주세요.'); return; }
+    const n = leftN(); if (n && !confirm('형광펜 칸이 ' + n + '곳 남아 있습니다. 그대로 인쇄할까요?')) return;
+    document.querySelectorAll('.sheet').forEach(s => s.classList.toggle('skip', on.indexOf(s.dataset.sh) < 0));
+    const t = document.title; document.title = '발달재활 계약 서류 ' + (KID.name || '');
+    window.print(); setTimeout(() => { document.title = t; }, 800);
+  };
+}
+async function afterLogin(user) {
+  const { data: me, error } = await sb.from('nl_therapists').select('id, name, role').eq('login_email', user.email.toLowerCase()).maybeSingle();
+  if (error || !me) { location.replace('index.html'); return; }
+  nlKeep(me.id); ME = me;
+  $('mainBox').style.display = ''; $('who').textContent = me.name + ' (' + (me.role || '') + ')';
+  if (![8, 19, 11].includes(Number(me.id))) { $('sheets').innerHTML = '<div class="note" style="text-align:center;padding:40px;">이 화면은 관리자 · 행정 · 데스크만 씁니다.</div>'; document.querySelector('.ctl').style.display = 'none'; return; }
+  const r = await readAll(() => sb.from('nl_children').select('id, name, birth, status, phone, guardian, disability, diagnosis').eq('status', '치료중').order('id'));
+  if (r.error) { $('sheets').innerHTML = '<div class="note" style="color:#c62828;">아동을 읽지 못했습니다 — ' + esc(r.error.message) + '</div>'; return; }
+  KIDS = r.data || [];
+  defPeriod(); bind();
+}
+(async () => {
+  const { data } = await sb.auth.getSession();
+  if (data && data.session) await afterLogin(data.session.user);
+  else location.replace('index.html');
+})();
+</script>
+</body>
+</html>
