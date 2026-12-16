@@ -1564,7 +1564,7 @@ async function psParsePdf(pdfjs, data, opt){
       const t0 = s.y, t1 = starts[i + 1] ? starts[i + 1].y : t0 + 40;
       const blk = ws.filter(w => w.y >= t0 - 3 && w.y < t1 - 3);
       const nm = blk.find(w => w.x0 > 85 && w.x0 < 130 && Math.abs(w.y - t0) < 4);
-      const e = { month_key: mk[1] + '-' + mk[2], pay_date: pd ? pd[1] + '-' + pd[2] + '-' + pd[3] : null, biz_name: bz ? bz[1] : '', emp_no: s.t, name: nm ? nm.t : '', hired_on: null, items: {} };
+      const e = { month_key: mk[1] + '-' + mk[2], pay_date: pd ? pd[1] + '-' + pd[2] + '-' + pd[3] : null, biz_name: bz ? bz[1].replace(/\(정렬방식[^)]*\)?$/, '') : '', emp_no: s.t, name: nm ? nm.t : '', hired_on: null, items: {} };
       blk.forEach(w => {
         const dt = w.y - t0, c = cen(w);
         if (/^\d{4}-\d{2}-\d{2}$/.test(w.t)) { if (dt < 20 && !e.hired_on) e.hired_on = w.t; return; }
