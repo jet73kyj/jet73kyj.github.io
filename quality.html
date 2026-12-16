@@ -1640,12 +1640,16 @@ async function loadPayslip(){
     const da = await q(readAll(() => sb.from('nl_sessions').select('therapist_id').eq('support_type_id', 2).order('id')));
     (da.data || []).forEach(x => { if (x.therapist_id) dev.add(Number(x.therapist_id)); });
   }
-  PS = { dev, y: Y, rows: r.error ? [] : (r.data || []), biz, err: r.error ? (r.error.message || String(r.error)) : '', open: PS && PS.y === Y ? PS.open : {} };
+  // 원장님이 고른 것이 먼저 (nl_qe_devstaff · 해마다 · 이름마다 dev 참/거짓)
+  const pick = {}; const dp = await q(sb.from('nl_qe_devstaff').select('name, dev').eq('year', Y));
+  (dp.data || []).forEach(x => { pick[x.name] = !!x.dev; });
+  PS = { dev, pick, y: Y, rows: r.error ? [] : (r.data || []), biz, err: r.error ? (r.error.message || String(r.error)) : '', open: PS && PS.y === Y ? PS.open : {} };
 }
 function psWho(r){
   const nm = String(r.name || '').trim();
   const t = (r.staff_id && STAFF.concat(STAFF_OLD).find(x => Number(x.id) === Number(r.staff_id))) || STAFF.concat(STAFF_OLD).find(x => x.name === nm);
   if (t && (Number(t.id) === 8 || t.role !== '치료사')) return 'out';
+  if (PS && PS.pick && nm in PS.pick) return PS.pick[nm] ? (t ? 'th' : 'unk') : 'nodev';
   if (t && PS && PS.dev && PS.dev.size && !PS.dev.has(Number(t.id))) return 'nodev';
   return t ? 'th' : 'unk';
 }
@@ -1721,7 +1725,7 @@ function psDraw(){
   const cell = (p, mm) => { const rs = p.months[mm] || []; if (!rs.length) return '<td style="text-align:center;color:#bbb">·</td>';
     const lab = rs.map(r => r.kind === '사업' ? '프' : '근').join('');
     return '<td style="text-align:center"><button class="psone" data-n="' + esc(p.name) + '" data-m="' + mm + '" title="이 달 인쇄" style="padding:2px 6px;font-size:12px">' + lab + '</button></td>'; };
-  const row = p => '<tr><td>' + esc(p.name) + (p.who === 'unk' ? '<div style="font-size:11px;color:#8A817A">직원 목록에 없음</div>' : '') + '</td>'
+  const row = p => '<tr><td><label style="display:flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" class="psdev" data-n="' + esc(p.name) + '"' + (p.who === 'nodev' ? '' : ' checked') + ' style="width:auto">' + esc(p.name) + '</label>' + (p.who === 'unk' ? '<div style="font-size:11px;color:#8A817A">직원 목록에 없음</div>' : '') + '</td>'
     + '<td style="text-align:center;white-space:nowrap">' + [...p.kinds].sort().map(k => k === '사업' ? '프리랜서' : '근로').join(' + ') + '</td>'
     + MM.map(mm => cell(p, mm)).join('') + '<td style="text-align:center"><button class="psall" data-n="' + esc(p.name) + '">12달 인쇄</button></td></tr>';
   const head = '<tr><th style="width:110px">성명</th><th style="width:110px">계약</th>' + MM.map(mm => '<th style="width:40px">' + Number(mm) + '월</th>').join('') + '<th style="width:90px"></th></tr>';
@@ -1734,10 +1738,15 @@ function psDraw(){
     + (bizNames.length ? '<div class="sheet" style="margin-bottom:12px"><b style="font-size:14px">사업장 · 사업자번호</b>'
       + bizNames.map(b => '<div class="row" style="margin-top:6px"><span style="min-width:200px">' + esc(b) + '</span><input class="psbiz" data-b="' + esc(b) + '" value="' + esc(PS.biz[b] || '') + '" placeholder="000-00-00000" style="width:150px"><span class="note">바꾸면 바로 저장</span></div>').join('') + '</div>' : '')
     + '<table class="lt">' + head + (main.length ? main.map(row).join('') : '<tr><td colspan="15" class="note">아직 올린 대장이 없습니다.</td></tr>') + '</table>'
-    + '<div class="note" style="margin-top:4px">칸의 「근」 = 임금명세서 · 「프」 = 사업소득 지급명세서 (사업장이 둘이면 「근근」) · 누르면 그 달만 인쇄 · A4 한 장에 두 장씩</div>'
+    + '<div class="note" style="margin-top:4px">이름 앞 체크 = 발달재활 제공인력 (체크를 풀면 아래 「발달재활을 맡지 않은 치료사」로 내려가고 인쇄에서 빠짐 · 바로 저장) · 칸의 「근」 = 임금명세서 · 「프」 = 사업소득 지급명세서 (사업장이 둘이면 「근근」) · 누르면 그 달만 인쇄 · A4 한 장에 두 장씩</div>'
     + (nodev.length ? '<details style="margin-top:10px"><summary class="note">발달재활을 맡지 않은 치료사 ' + nodev.length + '명 — 품질평가(발달재활) 명세서에서 뺌</summary><table class="lt" style="margin-top:6px">' + head + nodev.map(row).join('') + '</table></details>' : '')
     + (out.length ? '<details style="margin-top:10px"><summary class="note">그 밖 (원장 · 행정) ' + out.length + '명 — 나무링크가 매달 보내므로 인쇄 보관하지 않음</summary><table class="lt" style="margin-top:6px">' + head + out.map(row).join('') + '</table></details>' : '');
   $('fclose').onclick = () => { FORM = ''; draw(); };
+  document.querySelectorAll('.psdev').forEach(b => b.onchange = async () => {
+    b.disabled = true;
+    const r = await sb.from('nl_qe_devstaff').upsert({ year: Y, name: b.dataset.n, dev: b.checked, updated_at: new Date().toISOString() }, { onConflict: 'year,name' }).select('name');
+    if (r.error || !r.data || !r.data.length) { alert('저장하지 못했습니다.\n' + (r.error ? r.error.message : '권한을 확인해 주세요')); b.checked = !b.checked; b.disabled = false; return; }
+    PS.pick[b.dataset.n] = b.checked; psDraw(); });
   $('psfile').onchange = e => { const fs = [...e.target.files]; e.target.value = ''; psUpload(fs); };
   const byName = n => PS.rows.filter(r => String(r.name).trim() === n);
   $('psprint').onclick = () => psPrint(psSort(PS.rows.filter(r => main.some(p => p.name === String(r.name).trim()))).sort((a, b) => String(a.name).localeCompare(String(b.name)) || a.month_key.localeCompare(b.month_key)), Y + '년 급여명세서 (치료사 전체)');
