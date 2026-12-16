@@ -2818,7 +2818,7 @@ async function bzAuto(){
   let sat = '';
   if (!mo.error && (mo.data || []).length) {
     L.push('- 이용자 모니터링 ' + mo.data.map(m => (m.half === 1 ? '상반기' : '하반기') + (m.resp_cnt ? ' (응답 ' + m.resp_cnt + '명' + (m.target_cnt ? ' / ' + m.target_cnt + '명' : '') + ')' : '')).join(' · '));
-    mo.data.forEach(m => { const ln = String(m.result || '').split('\n').find(l => l.indexOf('전반적') >= 0); if (ln) sat = (m.half === 1 ? '상반기 ' : '하반기 ') + ln.replace(/^[·•\-\s]+/, '').trim(); });
+    sat = mo.data.map(m => { const ln = String(m.result || '').split('\n').find(l => l.indexOf('전반적') >= 0 || l.indexOf('평균') >= 0); if (!ln) return ''; const k = ln.replace(/^[·•\-\s]+/, ''), c = k.indexOf(':'), av = (k.match(/평균\s*[\d.]+점/) || [''])[0]; return (m.half === 1 ? '상반기 ' : '하반기 ') + (c > 0 ? k.slice(0, c).trim() : '') + (av ? ' ' + av : ''); }).filter(Boolean).join(' · ');
   }
   if (!wn.error) { const w = wn.data || []; L.push('- 이용자 · 제공인력 고충(불만) ' + w.length + '건 접수 · 처리 (학부모 ' + w.filter(x => x.kind === '학부모 민원').length + '건 · 치료사 ' + w.filter(x => x.kind === '치료사 민원').length + '건)'); }
   return { perf: L.join('\n'), sat };
