@@ -1727,6 +1727,7 @@ function won(n){ return Number(n || 0).toLocaleString('ko-KR'); }
        「적용 기간이 끝난 뒤 새 변경계약서 전까지 이 단가 그대로」 문장
        저장: 적용 시작 해의 줄 data.chg[단가 줄 번호] (signed 포함) · 인쇄는 한 장 (원 계약서와 함께 철함) */
 const KC_REQ_CHG = ['name', 'orig', 'from', 'to', 'sdate', 'addr'];
+const CN_MAIN_Y = 2027, CN_CHG_Y = 2028;   // 2026년은 1년 계약 → 2027년에 모두 새 계약서(기간 정함 없음) · 변경계약서는 2028년 단가부터 (은정님 2026-12-16)
 let CN = null;   // { y, rates, area, tt, rows:{staff:{year:data}}, err }
 function cnAddY(d, n){ const x = new Date(d + 'T00:00:00Z'); x.setUTCFullYear(x.getUTCFullYear() + n); return x.toISOString().slice(0, 10); }
 function cnPrevDay(d){ const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() - 1); return x.toISOString().slice(0, 10); }
@@ -1751,13 +1752,19 @@ function cnMain(t){
   const saved = cnFind(t.id, (d, yy) => (d.labor || d.free) && (d.labor || d.free).main ? { d, yy, kind: d.labor && d.labor.main ? 'labor' : 'free' } : null);
   const kind = saved ? saved.kind : (rs.length && rs[rs.length - 1].insured ? 'labor' : 'free');
   let from = saved ? (saved.d[kind].from || '') : '';
-  if (!from) from = kind === 'labor' ? (t.hired || (rs[0] ? String(rs[0].started_on).slice(0, 10) : '')) : (rs[0] ? String(rs[0].started_on).slice(0, 10) : (t.hired || ''));
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(from)) from = Y + '-01-01';
+  if (!from) {   // 근로 = 2027-01-01 · 프리 = 2026년 1년 계약이 끝나는 날 (첫 단가 줄 적용 시작일의 2027년 같은 날) · 그 뒤 입사는 입사일
+    const y0 = CN_MAIN_Y + '-01-01';
+    if (kind === 'labor') from = y0;
+    else { const f0 = rs[0] ? String(rs[0].started_on).slice(0, 10) : ''; from = /^\d{4}-\d{2}-\d{2}$/.test(f0) ? String(CN_MAIN_Y) + f0.slice(4) : y0; }
+    if (t.hired && t.hired > from) from = t.hired;
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(from)) from = CN_MAIN_Y + '-01-01';
   const r = rs.filter(x => String(x.started_on).slice(0, 10) <= from).pop() || rs[0] || null;
   const d = saved ? saved.d[kind] : null;
   let st = 'none';
   if (d && Object.keys(d).some(x => ['from', 'main'].indexOf(x) < 0)) { const keep = KC; KC = { kind, d, p: t }; st = kcLeft() ? 'half' : (saved.d.signed ? 'done' : 'sign'); KC = keep; }
-  return { type: 'main', t, kind, r, from, yy: saved ? saved.yy : Number(from.slice(0, 4)), st, rid: null };
+  const mon = Number(from.slice(5, 7));
+  return { type: 'main', t, kind, r, from, yy: saved ? saved.yy : Number(from.slice(0, 4)), st, rid: null, mon, q: Math.ceil(mon / 3), fy: Number(from.slice(0, 4)) };
 }
 function cnAreaOf(r){ const m = {}; CN.area.filter(x => x.pay_rate_id === r.id).forEach(x => { m[x.therapy_type_id] = x; }); return m; }
 function cnItems(prev, r){
@@ -1778,7 +1785,7 @@ function cnChanges(t, main){
   const rs = cnRates(t.id), out = [];
   for (let i = 1; i < rs.length; i++) {
     const r = rs[i], s0 = String(r.started_on || '').slice(0, 10);
-    if (Number(s0.slice(0, 4)) !== Y) continue;
+    if (Number(s0.slice(0, 4)) !== Y || Y < CN_CHG_Y) continue;
     const items = cnItems(rs[i - 1], r); if (!items.length) continue;
     const my = (CN.rows[t.id] || {})[Y] || {}, d = my.chg && my.chg[r.id] ? my.chg[r.id] : null;
     let st = 'none';
@@ -1797,11 +1804,13 @@ function cnPeople(){
   });
   return { mains: mains.sort((a, b) => String(a.t.name).localeCompare(String(b.t.name))), chgs: chgs.sort((a, b) => a.mon - b.mon || String(a.t.name).localeCompare(String(b.t.name))) };
 }
+function cnMainHere(m){ const qs = Y * 10 + Q, mq = m.fy * 10 + m.q; return mq === qs || (mq < qs && m.st !== 'done'); }
 function cnList(){ const P = cnPeople(); return P.mains.filter(m => m.st !== 'done').concat(P.chgs.filter(c => c.q === Q)); }
-function cnTag(){ if (!CN || CN.y !== Y) return ''; const P = cnPeople(), ms = [...new Set(P.chgs.filter(c => c.q === Q).map(c => c.mon))].sort((a, b) => a - b);
-  return (P.mains.some(m => m.st !== 'done') ? '계약서 ' : '') + ms.map(m => m + '월').join(' · '); }
-function cnCount(){ const P = cnPeople(), c = P.chgs.filter(x => x.q === Q), m = P.mains;
-  return { n: c.length + m.filter(x => x.st !== 'done').length, got: c.filter(x => x.st === 'done').length, mainLeft: m.filter(x => x.st !== 'done').length }; }
+function cnTag(){ if (!CN || CN.y !== Y) return ''; const P = cnPeople();
+  const ms = [...new Set(P.mains.filter(m => cnMainHere(m)).map(m => m.fy === Y && m.q === Q ? m.mon : 0).concat(P.chgs.filter(c => c.q === Q).map(c => c.mon)))].filter(Boolean).sort((a, b) => a - b);
+  return ms.map(m => m + '월').join(' · ') + (P.mains.some(m => cnMainHere(m) && !(m.fy === Y && m.q === Q)) ? (ms.length ? ' · ' : '') + '밀림' : ''); }
+function cnCount(){ const P = cnPeople(), c = P.chgs.filter(x => x.q === Q), m = P.mains.filter(cnMainHere);
+  return { n: c.length + m.length, got: c.filter(x => x.st === 'done').length + m.filter(x => x.st === 'done').length }; }
 const CN_ST = { none: ['작성 전', '#c62828'], half: ['작성 중 (형광펜 남음)', '#B07A4A'], sign: ['서명 받기 전', '#B07A4A'], done: ['끝', '#27500A'] };
 async function drawContract(){
   const y = Y;
@@ -1813,11 +1822,11 @@ async function drawContract(){
 function cnDraw(){
   const st = document.querySelector('[data-f="contract"] .st'); if (st) { const f = formState('contract'); st.textContent = f.t; st.classList.toggle('ok', f.ok); }
   const cb = document.querySelector('[data-f="contract"] b'); if (cb) { const tg = cnTag(); cb.innerHTML = (tg ? '<span class="ftag">' + tg + '</span>' : '') + '계약서'; }
-  const P = cnPeople(), mainsTodo = P.mains.filter(m => m.st !== 'done'), mainsDone = P.mains.filter(m => m.st === 'done');
+  const P = cnPeople(), mainsTodo = P.mains.filter(cnMainHere), mainsDone = P.mains.filter(m => !cnMainHere(m));
   const here = P.chgs.filter(c => c.q === Q), other = P.chgs.filter(c => c.q !== Q);
   const dt = d => d ? d.slice(2).replace(/-/g, '.') : '';
   const kl = k => k === 'labor' ? '근로' : '프리';
-  const mrow = m => '<tr><td style="text-align:center"><span class="ftag">계약서</span></td><td>' + esc(m.t.name) + '</td><td style="text-align:center">' + kl(m.kind) + '</td>'
+  const mrow = m => '<tr><td style="text-align:center"><span class="ftag">' + (m.fy === Y && m.q === Q ? m.mon + '월 ' : m.fy * 10 + m.q < Y * 10 + Q ? '밀림 ' : '') + '계약서</span></td><td>' + esc(m.t.name) + '</td><td style="text-align:center">' + kl(m.kind) + '</td>'
     + '<td style="white-space:nowrap"><input type="date" class="cnfrom" data-s="' + m.t.id + '" value="' + m.from + '" style="width:140px"> 부터 · 기간의 정함 없음</td>'
     + '<td style="color:' + CN_ST[m.st][1] + ';font-weight:600;white-space:nowrap">' + CN_ST[m.st][0] + '</td>'
     + '<td style="text-align:center"><button class="cnopen" data-s="' + m.t.id + '" data-r="">계약서 (' + kl(m.kind) + ')</button></td></tr>';
@@ -1827,12 +1836,12 @@ function cnDraw(){
     + '<td style="text-align:center"><button class="cnopen" data-s="' + c.t.id + '" data-r="' + c.rid + '">변경계약서</button></td></tr>';
   const head = '<tr><th style="width:84px">종류</th><th style="width:80px;white-space:nowrap">성명</th><th style="width:60px">계약</th><th>계약 기간 · 바뀐 단가</th><th style="width:130px">상태</th><th style="width:110px"></th></tr>';
   const rows = mainsTodo.map(mrow).concat(here.map(c => crow(c, false)));
-  $('tb').innerHTML = '<div class="stop"><span class="note">' + Y + '년 ' + Q + '분기 · 변경계약서 <b>' + here.length + '장</b>' + (mainsTodo.length ? ' · 아직 안 쓴 계약서 <b>' + mainsTodo.length + '명</b>' : '') + '</span><button id="fclose">닫기</button></div>'
+  $('tb').innerHTML = '<div class="stop"><span class="note">' + Y + '년 ' + Q + '분기 · 계약서 <b>' + mainsTodo.length + '명</b>' + (here.length ? ' · 변경계약서 <b>' + here.length + '장</b>' : '') + '</span><button id="fclose">닫기</button></div>'
     + (CN.err ? '<div class="err">읽지 못했습니다. ' + esc(CN.err) + '</div>' : '')
     + '<table class="lt">' + head + (rows.length ? rows.join('') : '<tr><td colspan="6" class="note">이 분기에 쓸 계약서 · 변경계약서가 없습니다.</td></tr>') + '</table>'
-    + '<div class="note" style="margin-top:4px">계약서는 한 번만 · 시작일부터 기간의 정함 없음 (근로 처음 값 = 입사일 · 프리 = 업무위탁 첫 단가 줄) · 변경계약서는 업무위탁에 새 단가 줄을 넣으면 그 달에 뜸 · 「서명 받음」까지 체크해야 「끝」</div>'
+    + '<div class="note" style="margin-top:4px">계약서는 2027년에 한 번 · 시작일부터 기간의 정함 없음 (근로 = 1월 1일 · 프리 = 2026년 계약이 끝나는 날 · 시작일을 고치면 작성 달이 바뀜) · 변경계약서는 2028년부터 업무위탁에 새 단가 줄을 넣으면 그 달에 뜸 · 「서명 받음」까지 체크해야 「끝」</div>'
     + (other.length ? '<details style="margin-top:10px"><summary class="note">다른 분기 변경계약서 ' + other.length + '장</summary><table class="lt" style="margin-top:6px">' + head + other.map(c => crow(c, true)).join('') + '</table></details>' : '')
-    + (mainsDone.length ? '<details style="margin-top:6px"><summary class="note">계약서를 다 쓴 분 ' + mainsDone.length + '명</summary><table class="lt" style="margin-top:6px">' + head + mainsDone.map(mrow).join('') + '</table></details>' : '')
+    + (mainsDone.length ? '<details style="margin-top:6px"><summary class="note">다른 분기 · 다 쓴 계약서 ' + mainsDone.length + '명</summary><table class="lt" style="margin-top:6px">' + head + mainsDone.map(mrow).join('') + '</table></details>' : '')
     + '<div id="kcWrap" style="display:none;margin-top:14px"><div id="kcHd" class="kchd"></div><div id="kcBody"></div></div>';
   $('fclose').onclick = () => { if (KC && KC.dirty && !confirm('저장하지 않은 계약서가 있습니다. 닫을까요?')) return; KC = null; FORM = ''; draw(); };
   document.querySelectorAll('.cnopen').forEach(b => b.onclick = () => {
