@@ -5390,6 +5390,24 @@ function emoDraw() {
 }
 const EMO_S5 = ['매우 그렇다', '그렇다', '보통이다', '아니다', '매우 아니다'];
 function emoAreasHtml(tool, r, tab) {
+  // 점수형 + 묶음(grp)이 있는 도구 — 검사 하나에 한 줄 · 칸 오와 열 맞춤 (2026-12-16 은정님 · 언어평가 PRES · SELSI · U-TAP)
+  if (tool.kind === '점수형' && tool.areas.some(a => a.grp)) {
+    const G = [], M = {};
+    tool.areas.forEach(a => { const k = a.grp || ('#' + a.id); if (!M[k]) { M[k] = { name: a.grp || a.name, list: [] }; G.push(M[k]); } M[k].list.push(a); });
+    const nc = Math.max.apply(null, G.map(g => g.list.length));
+    let g = '<div class="emo-areas emo-gtab" style="grid-template-columns:100px repeat(' + nc + ',minmax(0,1fr))">';
+    G.forEach(x => {
+      g += '<div class="emo-gname">' + esc(x.name) + '</div>';
+      for (let i = 0; i < nc; i++) {
+        const a = x.list[i]; if (!a) { g += '<div></div>'; continue; }
+        const lab = a.grp && a.name.indexOf(a.grp + ' ') === 0 ? a.name.slice(a.grp.length + 1) : a.name;
+        const cur = (r.res[a.id] || {}).score;
+        g += '<div class="emo-gcell"><span>' + esc(lab) + (a.in_verdict ? '' : ' <span class="emo-note">· 판정에 안 셈</span>') + '</span>'
+          + '<input type="number" step="any" class="emo-num" data-area="' + a.id + '" value="' + (cur == null ? '' : esc(cur)) + '"></div>';
+      }
+    });
+    return g + '</div>';
+  }
   let h = '<div class="emo-areas">';
   tool.areas.forEach(a => {
     const sv = r.id ? EMO_SC[r.id + '|' + a.id] : null;
@@ -5508,6 +5526,9 @@ async function emoSave() {
     + '#emoBox .emo-sc button,#emoBox .emo-gr button{width:auto !important;margin:0 !important;padding:3px 8px !important;font-size:12px !important;border:1px solid #DDD6CE !important;background:#fff !important;color:#5F5E5A !important;border-radius:6px !important;cursor:pointer}'
     + '#emoBox .emo-sc button.on,#emoBox .emo-gr button.on{background:#B07A4A !important;border-color:#B07A4A !important;color:#fff !important}'
     + '#emoBox .emo-num{width:120px !important;margin:0 !important;padding:4px 6px;border:1px solid #DDD6CE;border-radius:6px}'
+    + '#emoBox .emo-gtab{display:grid;border-top:1px solid #F1ECE6;margin:6px 0}#emoBox .emo-gtab>div{padding:6px 8px;border-bottom:1px solid #F1ECE6}'
+    + '#emoBox .emo-gname{font-weight:600;background:#F6F2EC;display:flex;align-items:center}'
+    + '#emoBox .emo-gcell{display:flex;gap:8px;align-items:center;justify-content:space-between}#emoBox .emo-gcell .emo-num{width:90px !important}'
     + '#emoBox .emo-vd{display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap}#emoBox .emo-note{font-size:12px;color:#a39c95;font-weight:400}'
     + '#emoBox button.emo-v,#emoBox button.emo-btn{width:auto !important;margin:0 !important;padding:4px 12px !important;font-size:12.5px !important;border:1px solid #CFC8C0 !important;background:#fff !important;color:#2F2926 !important;border-radius:8px !important;cursor:pointer}'
     + '#emoBox button.emo-v.on{background:#EAF3DE !important;border-color:#7cc466 !important;color:#27500A !important;font-weight:600}'
