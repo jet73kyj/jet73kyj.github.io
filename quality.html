@@ -1688,9 +1688,9 @@ function kcConsent(){
   const d = KC.d, nm = esc(d.name || ''), box = '□ 동의함　　□ 동의하지 않음';
   const sec = (t, b) => '<div style="margin-top:6px;"><b>□ ' + t + '</b><div style="padding-left:12px;">' + b + '</div></div>';
   return '<div class="kcsheet kcpage"><div class="kcno">[양식 10호] 제공인력</div><h2>개인정보 수집 및 이용 동의서</h2>'
-    + '<table class="kct"><colgroup><col style="width:22%"><col style="width:30%"><col style="width:18%"><col></colgroup>'
+    + '<table class="kct" style="table-layout:fixed;"><colgroup><col style="width:18%"><col style="width:20%"><col style="width:22%"><col></colgroup>'
     + '<tr><th>소속 제공기관명</th><td colspan="3">자라는나무</td></tr>'
-    + '<tr><th rowspan="2">서비스<br>제공인력</th><td>성명 : <span class="kcnm">' + nm + '</span></td><td colspan="2">주민등록번호 :</td></tr>'
+    + '<tr><th rowspan="2">서비스<br>제공인력</th><td>성명 : <span class="kcnm">' + nm + '</span></td><td colspan="2" style="letter-spacing:1px;">주민등록번호 :　　　　　　　 -</td></tr>'
     + '<tr><td colspan="3">주소 : <span class="kcaddr">' + esc(d.addr || '') + '</span>　　(전화번호 : <span class="kctel">' + esc(d.tel || '') + '</span>)</td></tr></table>'
     + '<p style="margin-top:6px;">보건복지부 및 한국사회보장정보원은 「개인정보 보호법」 제15조(개인정보의 수집･이용)에 의거하여 민감정보 및 고유식별정보를 수집합니다.</p>'
     + sec('개인정보 수집 항목', '○ 성명, 주민번호, 주소, 연락처, 이메일, 자격･면허, 교육이력, 서비스 제공이력 등 제공인력 관리 서식에 명기된 항목(기본정보, 재직정보, 자격정보, 급여정보, 금융정보)')
