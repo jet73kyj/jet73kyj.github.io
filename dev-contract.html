@@ -55,6 +55,29 @@
   .sheet.hide { display:none !important; }
   .dist { width:auto !important; margin:0 !important; border:1px dashed #B07A4A; background:#fffaf4; color:#8a5a2e; padding:6px 12px; font-size:13px; border-radius:8px; cursor:pointer; }
   .dist.on { background:#B07A4A; color:#fff; border-style:solid; }
+  .hsheet .hs-in { display:flex; flex-direction:column; }
+  .hs-top { text-align:center; border-bottom:2px solid #B07A4A; padding-bottom:12px; margin:6px 0 18px; }
+  .hs-kicker { font-size:12px; letter-spacing:4px; color:#8a6a4a; }
+  .hs-h { margin:6px 0 0 !important; font-size:22px !important; letter-spacing:2px; }
+  .hs-lead { text-align:center; line-height:1.85; margin:0 0 18px; }
+  .hs-rules { border:1px solid #e3d6c6; border-radius:10px; padding:6px 18px; background:#fffcf7; }
+  .hs-r { display:flex; gap:14px; align-items:flex-start; padding:11px 0; border-bottom:1px dashed #e3d6c6; }
+  .hs-r:last-child { border-bottom:none; }
+  .hs-r b { display:block; font-size:14px; margin-bottom:2px; color:#5a3e24; }
+  .hs-n { flex:0 0 26px; height:26px; border-radius:50%; background:#B07A4A; color:#fff; font-weight:700; display:flex; align-items:center; justify-content:center; font-size:13px; margin-top:1px; }
+  .hs-sub { font-size:12px; color:#555; }
+  .hs-box { margin-top:16px; padding:12px 16px; border-left:4px solid #B07A4A; background:#f7f2ec; line-height:1.75; }
+  .hs-note { font-size:12px; color:#555; margin-top:6px; }
+  .hs-fill { flex:1 1 auto; min-height:24px; }
+  .hs-ok { text-align:center; font-size:15px; font-weight:600; margin:22px 0 10px; }
+  .hs-cb { display:inline-block; width:16px; height:16px; border:1.6px solid #111; vertical-align:-2px; margin-right:8px; }
+  .hs-date { text-align:center; font-size:14px; margin-bottom:16px; letter-spacing:1px; }
+  .hs-sign { width:100%; border-collapse:collapse; margin-bottom:16px; }
+  .hs-sign th { width:13%; background:#f7f2ec; border:1px solid #bba68e; font-weight:600; padding:12px 6px; }
+  .hs-sign td { width:37%; border:1px solid #bba68e; padding:12px 10px; font-size:14px; }
+  .hs-sign td.hs-sg { position:relative; } .hs-sign td.hs-sg span { position:absolute; right:10px; color:#777; }
+  .hs-org { text-align:right; font-size:15px; margin-top:10px; padding-right:34px; }
+  .hs-org .stp img { width:64px; left:-18px; top:-22px; }
   .pick label { margin-right:14px; font-size:14px; white-space:nowrap; }
   @media print {
     @page { size:A4; margin:14mm; }
@@ -62,6 +85,8 @@
     header, .ctl, .no-print, #nlMenuBtn, #nlMenuPanel, #nlReload { display:none !important; }
     .container { padding:0; max-width:none; }
     .sheet { border:none; padding:0; max-width:none; margin:0; font-size:11pt; line-height:1.65; page-break-after:auto; break-after:auto; }
+    .hsheet .hs-in { min-height:264mm; }
+    .hsheet { font-size:11.5pt; }
     .sheet.pb { page-break-before:always; break-before:page; }
     .sheet:last-of-type { page-break-after:auto; break-after:auto; }
     .sheet.skip { display:none !important; }
@@ -185,29 +210,37 @@ function sheetPrivacy() {
     + '<div style="text-align:right;line-height:2.2;">대상자 : ' + NM('k_name') + ' (생년월일 ' + NM('k_birth') + ')<br>신청인(대리인) : ' + NM('g_name') + '　　(서명)<br>법정대리인 : 　　　　　　(서명)　연락처 : ' + NM('g_tel') + '</div>'
     + LOGO() + '</div>';
 }
+// 인권존중 안내문 — A4 한 장을 채우는 차림 (2026-12-16 은정님 「더 예쁘게」)
 function sheetHuman(kd) {
-  return '<div class="sheet" data-sh="h"><h2 style="margin-top:24px;">선생님의 인권을 함께 지켜 주세요</h2>'
-    + '<p>' + ORG.name + '는 아이와 보호자, 그리고 아이를 만나는 선생님 모두가 존중받는 곳이 되도록 노력하고 있습니다.<br>선생님이 마음 놓고 아이에게 집중할 수 있도록 아래 내용을 꼭 지켜 주세요.</p>'
-    + '<ol class="rule" style="margin:14px 0;">'
-    + '<li>선생님께 욕설 · 고함 · 위협하는 말 등 폭언을 하지 않습니다.</li>'
-    + '<li>선생님을 밀치거나 때리는 등 폭행을 하지 않습니다.</li>'
-    + '<li>성적인 말이나 행동, 원하지 않는 신체 접촉 등 성희롱 · 성폭력을 하지 않습니다.</li>'
-    + '<li>수업 시간 외 개인 연락, 사적인 만남이나 부탁을 하지 않습니다. (연락은 센터 전화 ' + ORG.tel + ' · 자라는나무 채널로)</li>'
-    + '<li>불편한 점이나 바라는 점은 선생님 개인이 아니라 센터에 말씀해 주시면 바로 살피겠습니다.</li></ol>'
-    + '<p>위 내용을 어겨 선생님이 피해를 입으면, 센터는 선생님을 보호하기 위해 수업 조정이나 계약 해지 등 필요한 조치를 할 수 있습니다.</p>'
-    + '<p style="font-size:12px;">※ 아동의 발달 특성에서 나오는 행동은 이에 해당하지 않으며, 선생님과 함께 지도 방법을 찾습니다.</p>'
-    + '<p style="margin-top:24px;text-align:center;font-size:14px;"><span style="display:inline-block;width:15px;height:15px;border:1.5px solid #111;vertical-align:-2px;margin-right:6px;"></span>위 내용을 안내받고 확인하였습니다.</p>'
-    + (kd ? '<div style="text-align:center;margin:14px 0;">' + kd.y + '년　　월　　일</div>' : '<div style="text-align:center;margin:14px 0;" class="dt">' + kor(D.sdate) + '</div>')
-    + '<div style="text-align:right;line-height:2.4;">아동 : ' + (kd ? (kd.name ? esc(kd.name) : '　　　　　　') : NM('k_name')) + '<br>보호자 : ' + (kd ? '　　　　　　' : NM('g_name')) + '　　(서명)<br>' + ORG.name + ' 대표 ' + ORG.ceo + '　' + STAMPH() + '</div>'
-    + LOGO() + '</div>';
+  const RULES = [
+    ['폭언 금지', '선생님께 욕설 · 고함 · 위협하는 말 등 폭언을 하지 않습니다.'],
+    ['폭행 금지', '선생님을 밀치거나 때리는 등 폭행을 하지 않습니다.'],
+    ['성희롱 · 성폭력 금지', '성적인 말이나 행동, 원하지 않는 신체 접촉을 하지 않습니다.'],
+    ['개인 연락 금지', '수업 시간 외 개인 연락, 사적인 만남이나 부탁을 하지 않습니다.<br><span class="hs-sub">연락은 센터 전화 ' + ORG.tel + ' · 자라는나무 채널로 해 주세요.</span>'],
+    ['센터와 소통', '불편한 점이나 바라는 점은 선생님 개인이 아니라 센터에 말씀해 주세요. 바로 살피겠습니다.']];
+  const nm = kd ? (kd.name ? esc(kd.name) : '') : NM('k_name'), gn = kd ? '' : NM('g_name');
+  const date = kd ? kd.y + '년　　　월　　　일' : '<span class="dt">' + kor(D.sdate) + '</span>';
+  return '<div class="sheet hsheet" data-sh="h"><div class="hs-in">'
+    + '<div class="hs-top"><div class="hs-kicker">' + ORG.name + ' 보호자 안내</div><h2 class="hs-h">선생님의 인권을 함께 지켜 주세요</h2></div>'
+    + '<p class="hs-lead">' + ORG.name + '는 아이와 보호자, 그리고 아이를 만나는 선생님 모두가 존중받는 곳이 되도록 노력하고 있습니다.<br>선생님이 마음 놓고 아이에게 집중할 수 있도록 아래 내용을 꼭 지켜 주세요.</p>'
+    + '<div class="hs-rules">' + RULES.map((r, i) => '<div class="hs-r"><span class="hs-n">' + (i + 1) + '</span><div><b>' + r[0] + '</b><div>' + r[1] + '</div></div></div>').join('') + '</div>'
+    + '<div class="hs-box">위 내용을 어겨 선생님이 피해를 입으면, 센터는 선생님을 보호하기 위해 수업 조정이나 계약 해지 등 필요한 조치를 할 수 있습니다.'
+    + '<div class="hs-note">※ 아동의 발달 특성에서 나오는 행동은 이에 해당하지 않으며, 선생님과 함께 지도 방법을 찾습니다.</div></div>'
+    + '<div class="hs-fill"></div>'
+    + '<div class="hs-ok"><span class="hs-cb"></span>위 내용을 안내받고 확인하였습니다.</div>'
+    + '<div class="hs-date">' + date + '</div>'
+    + '<table class="hs-sign"><tr><th>아　동</th><td>' + nm + '</td><th>보호자</th><td class="hs-sg">' + gn + '<span>(서명)</span></td></tr></table>'
+    + '<div class="hs-org">' + ORG.name + ' 대표 ' + ORG.ceo + '　' + STAMPH() + '</div>'
+    + LOGO() + '</div></div>';
 }
 // 고른 서류 하나만 화면에 보이고 그것만 인쇄 (2026-12-16 은정님) · 형광펜 수도 보이는 서류만 셈
 let SEL = 'c', DIST = false;
 // 배포용 (2026-12-16 은정님) — 치료중 아동마다 인권존중 안내문 한 장 (아동 이름 · 보호자 서명 칸) · 날짜는 서명할 때 손으로
 // 아동 이름 없이 빈 안내문 (2026-12-16 은정님) — 아동을 안 골랐을 때 「인권존중 안내문」 단추
-function drawBlank() { $('sheets').innerHTML = '<div class="note no-print" style="text-align:center;margin-bottom:10px;">아동 이름 · 보호자 · 날짜를 손으로 적는 빈 안내문입니다 · 아동을 고르면 이름이 채워집니다</div>' + sheetHuman({ name: '', y: kst().slice(0, 4) }); $('leftN').textContent = ''; }
+async function loadStamp() { if (STAMP) return; try { const s = await sb.storage.from('nl-private').download('stamp.png'); if (s.data) STAMP = URL.createObjectURL(s.data); } catch (e) {} }
+async function drawBlank() { await loadStamp(); $('sheets').innerHTML = '<div class="note no-print" style="text-align:center;margin-bottom:10px;">아동 이름 · 보호자 · 날짜를 손으로 적는 빈 안내문입니다 · 아동을 고르면 이름이 채워집니다</div>' + sheetHuman({ name: '', y: kst().slice(0, 4) }); $('leftN').textContent = ''; }
 async function drawDist() {
-  if (!STAMP) { try { const s = await sb.storage.from('nl-private').download('stamp.png'); if (s.data) STAMP = URL.createObjectURL(s.data); } catch (e) {} }
+  await loadStamp();
   const y = kst().slice(0, 4);
   $('sheets').innerHTML = '<div class="note no-print" style="text-align:center;margin-bottom:10px;">치료중 아동 ' + KIDS.length + '명 · 한 명에 한 장 · 보호자 이름 · 날짜는 서명할 때 손으로 적습니다</div>'
     + KIDS.map(k => sheetHuman({ name: k.name || '', y })).join('');
