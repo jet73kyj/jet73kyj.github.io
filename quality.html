@@ -552,7 +552,7 @@ async function drawMoni(){
     + '<tr><th>대상 (이용 아동)</th><td><input id="m_target" inputmode="numeric" maxlength="4" value="' + esc(v.target_cnt) + '" placeholder="숫자" style="width:70px;display:inline-block"> 명</td><th>응답</th><td><input id="m_resp" inputmode="numeric" maxlength="4" value="' + esc(v.resp_cnt) + '" placeholder="숫자" style="width:70px;display:inline-block"> 명 <span id="m_rate" class="note"></span></td></tr>'
     + '<tr><th>작성자</th><td colspan="3"><input id="m_writer" maxlength="12" value="' + esc(v.writer) + '" placeholder="' + esc((staffOn(TODAY).find(t => t.job === '행정') || {}).name || '이름') + '" style="width:160px"></td></tr></table>'
     + '<table class="st">' + MO_F.map(f => '<tr><th style="width:16%">' + f[1] + '</th><td><textarea id="m_' + f[0] + '" maxlength="' + f[2] + '" style="min-height:' + f[3] + 'px" placeholder="' + esc(f[4]) + '">' + esc(v[f[0]]) + '</textarea></td></tr>').join('') + '</table>'
-    + '<div class="note" style="margin-top:8px">설문 원본(구글 설문 결과 PDF 등)은 인쇄해 이 보고서 뒤에 붙여 보관합니다. 아동 · 보호자 실명은 적지 말아 주세요.</div></div>';
+    + '<div class="note" style="margin-top:8px">설문 응답 원본은 위 「학부모 모니터링 설문」 칸의 「응답 원본 엑셀」로 내려받아 보관합니다 (평가 당일 파일 또는 출력물로 보여 줌 · 편람 C3.3 FAQ). 아동 · 보호자 실명은 적지 말아 주세요.</div></div>';
   const grow = el => { el.style.height = 'auto'; el.style.height = (el.scrollHeight + 4) + 'px'; };
   const mark = () => { MO.dirty = true; MO.touched = true; $('msave').textContent = '저장 전'; $('mmsg').textContent = ''; };
   const rate = () => { const t = +$('m_target').value, r = +$('m_resp').value; $('m_rate').textContent = t > 0 && r > 0 ? '(응답률 ' + Math.round(r * 1000 / t) / 10 + '%)' : ''; };
@@ -666,7 +666,7 @@ async function svLoad(){
   const round = rr.data || null;
   const [st, an, lk] = await Promise.all([
     sb.rpc('nl_survey_status', { p_year: y, p_half: h }),
-    round ? readAll(() => sb.from('nl_survey_answers').select('answers').eq('round_id', round.id).order('id')) : Promise.resolve({ data: [] }),
+    round ? readAll(() => sb.from('nl_survey_answers').select('*').eq('round_id', round.id).order('id')) : Promise.resolve({ data: [] }),
     round ? readAll(() => sb.from('nl_survey_links').select('*').eq('round_id', round.id).order('id')) : Promise.resolve({ data: [] })
   ]);
   if (FORM !== 'moni' || y !== Y) return;
@@ -676,7 +676,7 @@ async function svLoad(){
   const noApp = rows.filter(r => !r.has_app).map(r => Number(r.child_id)).sort((p, q) => p - q);
   const done = new Set(rows.filter(r => r.done).map(r => Number(r.child_id)));
   const links = {}; lk.data.forEach(l => { links[l.child_id] = l; });
-  SV = { round, answers: an.data.map(x => x.answers), tot: rows.length, appN: rows.length - noApp.length, noApp, links, done };
+  SV = { round, raw: an.data, answers: an.data.map(x => x.answers), tot: rows.length, appN: rows.length - noApp.length, noApp, links, done };
   svDraw();
 }
 // 시작 단추는 보고 있는 반기가 지금 반기일 때만 (상반기 1~6월 · 하반기 7~12월) — 미리 시작하면 그 반기 저절로 시작이 막힘
@@ -685,6 +685,66 @@ function svHalfNote(){
   const ty = Number(TODAY.slice(0, 4)), th = Number(TODAY.slice(5, 7)) <= 6 ? 1 : 2, h = moHalf();
   if (Y < ty || (Y === ty && h < th)) return '지난 반기라 설문을 시작할 수 없습니다.';
   return '이 반기 설문은 ' + Y + '년 ' + (h === 1 ? '6월 1일' : '11월 1일') + ' 아침에 저절로 시작됩니다. 지금은 시작할 수 없습니다 (그 반기 안에서만 시작 단추가 보입니다).';
+}
+/* 응답 원본 엑셀 (C3.3 ① · 편람 FAQ 「평가 당일 응답내역 원본을 출력물이나 파일로」 · 2026-12-16 은정님)
+   한 줄 = 응답 하나 · 누가 답했는지는 서버에 없음 (번호 · 답한 날 · 문항별 답) */
+function svLib(){
+  if (window.XLSX) return Promise.resolve();
+  return new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+    sc.onload = ok; sc.onerror = () => no(new Error('엑셀 도구를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.')); document.head.appendChild(sc); });
+}
+/* A4 에 맞춤 — 무료판 엑셀 도구는 인쇄 설정을 못 써서, 만든 파일의 시트 XML 에 용지 · 방향 · 「한 쪽 너비에 맞춤」을 넣음 */
+function svA4(buf, orient){
+  const CFB = XLSX.CFB, z = CFB.read(new Uint8Array(buf), { type: 'array' });
+  const td = new TextDecoder(), te = new TextEncoder();
+  z.FileIndex.forEach((f, i) => {
+    const nm = z.FullPaths[i]; const m = nm.match(/xl\/worksheets\/sheet(\d+)\.xml$/); if (!m || !f.content) return;
+    let x = td.decode(f.content);
+    const o = orient[Number(m[1]) - 1] || 'portrait';
+    if (x.indexOf('<sheetPr') < 0) x = x.replace('<dimension', '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension');
+    const ps = '<pageSetup paperSize="9" orientation="' + o + '" fitToWidth="1" fitToHeight="0"/>';
+    x = /<pageMargins[^>]*\/>/.test(x) ? x.replace(/(<pageMargins[^>]*\/>)/, '$1' + ps) : x.replace('</worksheet>', ps + '</worksheet>');
+    f.content = te.encode(x); f.size = f.content.length;
+  });
+  return CFB.write(z, { fileType: 'zip', type: 'array' });
+}
+async function svXls(){
+  if (!SV || !SV.raw || !SV.raw.length) { alert('아직 응답이 없습니다.'); return; }
+  const b = $('svXls'); b.disabled = true; b.textContent = '만드는 중…';
+  try {
+    await svLib();
+    const ALL = NLSurvey.QS.filter(q => q.k), QS = ALL.filter(q => !q.text), TX = ALL.filter(q => q.text), hn = moHalf() === 1 ? '상반기' : '하반기';
+    const S5 = ['매우 그렇다', '약간 그렇다', '보통이다', '거의 그렇지 않다', '전혀 그렇지 않다'];
+    const day = v => { if (!v) return ''; const d = new Date(new Date(v).getTime() + 9 * 3600e3); return d.toISOString().slice(5, 16).replace('T', ' '); };
+    const val = (q, v) => { if (v == null || v === '') return ''; if (Array.isArray(v)) return v.join(',');
+      const i = S5.indexOf(v); if (i >= 0 && q.o && q.o.indexOf(S5[0]) >= 0) return 5 - i;
+      if (v === '불편한 점이 없었다') return '없음'; return String(v); };
+    const qno = q => ALL.indexOf(q) + 1;
+    const mg = { left: 0.4, right: 0.4, top: 0.55, bottom: 0.55, header: 0.3, footer: 0.3 };
+    const head = ['번호', '답한 때'].concat(QS.map(q => '문' + qno(q)));
+    const rows = SV.raw.map((r, i) => { const a = r.answers || {}; return [i + 1, day(r.created_at)].concat(QS.map(q => val(q, a[q.k]))); });
+    const top = [[Y + '년 ' + hn + ' 학부모 모니터링 설문 응답 원본 (자라는나무 아동발달센터)'],
+      ['응답 ' + rows.length + '건 · 대상 ' + SV.tot + '명 · 설문 ' + (SV.round ? SV.round.open_on + ' ~ ' + SV.round.close_on : '') + ' · 응답자 이름은 저장하지 않음'],
+      ['점수: 매우 그렇다 5 · 약간 그렇다 4 · 보통이다 3 · 거의 그렇지 않다 2 · 전혀 그렇지 않다 1 · 문항 글은 「문항」 장 · 의견은 「의견」 장']];
+    const ws = XLSX.utils.aoa_to_sheet(top.concat([head], rows));
+    ws['!cols'] = head.map((h, i) => { if (i === 0) return { wch: 5 }; if (i === 1) return { wch: 11 };
+      const q = QS[i - 2]; if (q.multi) return { wch: 18 }; if (q.score) return { wch: 5 };
+      return { wch: Math.min(19, Math.max(6, Math.max.apply(null, (q.o || ['']).map(o => o.length)) + 4)) }; });
+    ws['!margins'] = mg;
+    const txr = []; SV.raw.forEach((r, i) => TX.forEach(q => { const v = (r.answers || {})[q.k]; if (!v) return; String(v).replace(/\s+/g, ' ').match(/.{1,80}/g).forEach((t, j) => txr.push(j ? ['', '', t] : [i + 1, '문' + qno(q) + '. ' + q.lb, t])); }));   // 무료판은 줄바꿈 꾸밈이 안 돼 80자마다 다음 줄로
+    const tx = XLSX.utils.aoa_to_sheet([['번호', '문항', '적은 의견']].concat(txr.length ? txr : [['', '', '적은 의견이 없습니다']]));
+    tx['!cols'] = [{ wch: 5 }, { wch: 18 }, { wch: 95 }]; tx['!margins'] = mg;
+    const qs = XLSX.utils.aoa_to_sheet([['문항', '내용', '보기']].concat(ALL.map(q => ['문' + qno(q), q.t, q.text ? '(직접 적음)' : (q.o || []).join(' / ')])));
+    qs['!cols'] = [{ wch: 6 }, { wch: 55 }, { wch: 55 }]; qs['!margins'] = mg;
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, '응답 원본'); XLSX.utils.book_append_sheet(wb, tx, '의견'); XLSX.utils.book_append_sheet(wb, qs, '문항');
+    wb.Workbook = { Names: [{ Name: '_xlnm.Print_Titles', Sheet: 0, Ref: "'응답 원본'!$4:$4" }] };
+    const out = svA4(XLSX.write(wb, { bookType: 'xlsx', type: 'array' }), ['landscape', 'portrait', 'portrait']);
+    const url = URL.createObjectURL(new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+    const lk = document.createElement('a'); lk.href = url; lk.download = Y + '년 ' + hn + ' 모니터링 응답 원본.xlsx'; document.body.appendChild(lk); lk.click(); lk.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  } catch (e) { alert(e.message || e); }
+  b.disabled = false; b.textContent = '응답 원본 엑셀';
 }
 function svDraw(){
   const box = $('svPanel'); if (!box || !SV) return;
@@ -706,7 +766,7 @@ function svDraw(){
     h += '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0">' + card('대상 발달재활 아동', tot + '명') + card('응답', n + '명' + (tot ? ' (' + Math.round(n * 1000 / tot) / 10 + '%)' : '')) + card('앱 · 카톡 링크', SV.appN + '명 · ' + SV.noApp.length + '명') + '</div>'
       + '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'
       + (R.state === '진행' ? '<button id="svResend">앱 알림 다시 보내기 (아직 안 한 아동)</button><button id="svEnd">설문 마감</button>' : '<button id="svReopen">다시 열기</button>')
-      + '<button class="pri" id="svFill"' + (n ? '' : ' disabled') + '>응답 결과를 보고서에 채우기</button><span class="msg" id="svMsg"></span></div>';
+      + '<button class="pri" id="svFill"' + (n ? '' : ' disabled') + '>응답 결과를 보고서에 채우기</button><button id="svXls"' + (n ? '' : ' disabled') + '>응답 원본 엑셀</button><span class="msg" id="svMsg"></span></div>';
     if (SV.noApp.length) {
       h += '<div style="font-weight:600;margin:14px 0 2px">앱을 쓰지 않는 아동 — 카카오톡 채널로 보내기</div><div class="note" style="margin-bottom:4px">아동마다 한 번만 쓸 수 있는 주소입니다. 형제가 모두 발달재활이면 아이마다 따로 보내 주세요. 「카톡 문구 복사」를 눌러 카카오톡 채널 채팅방에 붙여 보내 주세요. 같은 문구가 「문자 안내」 화면에도 뜹니다.</div>'
         + '<table class="st" style="width:100%;border-collapse:collapse;font-size:13px"><tr style="background:#F6F2EC"><th style="padding:5px;text-align:left;width:12%">번호</th><th style="text-align:left">아동</th><th style="width:22%">상태</th><th style="width:28%"></th></tr>'
@@ -741,6 +801,7 @@ function svDraw(){
   };
   if ($('svEnd')) $('svEnd').onclick = () => { if (confirm('설문을 마감합니다. 마감하면 학부모 앱 · 링크에서 더 답할 수 없습니다. 마감할까요?')) setState('마감'); };
   if ($('svReopen')) $('svReopen').onclick = () => setState('진행');
+  if ($('svXls')) $('svXls').onclick = svXls;
   if ($('svFill')) $('svFill').onclick = () => {
     const S = NLSurvey.summary(SV.answers);
     const filled = ['m_result', 'm_ask'].some(id => $(id).value.trim());
