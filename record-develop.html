@@ -1356,7 +1356,7 @@ async function loadOne() {
     loadChg(cid, mk);
     fcLoadDocs(cid, mk);
     erLoad(cid, mk);
-    icLoad(cid);
+    icLoad(cid, mk);
     esLoad(cid);
     rpLoad(cid, mk);
     plLoad(cid, mk);
@@ -2520,21 +2520,32 @@ window.addEventListener('beforeunload', e => { if (ER_CUR && ER_CUR.dirty) { e.p
 //   저장 = nl_dev_docs (doc_type 초기상담 · 열쇠 intake) · 상담결과를 적으면 「작성 끝」
 //   품질평가 C2.1 — 상담결과는 서술형 · 욕구가 없어도 「특별한 욕구가 없으며 기본서비스 제공만 희망함」
 // ═════════════════════════════════════════════
-let IC_DOC = null, IC_REQ = 0, IC_DIRTY = false, IC_OPEN = false;
+let IC_DOC = null, IC_REQ = 0, IC_DIRTY = false, IC_OPEN = false, IC_YEAR = '', IC_PAST = [];
+// 재계약마다(해마다 1월) 한 장 — 열쇠 intake-연도 (2026-12-16 은정님 · 편람 C2.1 FAQ 「재계약 시 초기상담 다시」)
+//   옛 열쇠 intake(2026-12-15에 만든 장)는 상담일시의 해(없으면 고친 날의 해)의 장으로 봄
+function icYearOf(doc) {
+  if (!doc) return '';
+  if (/^intake-\d{4}$/.test(doc.doc_key || '')) return doc.doc_key.slice(7);
+  const m = String((doc.data && doc.data.dt) || '').match(/(20\d{2})/);
+  return m ? m[1] : String(doc.done_on || doc.updated_at || '').slice(0, 4);
+}
 const IC_TG = ['수급자', '한부모가정', '다문화가정'];
 function icReset() {
   IC_DOC = null; IC_REQ++; IC_DIRTY = false; IC_OPEN = false;
   const w = $('icWrap'); if (w) { w.style.display = 'none'; w.innerHTML = ''; }
 }
-async function icLoad(cid) {
+async function icLoad(cid, mk) {
   const req = ++IC_REQ;
+  IC_YEAR = String(mk || mkNow()).slice(0, 4);
   try {
     const { data, error } = await sb.from('nl_dev_docs')
       .select('id, doc_key, data, done, done_on, updated_at')
-      .eq('child_id', Number(cid)).eq('doc_type', '초기상담').eq('doc_key', 'intake').limit(1);
+      .eq('child_id', Number(cid)).eq('doc_type', '초기상담').like('doc_key', 'intake%');
     if (error) throw error;
     if (req !== IC_REQ) return;
-    IC_DOC = (data && data[0]) || null;
+    const all = data || [];
+    IC_DOC = all.find(d => d.doc_key === 'intake-' + IC_YEAR) || all.find(d => d.doc_key === 'intake' && icYearOf(d) === IC_YEAR) || null;
+    IC_PAST = [...new Set(all.map(icYearOf).filter(y => y && y < IC_YEAR))].sort();
   } catch (e) { console.warn('초기상담 기록지를 불러오지 못했습니다', e); }
   if (typeof plIcFill === 'function') plIcFill();
   dlDraw();
@@ -2589,6 +2600,8 @@ function icOpen() {
     +     (CHG_STAMP ? ' src="' + CHG_STAMP + '" style="display:inline"' : '') + '></span></div>'
     +   '<div class="ic-cs">상담자 : ' + ip('counselor') + ' (서명)</div></div>'
     + '<div class="sheetlogo"><img src="img/nl-logo.png" alt="자라는나무"></div>'
+    + '<div class="ic-auto-note no-print" style="color:#7E5530">' + esc(IC_YEAR) + '년 장입니다. 재계약 때(해마다 1월) 새로 상담하고 새 장에 적습니다 (편람 C2.1 · 재계약 이용자도 초기상담 다시).'
+    +   (IC_PAST.length ? ' 지난 장: ' + IC_PAST.map(y => y + '년').join(' · ') + ' — 위 기록지 달을 그해로 바꾸면 열립니다.' : '') + '</div>'
     + '<div class="ic-auto-note">파란 칸은 저절로 들어갑니다 — 관리번호 · 성명 · 생년월일 · 보호자 연락처는 아동 정보, 서비스가격은 지금 연 달 기록지의 서비스 비용 · 등급에서.</div>'
     + '<div class="chg-act no-print">'
     +   '<span style="font-weight:600;">초기상담 기록지 [19호]</span>'
@@ -2661,7 +2674,7 @@ async function icSave() {
   if (!done && !confirm('상담결과 및 조치사항이 비어 있습니다. 그래도 저장할까요?\n(상담결과를 적어야 라벨이 「작성 끝」으로 바뀝니다)')) return;
   if (b) { b.disabled = true; b.textContent = '저장 중…'; }
   const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
-  const row = { child_id: Number(childId), doc_type: '초기상담', doc_key: 'intake', data: d,
+  const row = { child_id: Number(childId), doc_type: '초기상담', doc_key: (IC_DOC && IC_DOC.doc_key) || ('intake-' + IC_YEAR), data: d,
                 done: done, done_on: done ? today : null,
                 updated_by: ME ? ME.id : null, updated_at: new Date().toISOString() };
   try {
