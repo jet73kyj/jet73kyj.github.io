@@ -48,13 +48,19 @@
   .stp img { position:absolute; left:-14px; top:-18px; width:58px; opacity:.92; display:none; }
   .logo { text-align:center; margin-top:12px; } .logo img { height:28px; }
   .rule li { margin:6px 0; }
+  .seg { display:inline-flex; border:1px solid #d8c7b3; border-radius:8px; overflow:hidden; }
+  .seg button { width:auto !important; margin:0 !important; border:none; border-right:1px solid #d8c7b3; background:#fff; color:#5a4a3a; padding:6px 14px; font-size:14px; cursor:pointer; border-radius:0; }
+  .seg button:last-child { border-right:none; }
+  .seg button.on { background:#B07A4A; color:#fff; font-weight:600; }
+  .sheet.hide { display:none !important; }
   .pick label { margin-right:14px; font-size:14px; white-space:nowrap; }
   @media print {
     @page { size:A4; margin:14mm; }
     body { background:#fff; }
     header, .ctl, .no-print, #nlMenuBtn, #nlMenuPanel, #nlReload { display:none !important; }
     .container { padding:0; max-width:none; }
-    .sheet { border:none; padding:0; max-width:none; margin:0; font-size:11pt; line-height:1.65; page-break-after:always; break-after:page; }
+    .sheet { border:none; padding:0; max-width:none; margin:0; font-size:11pt; line-height:1.65; page-break-after:auto; break-after:auto; }
+    .sheet.pb { page-break-before:always; break-before:page; }
     .sheet:last-of-type { page-break-after:auto; break-after:auto; }
     .sheet.skip { display:none !important; }
     input.ci, input.ci.hl { border:none; background:transparent; padding:0; }
@@ -82,8 +88,8 @@
     <div class="row"><span class="k">계약 기간</span>
       <input type="date" id="cFrom"> ~ <input type="date" id="cTo">
       <span class="note">처음 값 — 이번 달 1일(공휴일이면 2일) ~ 그해 12월 31일 · 늦게 쓰면 날짜를 고쳐 주세요</span></div>
-    <div class="row"><span class="k">인쇄</span>
-      <span class="pick"><label><input type="checkbox" class="pk" value="c" checked> 계약서</label><label><input type="checkbox" class="pk" value="p" checked> 개인정보 동의서</label><label><input type="checkbox" class="pk" value="h" checked> 인권존중 안내문</label></span>
+    <div class="row"><span class="k">서류</span>
+      <span class="seg" id="seg"><button type="button" data-v="c" class="on">계약서</button><button type="button" data-v="p">개인정보 동의서</button><button type="button" data-v="h">인권존중 안내문</button><button type="button" data-v="all">세 가지 모두</button></span>
       <span id="leftN" class="left"></span>
       <button type="button" class="btn-main" id="prBtn" style="margin-left:auto;">인쇄</button></div>
     <div class="note">노란 칸(형광펜)을 채우면 사라집니다 · 주소 칸은 비워 인쇄하면 보호자가 직접 적습니다 · 장애유형 · 장애정도는 글자를 눌러 ○ 표시 · 저장하지 않고 인쇄해 서명받아 보관합니다 · 제공(이용)계획서는 발달 기록지에서 인쇄해 계약서 뒤에 붙여 주세요</div>
@@ -193,15 +199,18 @@ function sheetHuman() {
     + '<div style="text-align:right;line-height:2.4;">아동 : ' + NM('k_name') + '<br>보호자 : ' + NM('g_name') + '　　(서명)<br>' + ORG.name + ' 대표 ' + ORG.ceo + '　' + STAMPH() + '</div>'
     + LOGO() + '</div>';
 }
+// 고른 서류 하나만 화면에 보이고 그것만 인쇄 (2026-12-16 은정님) · 형광펜 수도 보이는 서류만 셈
+let SEL = 'c';
+function showSel() { let first = true; document.querySelectorAll('.sheet').forEach(s => { const h = SEL !== 'all' && s.dataset.sh !== SEL; s.classList.toggle('hide', h); s.classList.toggle('pb', !h && !first); if (!h) first = false; }); }
 function leftN() {
-  let n = REQ.filter(k => !String(D[k] || '').trim()).length;
-  if (!D.dis) n++; if (!D.lv) n++;
-  return n;
+  const ks = new Set();
+  document.querySelectorAll('.sheet:not(.hide) input.ci.hl').forEach(e => ks.add(e.dataset.k));
+  return ks.size + document.querySelectorAll('.sheet:not(.hide) .optg.hl').length;
 }
 function draw() {
   if (!KID) return;
   $('sheets').innerHTML = sheetContract() + sheetPrivacy() + sheetHuman();
-  sync();
+  showSel(); sync();
 }
 function sync() {
   document.querySelectorAll('.sync').forEach(e => { e.textContent = D[e.dataset.s] || ''; });
@@ -251,13 +260,12 @@ function bind() {
     sync(); });
   $('sheets').addEventListener('click', e => { const o = e.target.closest('.opt'); if (!o) return; const k = o.dataset.o; D[k] = D[k] === o.dataset.v ? '' : o.dataset.v;
     document.querySelectorAll('.opt[data-o="' + k + '"]').forEach(x => x.classList.toggle('on', D[k] === x.dataset.v)); sync(); });
+  document.querySelectorAll('#seg button').forEach(b => b.onclick = () => { SEL = b.dataset.v; document.querySelectorAll('#seg button').forEach(x => x.classList.toggle('on', x === b)); showSel(); sync(); });
   $('prBtn').onclick = () => {
     if (!KID) { alert('아동을 먼저 골라 주세요.'); return; }
-    const on = [...document.querySelectorAll('.pk:checked')].map(x => x.value);
-    if (!on.length) { alert('인쇄할 서류를 하나 이상 골라 주세요.'); return; }
     const n = leftN(); if (n && !confirm('형광펜 칸이 ' + n + '곳 남아 있습니다. 그대로 인쇄할까요?')) return;
-    document.querySelectorAll('.sheet').forEach(s => s.classList.toggle('skip', on.indexOf(s.dataset.sh) < 0));
-    const t = document.title; document.title = '발달재활 계약 서류 ' + (KID.name || '');
+    const nm = { c: '발달재활 계약서', p: '개인정보 동의서', h: '인권존중 안내문', all: '발달재활 계약 서류' }[SEL];
+    const t = document.title; document.title = nm + ' ' + (KID.name || '');
     window.print(); setTimeout(() => { document.title = t; }, 800);
   };
 }
