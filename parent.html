@@ -2637,12 +2637,25 @@ async function loadPay() {
     return;
   }
 
-  // 아직 안 낸 것 — 달을 가리지 않고 모두
-  const { data: un } = await sb
-    .from('nl_payments')
-    .select('child_id, support_type_id, amount, month_key')
-    .in('child_id', ids).is('paid_on', null).gt('amount', 0)
-    .order('month_key');
+  // 아직 안 낸 것 — 서버 한 곳(nl_parent_unpaid)이 「청구 − 받은 줄」로 셈한 남은 금액 (2026-12-17)
+  //   전에는 낸 날이 빈 줄 금액을 그대로 더해, 일부 받은 달도 전체 금액이 미납으로 보였다 (4번 · 80번 12월)
+  //   창구를 못 부르면 옛 방식으로
+  let un = null, UNP = {};
+  try {
+    const { data: uu, error: ue } = await sb.rpc('nl_parent_unpaid');
+    if (ue) throw ue;
+    (uu || []).forEach(r => { UNP[r.child_id + '|' + r.month_key] = { unpaid: Number(r.unpaid) || 0, got: Number(r.got) || 0 }; });
+    un = (uu || []).filter(r => Number(r.unpaid) > 0 && ids.indexOf(Number(r.child_id)) >= 0)
+      .sort((x, y) => String(x.month_key).localeCompare(String(y.month_key)))
+      .map(r => ({ child_id: Number(r.child_id), month_key: r.month_key, amount: Number(r.unpaid), got: Number(r.got) || 0, _sum: true }));
+  } catch (e) {
+    const { data: un0 } = await sb
+      .from('nl_payments')
+      .select('child_id, support_type_id, amount, month_key')
+      .in('child_id', ids).is('paid_on', null).gt('amount', 0)
+      .order('month_key');
+    un = un0;
+  }
 
   // 저장된 금액만 보여 준다 — 납부 계산 화면과 늘 같게 (2026-10-21 은정님)
   //   전에는 저장 전 달을 서버(nl_parent_estimate)가 따로 셈해 「예정」으로 보여 줬는데
@@ -2846,6 +2859,8 @@ async function loadPay() {
     const card = mine.filter(r => Number(r.support_type_id) !== 2);
     const acct = mine.filter(r => Number(r.support_type_id) === 2);
     const cardTot = card.reduce((s, r) => s + Number(r.amount), 0);
+    const UK = UNP[k.id + '|' + CURMK] || null;
+    const partCard = !!(UK && UK.got > 0 && UK.unpaid > 0);
     const acctTot = acct.reduce((s, r) => s + Number(r.amount), 0);
     allTot += cardTot + acctTot;
 
@@ -2916,11 +2931,12 @@ async function loadPay() {
            + (r.paid_on
               ? '<span class="pill paid">납부완료 ' + mmdd(r.paid_on) + '</span>'
               : (r._est ? '<span class="pill est">예정</span>'
-                        : '<span class="pill no">미납</span>')) + '</div>'
+                        : (partCard ? '<span class="pill no">일부 납부</span>' : '<span class="pill no">미납</span>'))) + '</div>'
            + (inner ? '<div class="pdet">' + inner + '</div>' : '')
            + '</div>';
       });
       s += '<div class="psub">소계 ' + won(cardTot) + '</div>';
+      if (partCard) s += '<div class="psub" style="color:#9c2b2b">받은 금액 ' + won(UK.got) + ' · 남은 금액 ' + won(UK.unpaid) + '</div>';
       s += '<div class="pacc">· 현장 또는 모바일 결제<br>'
          + '· 국민 자라는나무 749601-01-330411<br>&nbsp;&nbsp;(교육비 전용계좌)</div>';
     }
@@ -2978,7 +2994,7 @@ async function loadPay() {
       const mon = (+String(r.month_key).slice(5, 7)) + '월';
       u += '<div class="pr"><div class="pn">' + esc(mon) + ' · '
          + (KIDS.length > 1 && kid ? esc(kid.name) + ' · ' : '')
-         + esc(SN[r.support_type_id] || '수업료') + '</div>'
+         + (r._sum ? '교육비' + (r.got > 0 ? ' (받은 ' + Number(r.got).toLocaleString() + '원 뺀 나머지)' : '') : esc(SN[r.support_type_id] || '수업료')) + '</div>'
          + '<div class="pa">' + won(r.amount) + '</div>'
          + '<span class="pill no">미납</span></div>';
     });
