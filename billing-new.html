@@ -3634,6 +3634,21 @@ async function saveKid(childId, btn, only) {
         + '아직 안 받았으면 「취소」를 누르고 그 줄의 날짜를 비워 주세요 (미납으로 남습니다).')) return;
   }
   if (PL.multi) { cardDay = PL.day; cardMemo = PL.memo; }
+  // 받은 날짜를 그대로 두고 금액만 늘려 저장하면 「완납」이 된다 — 한 번 묻는다 (2026-12-17 · 점검 보고서 ①)
+  if (!PL.multi && only !== 'bank' && cardDay) {
+    const sv1 = SAVED[childId] || {};
+    const paidK = Object.keys(sv1).filter(k => Number(k) !== 2 && !isLater(sv1[k]) && sv1[k].paid_on);
+    const prevDay = paidK.map(k => sv1[k].paid_on).sort().slice(-1)[0];
+    const savedAmt = paidK.reduce((a, k) => a + (Number(sv1[k].amount) || 0), 0);
+    const dueNow = cardDueOf(box, parts);
+    if (prevDay && cardDay === prevDay && dueNow > savedAmt) {
+      if (!confirm('이미 ' + prevDay + ' 에 ' + savedAmt.toLocaleString() + '원을 받은 달인데,\n'
+          + '날짜는 그대로이고 금액이 ' + dueNow.toLocaleString() + '원으로 늘었습니다.\n\n'
+          + '늘어난 ' + (dueNow - savedAmt).toLocaleString() + '원도 그날 받으셨나요?\n\n'
+          + '아직 안 받았으면 「취소」를 누르고, 첫 줄 금액을 ' + savedAmt.toLocaleString() + '원으로 되돌려 주세요.\n'
+          + '그러면 「미납 ' + (dueNow - savedAmt).toLocaleString() + '원」으로 저장됩니다.')) return;
+    }
+  }
   const bankDay  = bEl ? bEl.value : '';
   const bankMemo = bMemo ? bMemo.value.trim() : '';
   // 계좌 납부일자가 지난달 본인부담금 납부일자와 같으면 저장하지 않는다 (2026-12-08 은정님)
@@ -3774,9 +3789,17 @@ async function saveKid(childId, btn, only) {
   const keepSt = rows.map(r => Number(r.support_type_id));
   const partSt = parts.map(p => Number(p.st));
   const sv0 = SAVED[childId] || {};
-  const deadSt = Object.keys(sv0).map(Number).filter(st =>
+  const deadSt0 = Object.keys(sv0).map(Number).filter(st =>
     partSt.indexOf(st) >= 0 && keepSt.indexOf(st) < 0
     && (!only || (only === 'bank' ? st === 2 : st !== 2)));
+  // 낸 날이 있는 줄은 0원이 되어도 지우지 않는다 (2026-12-17 · 선납한 줄이 함께 지워지던 길)
+  const keepPaid = deadSt0.filter(st => sv0[st] && sv0[st].paid_on && Number(sv0[st].amount) > 0);
+  const deadSt = deadSt0.filter(st => keepPaid.indexOf(st) < 0);
+  if (keepPaid.length) {
+    alert(keepPaid.map(st => TYPES[st] || ('유형' + st)).join(' · ') + ' 이(가) 이번 달 0원이 되었지만,\n'
+      + '이미 받은 돈(낸 날 ' + keepPaid.map(st => sv0[st].paid_on).join(' · ') + ')이 있어 지우지 않았습니다.\n\n'
+      + '돌려드릴 돈이면 다음 달 「전월 이월」이나 「환불 메모」로 정리해 주세요.');
+  }
 
   // 카드 특이사항 — 카드 저장(또는 전부 저장) 때 함께 (2026-10-03)
   const nEl = (!only || only === 'card') ? box.querySelector('.knote') : null;

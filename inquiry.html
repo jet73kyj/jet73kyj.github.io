@@ -2205,6 +2205,7 @@ function evRowGaps(rows, pre){
     const miss = [];
     if (!t || !t.value) miss.push('시각');
     if (!h || !Number(h.value)) miss.push('담당 선생님');
+    else { const th = THRS.find(x => x.id === Number(h.value)); if (th && th.role !== '치료사') miss.push('담당이 치료사가 아님'); }
     if (miss.length) bad.push((i + 1) + '번째 평가 줄 (' + d.value + ') — ' + miss.join(' · '));
   });
   return bad.length ? '평가 일정에 빠진 칸이 있어 저장하지 않았습니다.\n\n' + bad.join('\n') + '\n\n시각과 담당 선생님이 있어야 시간표에 그려집니다.' : '';
@@ -2528,9 +2529,10 @@ function dvAddRow(e) {
   const typeOpt = EVTYPES.map(t =>
     '<option value="' + t.id + '"' + (e && e.eval_type_id === t.id ? ' selected' : '') + '>'
     + esc(t.name) + '</option>').join('');
-  const thrOpt = '<option value="">-- 담당 --</option>' + THRS.map(t =>
+  // 평가 담당은 치료사만 — 시간표는 치료사 칸에만 그린다 (2026-12-17) · 예전에 고른 다른 사람은 표시만 남김
+  const thrOpt = '<option value="">-- 담당 --</option>' + THRS.filter(t => t.role === '치료사' || (e && e.therapist_id === t.id)).map(t =>
     '<option value="' + t.id + '"' + (e && e.therapist_id === t.id ? ' selected' : '') + '>'
-    + esc(t.name) + '</option>').join('');
+    + esc(t.name) + (t.role !== '치료사' ? ' (시간표에 안 보임)' : '') + '</option>').join('');
   const stOpt = ['예정','완료','취소'].map(v =>
     '<option value="' + v + '"' + (e && e.status === v ? ' selected' : '') + '>'
     + v + '</option>').join('');
@@ -2676,7 +2678,7 @@ function nvAddRow() {
   const i = ++nvSeq;
   const typeOpt = EVTYPES.map(t =>
     '<option value="' + t.id + '">' + esc(t.name) + '</option>').join('');
-  const thrOpt = '<option value="">-- 담당 --</option>' + THRS.map(t =>
+  const thrOpt = '<option value="">-- 담당 --</option>' + THRS.filter(t => t.role === '치료사').map(t =>
     '<option value="' + t.id + '">' + esc(t.name) + '</option>').join('');
   const html =
     '<div class="nvrow" data-i="' + i + '" style="border:1px solid #e0e5df;'
