@@ -1962,6 +1962,7 @@ function fillLater(box, childId, parts) {
         + '<button type="button" class="lsave' + (o && o.paid_on ? ' done' : '') + '" data-ttl="저장 전">' + (o && o.paid_on ? '\u2713 저장됨' : '저장 전') + '</button>';
       host.appendChild(r);
     }
+    r.dataset.amt = w.amt;
     r.querySelector('.lnm').textContent = w.st === 9
       ? '평가비 받은 날 · 비우면 위 수업료 받은 날과 같이'
       : (TYPES[w.st] || ('지원유형 ' + w.st)) + ' ' + w.amt.toLocaleString() + '원 · 납부완료 뒤 신청';
@@ -2048,6 +2049,14 @@ function syncPayLines(box, parts) {
   if (left > 0) { u.textContent = '미납 ' + left.toLocaleString() + '원'; u.className = 'punp red'; }
   else if (left < 0) { u.textContent = (-left).toLocaleString() + '원 더 받음'; u.className = 'punp over'; }
   else { u.textContent = '다 받음'; u.className = 'punp ok'; }
+  // 납부완료 뒤 신청한 수업(아래 따로 받는 줄) 중 날짜가 빈 것도 함께 적는다 (2026-12-17 · 49번 체험 35,000원이 「다 받음」으로 보임)
+  const lu = Array.from(box.querySelectorAll('.later-r:not(.evpays)')).filter(r => {
+    const d = r.querySelector('.lday'); return !(d && d.value) && Number(r.dataset.amt) > 0; });
+  if (lu.length) {
+    const t = lu.reduce((a, r) => a + Number(r.dataset.amt), 0);
+    u.textContent = (left > 0 ? u.textContent + ' · ' : '수업료 다 받음 · ') + '납부완료 뒤 신청 ' + t.toLocaleString() + '원 미납';
+    u.className = 'punp red';
+  }
 }
 // 저장할 때 — 여러 줄이면 그 달 카드 쪽 낸 날 · 승인번호 · 현금영수증 표시를 정한다
 function planLines(box, parts) {
