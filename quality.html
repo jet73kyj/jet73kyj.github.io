@@ -2723,14 +2723,24 @@ async function drawCk(keepMsg){
     const i = CK.rows.findIndex(r => r.id === data[0].id); if (i >= 0) CK.rows[i] = data[0]; return true; };
   document.querySelectorAll('.ckck').forEach(b => b.onchange = async () => { b.disabled = true; const v = {}; v[b.dataset.k] = b.checked ? TODAY : null; await upd(Number(b.dataset.id), v); drawCk(true); });
   document.querySelectorAll('.ckmemo').forEach(el => el.onchange = async () => { el.disabled = true; await upd(Number(el.dataset.id), { memo: el.value.trim() || null }); el.disabled = false; });
-  $('ckpr').onclick = () => {
-    const th = 'style="border:1px solid #444;background:#F2F6F0;padding:4px 5px;font-size:8.5pt"', tq = 'style="border:1px solid #444;padding:4px 5px;font-size:8.5pt;text-align:center"', tl = 'style="border:1px solid #444;padding:4px 5px;font-size:8.5pt"';
-    prDoc(CK.y + '년 발달재활 이용 계약 점검표 (C2.2)',
-      '<div style="font-size:9pt;margin:6px 0">대상 ' + c.n + '명 · 다 갖춤 ' + c.got + '명 · 기준: 그해 바우처 결제 아동</div>'
-      + '<table style="width:100%;border-collapse:collapse"><tr><th ' + th + '>번호</th><th ' + th + '>아동</th><th ' + th + '>생년월일</th><th ' + th + '>계약 기간 (결제 달)</th>' + CK_COLS.map(x => '<th ' + th + '>' + x[1] + '</th>').join('') + '<th ' + th + '>메모</th></tr>'
-      + rs.map((r, i) => '<tr><td ' + tq + '>' + (i + 1) + '</td><td ' + tl + '>' + esc(r.name) + '</td><td ' + tq + '>' + esc(r.birth) + '</td><td ' + tl + '>' + esc(ckSpan(r)) + '</td>'
-        + CK_COLS.map(x => '<td ' + tq + '>' + (r[x[0]] ? '○' : '') + '</td>').join('') + '<td ' + tl + '>' + esc(r.memo || '') + '</td></tr>').join('') + '</table>',
-      { date: esc(wrDot(TODAY)) });
+  $('ckpr').onclick = async () => {
+    const bt = $('ckpr'); bt.disabled = true; bt.textContent = '불러오는 중…';
+    let all = [];
+    try { for (let f = 0; ; f += 1000) { const { data, error } = await sb.from('nl_qe_ckids').select('*').in('year', [Y - 1, Y]).range(f, f + 999); if (error) throw error; all = all.concat(data || []); if (!data || data.length < 1000) break; } }
+    catch (e) { alert('명단을 읽지 못했습니다.\n' + (e.message || e)); bt.disabled = false; bt.textContent = '인쇄'; return; }
+    bt.disabled = false; bt.textContent = '인쇄';
+    const th = 'style="border:1px solid #444;background:#F2F6F0;padding:5px 4px;font-size:9pt"', tq = 'style="border:1px solid #444;padding:7px 4px;font-size:10pt;text-align:center"', tl = 'style="border:1px solid #444;padding:7px 5px;font-size:9.5pt"', tb = 'style="border:1px solid #444;padding:4px;font-size:14pt;text-align:center"', thw = 'style="border:1px solid #444;background:#F2F6F0;padding:5px 4px;font-size:9pt;width:18%"';
+    const box = v => v ? '☑' : '☐';
+    const sec = (y, i) => { const rs = all.filter(r => r.year === y).sort((p, q) => String(p.name || '').localeCompare(String(q.name || ''), 'ko') || String(p.birth || '').localeCompare(String(q.birth || '')));
+      const got = rs.filter(r => CK_COLS.every(x => r[x[0]])).length;
+      return '<div style="' + (i ? 'page-break-before:always;' : '') + 'margin-top:8px"><div style="font-size:12pt;font-weight:700;margin:8px 0 4px">' + y + '년 · 대상 ' + rs.length + '명 <span style="font-size:9pt;font-weight:400">(화면에서 이미 체크한 것 ☑ ' + got + '명 · 기준: 그해 바우처 결제 아동 · 가나다 차례)</span></div>'
+        + '<table style="width:100%;border-collapse:collapse"><tr><th ' + th + ' style="width:5%">번호</th><th ' + th + '>아동</th><th ' + th + '>생년월일</th><th ' + th + '>계약 기간 (결제 달)</th>' + CK_COLS.map(x => '<th ' + th + '>' + x[1] + '</th>').join('') + '<th ' + thw + '>빠진 것 · 메모</th></tr>'
+        + (rs.length ? rs.map((r, j) => '<tr style="page-break-inside:avoid"><td ' + tq + '>' + (j + 1) + '</td><td ' + tl + '>' + esc(r.name || '') + '</td><td ' + tq + '>' + esc(r.birth || '') + '</td><td ' + tl + '>' + esc(ckSpan(r)) + '</td>'
+          + CK_COLS.map(x => '<td ' + tb + '>' + box(r[x[0]]) + '</td>').join('') + '<td ' + tl + '>' + esc(r.memo || '') + '</td></tr>').join('')
+          : '<tr><td colspan="' + (5 + CK_COLS.length) + '" ' + tq + '>명단 없음 — 그해 바우처 엑셀을 카드에 올려 주세요</td></tr>') + '</table></div>'; };
+    prDoc('발달재활 이용 계약 서류 점검표 (C2.2) · ' + (Y - 1) + ' · ' + Y + '년',
+      '<div style="font-size:9pt;margin:6px 0">평가 기간 2025.1.1 ~ 2026.12.31 · 종이 서류를 보며 ☐ 에 체크 · 빠진 서류는 오른쪽 칸에 적기 · 다 본 뒤 화면 카드에도 체크</div>'
+      + [Y - 1, Y].map(sec).join(''), { date: esc(wrDot(TODAY)) });
   };
 }
 async function printCert(t, k){
