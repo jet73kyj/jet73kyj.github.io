@@ -2682,7 +2682,7 @@ async function drawCk(keepMsg){
     + (CK.err ? '<div class="card err">명단을 읽지 못했습니다 — ' + esc(CK.err) + '</div>' : '')
     + '<div class="note" style="margin-bottom:8px">평가 기간(2025.1.1 ~ 2026.12.31) 안의 발달재활 아동마다 이용 계약서(22호) · 개인정보 동의서(23호) · 계약서 별첨 제공계획서(20호) · 이름과 보호자 서명이 있는지 종이 서류를 보고 체크합니다. 체크는 누르면 바로 저장됩니다. 계약 기간은 그해 첫 결제 달 ~ 마지막 결제 달입니다 (짐작 · 실제 계약서 날짜를 따릅니다).</div>'
     + '<div id="ckdrop" style="border:2px dashed #C9A27E;border-radius:10px;padding:14px;text-align:center;cursor:pointer;margin-bottom:10px;background:#FBF5EE">바우처 결제내역 엑셀을 <b>여러 개 한꺼번에</b> 끌어다 놓거나 눌러서 고르세요 <span class="note">(2025 · 2026년 달마다 · 같은 달을 다시 올려도 겹치지 않음)</span></div>'
-    + '<input id="ckfile" type="file" accept=".xlsx,.xls" multiple style="display:none">'
+    + '<input id="ckfile" type="file" accept=".xlsx,.xls,.csv,.cell,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" multiple style="display:none">'
     + '<div id="ckmsg" class="note" style="white-space:pre-wrap;margin-bottom:10px;display:' + (msg ? 'block' : 'none') + '">' + esc(msg) + '</div>'
     + '<table class="lt"><tr><th style="width:36px">번호</th><th style="width:150px">아동 (생년6)</th><th style="width:210px">계약 기간 (결제 달)</th>' + CK_COLS.map(x => '<th style="width:105px">' + x[1] + '</th>').join('') + '<th>메모</th></tr>'
     + (rs.length ? rs.map((r, i) => { const k = r.child_id ? KMAP[r.child_id] : null, all = CK_COLS.every(x => r[x[0]]);
@@ -2698,9 +2698,15 @@ async function drawCk(keepMsg){
   const dz = $('ckdrop'), fi = $('ckfile');
   dz.onclick = () => fi.click();
   fi.onchange = () => { const fs = Array.from(fi.files || []); fi.value = ''; if (fs.length) ckUpload(fs); };
-  dz.ondragover = e => { e.preventDefault(); dz.style.background = '#F3E7D8'; };
+  dz.ondragenter = dz.ondragover = e => { e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy'; dz.style.background = '#F3E7D8'; };
+  if (!window.CK_DROPGUARD) { window.CK_DROPGUARD = true; ['dragover', 'drop'].forEach(t => window.addEventListener(t, e => { if (FORM === 'ckids' && !(e.target.closest && e.target.closest('#ckdrop'))) e.preventDefault(); })); }
   dz.ondragleave = () => { dz.style.background = '#FBF5EE'; };
-  dz.ondrop = e => { e.preventDefault(); dz.style.background = '#FBF5EE'; const fs = Array.from(e.dataTransfer.files || []).filter(f => /\.xlsx?$/i.test(f.name)); if (fs.length) ckUpload(fs); };
+  dz.ondrop = e => { e.preventDefault(); dz.style.background = '#FBF5EE'; const fs = Array.from((e.dataTransfer && e.dataTransfer.files) || []);
+    const m = $('ckmsg'); m.style.display = 'block';
+    if (!fs.length) { m.textContent = '❌ 끌어 온 파일을 받지 못했습니다. 압축(zip) 안에 있는 파일이면 먼저 압축을 풀어 주세요. 또는 점선 칸을 눌러 파일을 골라 주세요.'; return; }
+    const ok = fs.filter(f => /\.(xlsx|xls|csv|cell)$/i.test(f.name)), no = fs.filter(f => ok.indexOf(f) < 0);
+    if (!ok.length) { m.textContent = '❌ 엑셀 파일이 아닙니다: ' + no.map(f => f.name).slice(0, 5).join(', ') + (no.length > 5 ? ' 외 ' + (no.length - 5) + '개' : ''); return; }
+    ckUpload(ok); };
   const upd = async (id, v) => { const { data, error } = await sb.from('nl_qe_ckids').update(Object.assign({ updated_by: ME_ID, updated_at: new Date().toISOString() }, v)).eq('id', id).select('*');
     if (error || !data || !data.length) { alert('저장하지 못했습니다.\n' + (error ? error.message : '권한을 확인해 주세요')); return false; }
     const i = CK.rows.findIndex(r => r.id === data[0].id); if (i >= 0) CK.rows[i] = data[0]; return true; };
