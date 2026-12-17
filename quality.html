@@ -4069,7 +4069,7 @@ function cvPage(c){
   const pt = Math.max(24, Math.min(48, Math.floor(150 * 2.835 / (m * (1 + ls)))));
   const bar = (h, ws) => '<div class="cvb" style="height:' + h + 'mm">' + [['#8cc63f', ws[0]], ['#68bd45', ws[1]], ['#28a849', ws[2]], ['#248c88', ws[3]]].map(p => '<span style="background:' + p[0] + ';width:' + p[1] + '%"></span>').join('') + '</div>';
   return '<div class="cv">' + bar(3, [37, 25, 25, 13])
-    + '<div class="cvy">' + (yv ? String(yv).slice(2) + '년' : '&nbsp;') + '</div>'
+    + (yv ? '<div class="cvy">' + String(yv).slice(2) + '년</div>' : '<div class="cvy" style="height:18.9mm"></div>')
     + '<div class="cvt" style="font-size:' + pt + 'pt;letter-spacing:' + ls + 'em">' + lines.map(esc).join('<br>') + '</div>'
     + '<div class="cvc">' + esc((c.code ? c.code + ' ' : '') + cvScName(c.code)) + '</div>'
     + bar(3, [36, 25.5, 25.5, 13])
