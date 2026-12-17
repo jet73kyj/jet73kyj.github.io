@@ -1187,12 +1187,15 @@ function matchAndDraw() {
     if (MAPPED[g.target_id]) { g.child_id = MAPPED[g.target_id]; g.how = '이어둠'; return; }
     // 2) 이름 + 생년월일
     if (g.name) {
-      const hit = CHILDREN.filter(c =>
-        (c.name || '').trim() === g.name && (!g.birth || ymd6(c.birth) === g.birth));
+      // 엑셀 생년월일과 나무링크 생년월일이 같아야 저절로 이음 (2026-12-17 은정님)
+      //   나무링크 쪽 생년월일이 비어 있으면 이름으로만 잇되 표시를 남김 · 생년월일이 다르면 잇지 않고 직접 고름
+      const same = CHILDREN.filter(c => (c.name || '').trim() === g.name);
+      const hit = same.filter(c => !g.birth || ymd6(c.birth) === g.birth);
       if (hit.length === 1) { g.child_id = hit[0].id; g.how = '이름+생일'; return; }
       if (hit.length > 1)   { g.how = '이름 겹침'; return; }
-      const only = CHILDREN.filter(c => (c.name || '').trim() === g.name);
-      if (only.length === 1) { g.child_id = only[0].id; g.how = '이름만'; return; }
+      const nob = same.filter(c => !ymd6(c.birth));
+      if (nob.length === 1 && same.length === 1) { g.child_id = nob[0].id; g.how = '이름 (나무링크 생일 빈칸)'; return; }
+      if (same.length) { g.how = '생년월일 다름'; return; }
     }
     g.how = '못 찾음';
   });
