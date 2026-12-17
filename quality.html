@@ -128,6 +128,15 @@
     .pp.pmeet table.pat td { height:7.5mm; } .pp .pend { page-break-inside:avoid; break-inside:avoid; }
     .pp table.pat td { text-align:center; vertical-align:middle; height:9mm; padding:2px 4px; }
     .pp table.pat th { text-align:center; padding:3px 4px; }
+    .cv { font-family:"HY견고딕","Malgun Gothic",sans-serif; height:265mm; display:flex; flex-direction:column; page-break-after:always; break-after:page; padding:6mm 10mm 0; box-sizing:border-box; }
+    .cv:last-child { page-break-after:auto; break-after:auto; }
+    .cv .cvb { display:flex; width:100%; -webkit-print-color-adjust:exact; print-color-adjust:exact; } .cv .cvb span { display:block; height:100%; }
+    .cv .cvy { font-size:48pt; font-weight:700; line-height:1.15; margin:8mm 0 0 2mm; }
+    .cv .cvt { font-weight:700; line-height:1.3; text-align:center; margin:14mm 0 6mm; }
+    .cv .cvc { text-align:right; font-family:"Malgun Gothic",sans-serif; font-size:10pt; color:#888; margin-bottom:4mm; }
+    .cv .cvf { margin-top:auto; display:flex; flex-direction:column; align-items:center; padding-bottom:6mm; }
+    .cv .cvf img { width:64mm; margin-bottom:6mm; } .cv .cvf .cvb { width:148mm; margin-bottom:6mm; }
+    .cv .cva { font-family:"Malgun Gothic",sans-serif; font-size:15pt; line-height:1.6; }
     .pp .lg { text-align:center; margin-top:8px; } .pp .lg img { height:22px; }
     .pp table.pemo th, .pp table.pemo td { padding:1.5px 5px !important; font-size:8.5pt !important; line-height:1.3 !important; }
   }
@@ -151,7 +160,7 @@ const KEY_ = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZ
 const sb = window.supabase.createClient(URL_, KEY_, { auth: { storage: nlStore, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
 const $ = id => document.getElementById(id);
 const CAN_SEE = [8, 19];
-const FORMS = [['meet', '정기회의 결과보고서', 'C3.2 · 분기 1회'], ['moni', '모니터링 결과보고서', 'C3.3 · 2 · 4분기', [2, 4]], ['edu', '교육 결과보고서', 'A1 · C3.4 · 1분기(2월 정리)', [1]], ['emo', '정서·사회성 정리', 'D4.1 · 4분기', [4]], ['emer', '비상연락체계', 'A1.3 · 1분기 (직원 저절로)', [1]], ['safe', '안전교육 명단', 'A1.3 · 1분기 · 참석 90%', [1]], ['shr', '인권교육 명단', 'C3.4 · 1분기 · 참석 80%', [1]], ['srule', '규정 공유 교육 결과보고서', 'A1.1 ⑩ · 1분기 · 해마다 1회 이상 · 서명 · 사진', [1]], ['sjob', '직무교육 10시간 이상', 'B2.2 · 1분기 · 1인 10시간 · 법정의무교육 제외', [1]], ['ssup', '교육 명단', '1분기 · 치료지원 치료사 모두 · 7과목', [1], '치료지원'], ['sdev', '교육 명단', '1분기 · 발달재활 치료사 모두 · 7과목', [1], '발달재활'], ['slaw', '교육 명단', '1분기 · 모든 근무자 · 4과목', [1], '법정의무'], ['ledger', '고충·불만 처리 대장', 'B1.2 · C3.1 · 4분기 (1년 전체)', [4]], ['plck', '계획 점검', 'C2.1 · 4분기 (1년 전체)', [4]], ['endck', '서비스 종결 점검', 'C3.5 · 4분기 (1년 전체)', [4]], ['duty', '업무분장표', 'A1.1 별지 · 4분기 (직원 저절로)', [4]], ['acct', '결산서 게시', 'A1.2 회계관리 · 4분기 · 그해 결산서 12/31까지 작성 → 다음 해 1월 게시 · 사진 보관', [4], '1월'], ['health', '건강진단서 명단', 'B1.1 ⑤ · 3 · 4분기 · 모든 제공인력 2년에 1회 · 진단서 사진', [3, 4]], ['labor', '노무관리 점검', 'B1.1 · 4분기 · 계약 · 지급 · 4대보험 · 퇴직금 · 건강', [4]], ['payslip', '급여명세서 목록', 'B1.1 ② · 4분기 · 세무사 급여대장으로 치료사 임금 · 사업소득 명세서 인쇄', [4]], ['contract', '계약서', 'B1.1 ① · 계약서 한 번 (기간 정함 없음) · 단가가 바뀐 달에 변경계약서', [1, 2, 3, 4]], ['ckids', '이용 계약서 점검', 'C2.2 · C3.4 ② · 4분기 · 그해 바우처 결제 아동마다 계약서(22) · 동의서(23) · 계획서 첨부 · 서명', [4]], ['certs', '졸업 · 재직 · 경력증명서', 'B2.3 · 평가 기간 끝 해(짝수 해) 4분기 · 2년에 한 번 재직 · 경력증명서 발급', [4]], ['bplan', '사업(운영)계획서', 'C1.1 ① ③ · 1분기 · 양식 17호 · 지난해 사업평가 환류 저절로', [1]], ['info', '서비스 정보게시', 'C1.2 · 4분기 · 안내자료(종이) + 블로그 · 필수항목 6개 (기관명 · 사업명 · 대상 · 내용 · 연락처 · 비용)', [4]], ['onsite', '현장평가 당일 점검', 'C3.4 · A1.2 · E1 · 평가 날 아침 · 컴퓨터 잠금 · 사물함 잠금 · 통장 · 결산서 게시 · 기관장 인터뷰', [1, 2, 3, 4]], ['bizev', '사업평가 결과보고서', 'C1.1 ② · 4분기 · 해마다 · 양식 18호 · 저장하면 정기회의 안건으로', [4]]];
+const FORMS = [['meet', '정기회의 결과보고서', 'C3.2 · 분기 1회'], ['moni', '모니터링 결과보고서', 'C3.3 · 2 · 4분기', [2, 4]], ['edu', '교육 결과보고서', 'A1 · C3.4 · 1분기(2월 정리)', [1]], ['emo', '정서·사회성 정리', 'D4.1 · 4분기', [4]], ['emer', '비상연락체계', 'A1.3 · 1분기 (직원 저절로)', [1]], ['safe', '안전교육 명단', 'A1.3 · 1분기 · 참석 90%', [1]], ['shr', '인권교육 명단', 'C3.4 · 1분기 · 참석 80%', [1]], ['srule', '규정 공유 교육 결과보고서', 'A1.1 ⑩ · 1분기 · 해마다 1회 이상 · 서명 · 사진', [1]], ['sjob', '직무교육 10시간 이상', 'B2.2 · 1분기 · 1인 10시간 · 법정의무교육 제외', [1]], ['ssup', '교육 명단', '1분기 · 치료지원 치료사 모두 · 7과목', [1], '치료지원'], ['sdev', '교육 명단', '1분기 · 발달재활 치료사 모두 · 7과목', [1], '발달재활'], ['slaw', '교육 명단', '1분기 · 모든 근무자 · 4과목', [1], '법정의무'], ['ledger', '고충·불만 처리 대장', 'B1.2 · C3.1 · 4분기 (1년 전체)', [4]], ['plck', '계획 점검', 'C2.1 · 4분기 (1년 전체)', [4]], ['endck', '서비스 종결 점검', 'C3.5 · 4분기 (1년 전체)', [4]], ['duty', '업무분장표', 'A1.1 별지 · 4분기 (직원 저절로)', [4]], ['acct', '결산서 게시', 'A1.2 회계관리 · 4분기 · 그해 결산서 12/31까지 작성 → 다음 해 1월 게시 · 사진 보관', [4], '1월'], ['health', '건강진단서 명단', 'B1.1 ⑤ · 3 · 4분기 · 모든 제공인력 2년에 1회 · 진단서 사진', [3, 4]], ['labor', '노무관리 점검', 'B1.1 · 4분기 · 계약 · 지급 · 4대보험 · 퇴직금 · 건강', [4]], ['payslip', '급여명세서 목록', 'B1.1 ② · 4분기 · 세무사 급여대장으로 치료사 임금 · 사업소득 명세서 인쇄', [4]], ['contract', '계약서', 'B1.1 ① · 계약서 한 번 (기간 정함 없음) · 단가가 바뀐 달에 변경계약서', [1, 2, 3, 4]], ['ckids', '이용 계약서 점검', 'C2.2 · C3.4 ② · 4분기 · 그해 바우처 결제 아동마다 계약서(22) · 동의서(23) · 계획서 첨부 · 서명', [4]], ['certs', '졸업 · 재직 · 경력증명서', 'B2.3 · 평가 기간 끝 해(짝수 해) 4분기 · 2년에 한 번 재직 · 경력증명서 발급', [4]], ['bplan', '사업(운영)계획서', 'C1.1 ① ③ · 1분기 · 양식 17호 · 지난해 사업평가 환류 저절로', [1]], ['info', '서비스 정보게시', 'C1.2 · 4분기 · 안내자료(종이) + 블로그 · 필수항목 6개 (기관명 · 사업명 · 대상 · 내용 · 연락처 · 비용)', [4]], ['onsite', '현장평가 당일 점검', 'C3.4 · A1.2 · E1 · 평가 날 아침 · 컴퓨터 잠금 · 사물함 잠금 · 통장 · 결산서 게시 · 기관장 인터뷰', [1, 2, 3, 4]], ['bizev', '사업평가 결과보고서', 'C1.1 ② · 4분기 · 해마다 · 양식 18호 · 저장하면 정기회의 안건으로', [4]], ['cover', '서류 표지', 'E1.2 · 4분기 · 배점표 차례 · 바인더 앞장 표지 · 연도 바꿔 인쇄', [4]]];
 const CATS = ['이용자 만족도', '민원사항', '사례공유', '서비스 운영', '교육·공지', '기타'];
 const WD = ['일', '월', '화', '수', '목', '금', '토'];
 let FORM = sessionStorage.getItem('nl_qe_form') || '';
@@ -201,6 +210,7 @@ function formState(k){
   if (k === 'labor') { if (!LB || LB.y !== Y) return { ok: false, t: '열어서 확인' }; const c = lbCount(); return { ok: c.n > 0 && c.got === c.n, t: c.got + ' / ' + c.n + '명' }; }
   if (k === 'health') { if (!HL || HL.y !== Y) return { ok: false, t: '열어서 확인' }; const c = hlCount(); return { ok: c.n > 0 && c.got === c.n, t: c.got + ' / ' + c.n + '명' }; }
   if (k === 'bizev') { if (!BZ || BZ.y !== Y) return { ok: false, t: '열어서 확인' }; return BZ.row ? { ok: true, t: '저장됨' } : { ok: false, t: '작성 전' }; }
+  if (k === 'cover') { if (!CV) cvLoad(); return { ok: false, t: '표지 ' + cvAll().length + '장' }; }
   if (k === 'duty') return DUTY_SAVED ? { ok: true, t: '저장됨' } : { ok: false, t: '작성 전' };
   return { ok: false, t: '빈 양식' };
 }
@@ -248,6 +258,7 @@ function draw(){
   else if (FORM === 'payslip') drawPayslip();
   else if (FORM === 'contract') drawContract();
   else if (FORM === 'bizev') drawBz();
+  else if (FORM === 'cover') drawCover();
   else if (EDK[FORM]) drawSafe();
   else if (FORM) { $('tb').innerHTML = '<div class="stop"><button id="fclose">닫기</button></div><div class="note" style="margin-bottom:10px">' + ({
     moni: '2026 하반기 학부모 모니터링(상·하반기 각 1회) — 설문지를 인쇄해 받고, 결과보고서에 정리합니다. 화면에 바로 적는 서식은 다음 차례에 만듭니다.',
@@ -3977,6 +3988,102 @@ function eduRep(kind, need){
 PRFN.eduRule = () => eduRep('운영규정 및 지침 공유 교육', '해마다 1회 이상');
 PRFN.eduSafe = () => eduRep('제공인력 안전교육', '참석률 90% 이상');
 PRFN.eduHr = () => eduRep('이용자 인권보장 교육', '참석률 80% 이상 · 자체교육은 국가인권위원회 위촉 인권 강사만 인정');
+
+/* ---------- 서류 표지 (E1.2 평가자료 수준 · 2026-12-17 은정님) ----------
+   배점표 차례대로 바인더 앞장에 넣는 표지 · 견본 「표지_세입세출.hwp」 모양 (초록 띠 · 연도 · 제목 · 로고 · 주소)
+   연도가 필요한 표지만 연도 칸 · 맨 위에서 한꺼번에 바꾸거나 줄마다 바꿈 · 고른 것만 / 모두 인쇄
+   표지 글 · 연도 · 더한 표지는 이 컴퓨터에 기억 (localStorage nl_qe_cover) · 표지 목록을 늘 바꾸려면 Claude 에게 */
+const CV_ADDR = '대전광역시 서구 문정로 22, 10층 자라는나무', CV_TEL = '042-488-6011';
+// ym — y: 해마다 (2025 · 2026 따로) / 26: 2026년만 보는 지표 / n: 연도 없음 (규정 · 지침)
+const COVERS = [
+  ['A1.1', '기관운영규정', 'n'], ['A1.1', '윤리행동강령', 'n'], ['A1.1', '시설 및 이용자 안전관리 규정', 'n'], ['A1.1', '개인정보처리방침', 'n'],
+  ['A1.1', '복리후생규정', 'n'], ['A1.1', '고충처리지침', 'n'], ['A1.1', '문서관리지침', 'n'], ['A1.1', '업무분장표', 'y'], ['A1.1', '규정 공유 교육', 'y'],
+  ['A1.2', '정부지원금 통장', 'y'], ['A1.2', '수입 · 지출 장부', 'y'], ['A1.2', '세입세출', 'y'], ['A1.2', '결산서 게시', 'y'],
+  ['A1.3', '보험 증권', 'y'], ['A1.3', '비상연락체계', 'y'], ['A1.3', '안전교육', 'y'],
+  ['B1.1', '근로 · 위탁계약서', 'y'], ['B1.1', '제공인력 개인정보 동의서', 'y'], ['B1.1', '급여내역', 'y'], ['B1.1', '4대보험', 'y'], ['B1.1', '퇴직금', 'y'], ['B1.1', '건강진단서', 'y'],
+  ['B1.2', '포상 · 복지', 'y'], ['B1.2', '고충처리', 'y'], ['B1.2', '제공인력 인권보장', 'y'],
+  ['B2.2', '직무교육 수료증', '26'], ['B2.3', '제공인력 경력', '26'],
+  ['C1.1', '사업계획서', 'y'], ['C1.1', '사업평가 결과보고서', 'y'], ['C1.2', '서비스 정보게시', 'y'],
+  ['C2.1', '초기상담 기록지', 'y'], ['C2.1', '제공계획서', 'y'], ['C2.1', '사전검사', '26'],
+  ['C2.2', '이용계약서', 'y'], ['C2.3', '서비스 일정표', 'y'], ['C2.3', '변경계약서', 'y'], ['C2.4', '제공기록지', 'y'],
+  ['C3.1', '불만처리', 'y'], ['C3.2', '정기회의', '26'], ['C3.3', '모니터링', 'y'], ['C3.4', '이용자 인권보장', '26'], ['C3.5', '서비스 종결', '26'],
+  ['D4.1', '정서 · 사회성 검사', '26'], ['F1', '성과관리 우수사례', '26']
+].map((c, i) => ({ k: 'c' + i, code: c[0], title: c[1], ym: c[2] }));
+let CV = null;   // { t: {열쇠: 글}, y: {열쇠: 연도 · 0 = 연도 없음}, x: [{k, code, title, ym}], pick: Set }
+function cvLoad(){
+  let s = {}; try { s = JSON.parse(localStorage.getItem('nl_qe_cover') || '{}'); } catch (e) {}
+  CV = { t: s.t || {}, y: s.y || {}, x: Array.isArray(s.x) ? s.x : [], pick: new Set() };
+}
+function cvSave(){ try { localStorage.setItem('nl_qe_cover', JSON.stringify({ t: CV.t, y: CV.y, x: CV.x })); } catch (e) {} }
+function cvAll(){   // 더한 표지는 고른 지표의 마지막 표지 뒤에 (지표 없으면 맨 끝)
+  const out = COVERS.slice();
+  CV.x.forEach(x => { let at = -1; out.forEach((c, i) => { if (x.code && c.code === x.code) at = i; }); if (at < 0) out.push(x); else out.splice(at + 1, 0, x); });
+  return out;
+}
+function cvTitle(c){ return CV.t[c.k] != null ? CV.t[c.k] : c.title; }
+function cvYear(c){ if (CV.y[c.k] != null) return Number(CV.y[c.k]); return c.ym === 'n' ? 0 : (c.ym === '26' ? 2026 : Y); }
+function cvScName(code){ const s = SC.find(x => x.code === code); return s ? s.nm : ''; }
+function drawCover(){
+  if (!CV) cvLoad();
+  const yrs = [Y - 1, Y, Y + 1];
+  const yOpt = (v, on) => '<option value="' + v + '"' + (v === on ? ' selected' : '') + '>' + (v ? v + '년' : '연도 없음') + '</option>';
+  let lastA = '', rows = '';
+  cvAll().forEach(c => {
+    const s = SC.find(x => x.code === c.code), a = s ? s.a : '그 밖';
+    if (a !== lastA) { rows += '<tr><th colspan="5" style="text-align:left;background:#F2F6F0">' + esc(a) + '</th></tr>'; lastA = a; }
+    const yv = cvYear(c), opts = [0].concat(yrs.indexOf(yv) < 0 && yv ? [yv] : []).concat(yrs);
+    rows += '<tr><td style="text-align:center;width:44px"><input type="checkbox" data-cvp="' + c.k + '"' + (CV.pick.has(c.k) ? ' checked' : '') + '></td>'
+      + '<td style="white-space:nowrap;width:150px">' + esc(c.code) + ' <span class="note">' + esc(cvScName(c.code)) + '</span></td>'
+      + '<td><input data-cvt="' + c.k + '" maxlength="30" value="' + esc(cvTitle(c)) + '" style="width:100%"></td>'
+      + '<td style="width:120px"><select data-cvy="' + c.k + '">' + opts.map(v => yOpt(v, yv)).join('') + '</select></td>'
+      + '<td style="width:150px;white-space:nowrap"><button data-cvpr="' + c.k + '">인쇄</button>' + (c.x ? ' <button class="red" data-cvdel="' + c.k + '">빼기</button>' : '') + '</td></tr>';
+  });
+  $('tb').innerHTML = '<div class="stop"><span class="note" style="margin-right:auto">배점표 차례 · 바인더 앞장 표지 · 연도가 필요한 표지만 연도가 찍힙니다 · 고친 글과 연도는 이 컴퓨터에 기억</span>'
+    + '<button id="fclose">닫기</button></div>'
+    + '<div class="row" style="margin-bottom:10px;gap:8px"><span class="note">연도 한꺼번에</span>' + yrs.map(v => '<button data-cvall="' + v + '">' + v + '년</button>').join('')
+    + '<span style="flex:1"></span><button id="cvadd">＋ 표지 더하기</button><button id="cvpick">고른 것 인쇄 (' + CV.pick.size + ')</button><button class="pri" id="cvallpr">모두 인쇄 (' + cvAll().length + '장)</button></div>'
+    + '<table class="lt"><tr><th>고르기</th><th>지표</th><th>표지 글</th><th>연도</th><th></th></tr>' + rows + '</table>'
+    + '<div class="note">「연도 한꺼번에」는 연도가 찍히는 표지(규정 · 지침처럼 「연도 없음」인 것은 그대로)를 모두 그 해로 바꿉니다. 2025년 · 2026년 바인더를 따로 만들 때 연도만 바꿔 「모두 인쇄」하세요.</div>';
+  $('fclose').onclick = () => { FORM = ''; draw(); };
+  document.querySelectorAll('[data-cvp]').forEach(el => el.onchange = () => { if (el.checked) CV.pick.add(el.dataset.cvp); else CV.pick.delete(el.dataset.cvp); $('cvpick').textContent = '고른 것 인쇄 (' + CV.pick.size + ')'; });
+  document.querySelectorAll('[data-cvt]').forEach(el => el.onchange = () => { const c = cvAll().find(x => x.k === el.dataset.cvt), v = el.value.trim();
+    if (c.x) c.title = v || c.title; else if (!v || v === c.title) delete CV.t[c.k]; else CV.t[c.k] = v; cvSave(); });
+  document.querySelectorAll('[data-cvy]').forEach(el => el.onchange = () => { CV.y[el.dataset.cvy] = Number(el.value); cvSave(); });
+  document.querySelectorAll('[data-cvall]').forEach(b => b.onclick = () => { const v = Number(b.dataset.cvall);
+    cvAll().forEach(c => { if (cvYear(c)) CV.y[c.k] = v; }); cvSave(); drawCover(); });
+  document.querySelectorAll('[data-cvpr]').forEach(b => b.onclick = () => prCover(cvAll().filter(c => c.k === b.dataset.cvpr)));
+  document.querySelectorAll('[data-cvdel]').forEach(b => b.onclick = () => { if (!confirm('이 표지를 목록에서 뺄까요?')) return;
+    CV.x = CV.x.filter(c => c.k !== b.dataset.cvdel); delete CV.y[b.dataset.cvdel]; CV.pick.delete(b.dataset.cvdel); cvSave(); drawCover(); });
+  $('cvadd').onclick = () => { const t = (prompt('표지에 찍을 글을 적어 주세요 (예: 세입세출)') || '').trim(); if (!t) return;
+    const code = (prompt('어느 지표 뒤에 넣을까요? (예: A1.2 · 비우면 맨 끝)') || '').trim().toUpperCase();
+    CV.x.push({ k: 'x' + Date.now(), code: SC.some(s => s.code === code) ? code : '', title: t.slice(0, 30), ym: 'y', x: true }); cvSave(); drawCover(); };
+  $('cvpick').onclick = () => { const l = cvAll().filter(c => CV.pick.has(c.k)); if (!l.length) { alert('인쇄할 표지를 먼저 골라 주세요.'); return; } prCover(l); };
+  $('cvallpr').onclick = () => prCover(cvAll());
+}
+// 표지 한 장 — 제목 글자 수에 맞춰 크기 (견본: 4글자 48pt · 글자 사이 넓게)
+function cvPage(c){
+  const t = cvTitle(c), yv = cvYear(c), n = t.replace(/\s/g, '').length;
+  let lines = [t];
+  if (n > 10) { const w = t.split(' '); let best = null; for (let i = 1; i < w.length; i++) { const a = w.slice(0, i).join(' '), b = w.slice(i).join(' '), d = Math.abs(a.length - b.length); if (!best || d < best.d) best = { d: d, l: [a, b] }; } if (best) lines = best.l; }
+  const m = Math.max.apply(null, lines.map(l => l.replace(/\s/g, '').length)), ls = m <= 4 ? 0.6 : (m <= 6 ? 0.3 : 0.12);
+  const pt = Math.max(24, Math.min(48, Math.floor(150 * 2.835 / (m * (1 + ls)))));
+  const bar = (h, ws) => '<div class="cvb" style="height:' + h + 'mm">' + [['#8cc63f', ws[0]], ['#68bd45', ws[1]], ['#28a849', ws[2]], ['#248c88', ws[3]]].map(p => '<span style="background:' + p[0] + ';width:' + p[1] + '%"></span>').join('') + '</div>';
+  return '<div class="cv">' + bar(3, [37, 25, 25, 13])
+    + '<div class="cvy">' + (yv ? String(yv).slice(2) + '년' : '&nbsp;') + '</div>'
+    + '<div class="cvt" style="font-size:' + pt + 'pt;letter-spacing:' + ls + 'em">' + lines.map(esc).join('<br>') + '</div>'
+    + '<div class="cvc">' + esc((c.code ? c.code + ' ' : '') + cvScName(c.code)) + '</div>'
+    + bar(3, [36, 25.5, 25.5, 13])
+    + '<div class="cvf"><img src="img/cover-logo.jpg" alt="">' + bar(3, [27, 32, 20.5, 20.5])
+    + '<div class="cva">주 소 | ' + esc(CV_ADDR) + '</div><div class="cva">연락처 | ' + esc(CV_TEL) + '</div></div></div>';
+}
+function prCover(list){
+  if (!list.length) return;
+  $('pr').innerHTML = list.map(cvPage).join('');
+  const t = document.title; document.title = '서류 표지 ' + list.length + '장';
+  const img = new Image(); let done = false;
+  const go = () => { if (done) return; done = true; setTimeout(() => { window.print(); document.title = t; }, 150); };
+  img.onload = go; img.onerror = go; img.src = 'img/cover-logo.jpg'; setTimeout(go, 1500);
+}
 
 /* ---------- 읽기 ---------- */
 async function loadMeet(){
