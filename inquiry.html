@@ -2194,8 +2194,24 @@ $('dsumSave').onclick = async () => {
   }
 };
 
+// 평가는 날짜 · 시각 · 담당이 다 있어야 시간표에 그려진다 (2026-12-17 · 206번 담당 없이 저장되어 시간표에 안 보임)
+function evRowGaps(rows, pre){
+  const bad = [];
+  rows.forEach((b, i) => {
+    const d = b.querySelector('.' + pre + '_date'), t = b.querySelector('.' + pre + '_time'), h = b.querySelector('.' + pre + '_thr');
+    if (!d || !d.value) return;
+    const st = b.querySelector('.' + pre + '_st');
+    if (st && st.value === '취소') return;
+    const miss = [];
+    if (!t || !t.value) miss.push('시각');
+    if (!h || !Number(h.value)) miss.push('담당 선생님');
+    if (miss.length) bad.push((i + 1) + '번째 평가 줄 (' + d.value + ') — ' + miss.join(' · '));
+  });
+  return bad.length ? '평가 일정에 빠진 칸이 있어 저장하지 않았습니다.\n\n' + bad.join('\n') + '\n\n시각과 담당 선생님이 있어야 시간표에 그려집니다.' : '';
+}
 $('saveDet').onclick = async () => {
   if (!openId) return;
+  { const g = evRowGaps(Array.from(document.querySelectorAll('#dvRows .dvrow')), 'dv'); if (g) { alert(g); return; } }
   const up = {
     status:          $('d_status').value,
     next_check_date: $('d_next').value || null,
@@ -3922,6 +3938,7 @@ $('evNew').onclick   = () => { clearEvalForm(); };
 $('evSave').onclick = async () => {
   if (!evKid)             { evMsg('아동을 먼저 고르세요.', false); return; }
   if (!$('e_date').value) { evMsg('평가 날짜를 넣으세요.', false); return; }
+  if ($('e_status').value !== '취소' && (!$('e_time').value || !Number($('e_thr').value))) { evMsg('평가 시각과 담당 선생님을 넣으세요. (있어야 시간표에 그려집니다)', false); return; }
 
   const feeNum = parseInt(String($('e_fee').value).replace(/[^0-9]/g, ''), 10);
   const row = {
@@ -4292,6 +4309,7 @@ $('saveNew').onclick = async () => {
   const nm = $('k_name').value.trim();
   if (!nm) { showBox('msgA', '아동 이름을 넣으세요.', false); return; }
   if (!$('a_date').value) { showBox('msgA', '문의일을 넣으세요.', false); return; }
+  { const g = evRowGaps(Array.from(document.querySelectorAll('#nvRows .nvrow')), 'nv'); if (g) { alert(g); return; } }
 
   // 다른 컴퓨터에서 방금 등록한 아동까지 보도록 서버에서 다시 읽는다 (2026-11-21)
   if (!PRE_KID) {

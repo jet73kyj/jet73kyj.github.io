@@ -3614,6 +3614,16 @@ async function saveKid(childId, btn, only) {
   if (PRE) return await savePreMonth(childId, box, btn, only);
   const PL = only === 'bank' ? { multi: false } : planLines(box, parts);
   if (PL.err) { alert(PL.err); return; }
+  // 추가로 받은 줄의 낸 날이 첫 줄과 같으면 한 번 묻는다 (2026-12-17 · 49번 — 수업이 늘어난 54,000원을 안 받았는데 첫 줄 날짜로 적어 「다 받음」)
+  if (PL.multi && PL.lines && PL.lines.length > 1) {
+    const d1 = PL.lines[0].paid_on, old = LINES[childId] || [];
+    const dup = PL.lines.slice(1).filter(l => l.paid_on && l.paid_on === d1
+      && !old.some(o => Number(o.seq) === Number(l.seq) && Number(o.amount) === Number(l.amount) && o.paid_on === l.paid_on));
+    if (dup.length && !confirm('추가로 받은 ' + dup.map(l => Number(l.amount).toLocaleString() + '원').join(' · ')
+        + '의 납부일자가 첫 줄과 같은 ' + d1 + ' 입니다.\n\n'
+        + '늘어난 수업 몫을 그날 실제로 따로 받으셨나요?\n'
+        + '아직 안 받았으면 「취소」를 누르고 그 줄의 날짜를 비워 주세요 (미납으로 남습니다).')) return;
+  }
   if (PL.multi) { cardDay = PL.day; cardMemo = PL.memo; }
   const bankDay  = bEl ? bEl.value : '';
   const bankMemo = bMemo ? bMemo.value.trim() : '';
