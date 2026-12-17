@@ -376,6 +376,16 @@ function ymd6(b) {
   const s = String(b || '').replace(/[^0-9]/g, '');
   return s.length >= 8 ? s.slice(2, 8) : (s.length === 6 ? s : '');
 }
+// 엑셀 생년월일 → 2019-03-14 (6자리면 앞 두 자리를 20 · 앞날이면 19로) (2026-12-17)
+function birth8(v) {
+  const s = String(v == null ? '' : v).replace(/[^0-9]/g, '');
+  let y, m, d;
+  if (s.length === 8) { y = s.slice(0, 4); m = s.slice(4, 6); d = s.slice(6, 8); }
+  else if (s.length === 6) { const yy = Number(s.slice(0, 2)); y = String((2000 + yy) > new Date().getFullYear() ? 1900 + yy : 2000 + yy); m = s.slice(2, 4); d = s.slice(4, 6); }
+  else return '';
+  const dt = new Date(Number(y), Number(m) - 1, Number(d));
+  return (dt.getMonth() === Number(m) - 1 && dt.getDate() === Number(d)) ? y + '-' + m + '-' + d : '';
+}
 // 숫자·글자 어느 쪽이든 6자리로
 function birth6(v) {
   const s = String(v == null ? '' : v).replace(/[^0-9]/g, '');
@@ -517,6 +527,7 @@ function toRows(aoa) {
       target_id: tid,
       name:  String(pick(r, '대상자명') || '').trim(),
       birth: birth6(pick(r, '생년월일')),
+      birth8: birth8(pick(r, '생년월일')),
       grade: String(pick(r, '대상자등급') || '').trim(),
       therapist_name: String(pick(r, '제공인력명') || '').trim(),
       month_key: mkOf(pick(r, '대상년월')),
@@ -1170,13 +1181,14 @@ function matchAndDraw() {
   const byId = {};
   ROWS.forEach(r => {
     if (!byId[r.target_id]) {
-      byId[r.target_id] = { target_id:r.target_id, name:r.name, birth:r.birth,
+      byId[r.target_id] = { target_id:r.target_id, name:r.name, birth:r.birth, birth8:r.birth8,
                             grade:r.grade, rows:[], child_id:null, how:'' };
     }
     const g = byId[r.target_id];
     g.rows.push(r);
     if (!g.name && r.name) g.name = r.name;
     if (!g.birth && r.birth) g.birth = r.birth;
+    if (!g.birth8 && r.birth8) g.birth8 = r.birth8;
     if (!g.grade && r.grade) g.grade = r.grade;
   });
 
@@ -1424,8 +1436,29 @@ $('save').onclick = async () => {
     $('excBox').scrollIntoView({ behavior: 'smooth', block: 'center' });
     return;
   }
+  // 아동과 안 이어진 결제는 저장하지 않는다 (2026-12-17 은정님 — 안 이어진 채 저장되면 누구인지 남지 않음)
+  //   나무링크에 아예 없는 아동(「못 찾음」 · 이름 · 생년월일 있음 · 2026-07 전 달)은 「종결」 아동으로 새로 넣고 잇는다
+  //   (나무링크 바우처 자료는 2026-07부터 — 그 전 달에만 나무링크로 옮겨 오지 않은 지난 아동이 있음)
+  const MK0 = (ROWS.find(r => r.month_key) || {}).month_key || '';
+  const newKids = GROUPS.filter(g => !g.child_id && g.how === '못 찾음' && g.name && g.birth8 && MK0 && MK0 < '2026-07');
+  const stillBad = GROUPS.filter(g => !g.child_id && newKids.indexOf(g) < 0);
+  if (stillBad.length) {
+    show($('msg3'), '❌ 나무링크 아동과 이어지지 않은 아동이 ' + stillBad.length + '명 있습니다 (' + Array.from(new Set(stillBad.map(g => g.how))).join(' · ') + ').\n위 「짝 안 맞는 아동」 상자에서 고른 뒤 다시 저장해 주세요. (저장하지 않았습니다)', false);
+    $('unmatchCard').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    return;
+  }
+  if (newKids.length && !confirm('나무링크에 없는 아동 ' + newKids.length + '명을 「종결」 아동으로 새로 넣고 이어서 저장합니다.\n(' + MK0 + ' 바우처 결제 아동 · 이름과 생년월일은 엑셀 그대로)\n\n' + newKids.map(g => '  · ' + g.name + ' · ' + g.birth).join('\n'))) return;
   setUpBtn('saving');
   try {
+    for (const g of newKids) {
+      const { data, error } = await sb.from('nl_children').insert({
+        name: g.name, birth: g.birth8, status: '종결',
+        memo: '바우처 결제 내역(' + MK0 + ')에서 넣은 지난 아동 — 나무링크 시작 전 종결 (' + new Date().toLocaleDateString('ko-KR') + ')'
+      }).select('id, name, birth, manager_no, status').single();
+      if (error || !data) throw new Error('아동을 새로 넣지 못했습니다 — ' + g.name + '\n' + (error ? error.message : '권한을 확인해 주세요'));
+      CHILDREN.push(data);
+      g.child_id = data.id; g.how = '새로 넣음';
+    }
     const idOf = {};
     GROUPS.forEach(g => { idOf[g.target_id] = g.child_id || null; });
 
