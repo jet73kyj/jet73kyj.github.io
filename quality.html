@@ -2178,7 +2178,7 @@ function cnDraw(){
   const dt = d => d ? d.slice(2).replace(/-/g, '.') : '';
   const kl = k => k === 'labor' ? '근로' : '프리';
   const mrow = m => '<tr><td style="text-align:center"><span class="ftag">' + (m.fy === Y && m.q === Q ? m.mon + '월 ' : m.fy * 10 + m.q < Y * 10 + Q ? '밀림 ' : '') + '계약서</span></td><td>' + esc(m.t.name) + '</td><td style="text-align:center">' + kl(m.kind) + '</td>'
-    + '<td style="white-space:nowrap"><input type="date" class="cnfrom" data-s="' + m.t.id + '" value="' + m.from + '" style="width:140px"> 부터 <input type="date" class="cnend" data-s="' + m.t.id + '" value="' + m.end + '" style="width:140px"> ' + (m.end ? '까지 <button type="button" class="cnendx" data-s="' + m.t.id + '" style="font-size:12px;padding:2px 8px">기간 없음으로</button>' : '<span class="note">까지 (비우면 기간의 정함 없음)</span>') + '</td>'
+    + '<td style="white-space:nowrap"><input type="date" class="cnfrom" data-s="' + m.t.id + '" value="' + m.from + '" style="width:140px"> 부터 <input type="date" class="cnend" data-s="' + m.t.id + '" value="' + m.end + '" style="width:140px"' + (m.end ? '' : ' disabled') + '> 까지 <label style="display:inline-flex;gap:4px;align-items:center;cursor:pointer;margin-left:6px"><input type="checkbox" class="cnno" data-s="' + m.t.id + '"' + (m.end ? '' : ' checked') + ' style="width:auto;margin:0"> 정함이 없음</label>' + '</td>'
     + '<td style="color:' + CN_ST[m.st][1] + ';font-weight:600;white-space:nowrap">' + CN_ST[m.st][0] + '</td>'
     + '<td style="text-align:center"><button class="cnopen" data-s="' + m.t.id + '" data-r="">계약서 (' + kl(m.kind) + ')</button></td></tr>';
   const crow = (c, dim) => '<tr' + (dim ? ' style="opacity:.55"' : '') + '><td style="text-align:center"><span class="ftag">' + c.mon + '월 변경</span></td><td>' + esc(c.t.name) + '</td><td style="text-align:center">' + kl(c.kind) + '</td>'
@@ -2197,11 +2197,12 @@ function cnDraw(){
     + '<label style="display:inline-flex;flex-direction:column;gap:3px;font-size:12px">성명<input type="text" id="cnNm" maxlength="30" autocomplete="off" style="width:120px"></label>'
     + '<label style="display:inline-flex;flex-direction:column;gap:3px;font-size:12px">계약 종류<select id="cnKd" style="width:170px"><option value="free">프리랜서 (업무위탁)</option><option value="labor">근로계약</option></select></label>'
     + '<label style="display:inline-flex;flex-direction:column;gap:3px;font-size:12px">계약 시작일<input type="date" id="cnSt" style="width:170px"></label>'
-    + '<label style="display:inline-flex;flex-direction:column;gap:3px;font-size:12px">끝나는 날 (비우면 정함 없음)<input type="date" id="cnEd" style="width:170px"></label>'
+    + '<label style="display:inline-flex;flex-direction:column;gap:3px;font-size:12px">계약 종료일<input type="date" id="cnEd" style="width:170px" disabled></label>'
+    + '<label style="display:inline-flex;gap:5px;align-items:center;font-size:13px;padding-bottom:7px;cursor:pointer"><input type="checkbox" id="cnNo" checked style="width:auto;margin:0"> 정함이 없음</label>'
     + '<label style="display:inline-flex;flex-direction:column;gap:3px;font-size:12px">연락처<input type="text" id="cnTl" maxlength="20" autocomplete="off" style="width:140px"></label>'
     + '<button type="button" id="cnAdd">계약서 만들기</button></div></div>'
     + '<table class="lt">' + head + (rows.length ? rows.join('') : '<tr><td colspan="6" class="note">이 분기에 쓸 계약서 · 변경계약서가 없습니다.</td></tr>') + '</table>'
-    + '<div class="note" style="margin-top:4px">계약서는 2027년에 한 번 · 끝나는 날을 비우면 기간의 정함 없음 · 끝나는 날을 적으면 그 기간으로 찍힘 (처음 시작일: 근로 = 1월 1일 · 프리 = 2026년 계약이 끝나는 날 · 시작일을 고치면 작성 달이 바뀜) · 변경계약서는 2028년부터 업무위탁에 새 단가 줄을 넣으면 그 달에 뜸 · 「서명 받음」까지 체크해야 「끝」</div>'
+    + '<div class="note" style="margin-top:4px">계약서는 2027년에 한 번 · 「정함이 없음」 체크를 풀고 종료일을 적으면 그 기간으로 찍힘 (처음 시작일: 근로 = 1월 1일 · 프리 = 2026년 계약이 끝나는 날 · 시작일을 고치면 작성 달이 바뀜) · 변경계약서는 2028년부터 업무위탁에 새 단가 줄을 넣으면 그 달에 뜸 · 「서명 받음」까지 체크해야 「끝」</div>'
     + (other.length ? '<details style="margin-top:10px"><summary class="note">다른 분기 변경계약서 ' + other.length + '장</summary><table class="lt" style="margin-top:6px">' + head + other.map(c => crow(c, true)).join('') + '</table></details>' : '')
     + (mainsDone.length ? '<details style="margin-top:6px"><summary class="note">다른 분기 · 다 쓴 계약서 ' + mainsDone.length + '명</summary><table class="lt" style="margin-top:6px">' + head + mainsDone.map(mrow).join('') + '</table></details>' : '')
     + '<div id="kcWrap" style="display:none;margin-top:14px"><div id="kcHd" class="kchd"></div><div id="kcBody"></div></div>';
@@ -2245,8 +2246,12 @@ function cnDraw(){
   const cnBack = () => document.querySelectorAll('.cnend').forEach(b => { const m = P.mains.find(x => String(x.t.id) === b.dataset.s); if (m && b.value !== m.end) b.value = m.end; });
   document.querySelectorAll('.cnend').forEach(b => b.onchange = () => { if (/^\d{4}-\d{2}-\d{2}$/.test(b.value)) setEnd(b.dataset.s, b.value); });   // 고치는 중(덜 적음)은 저장 안 함
   document.querySelectorAll('.cnend').forEach(b => b.closest('td').addEventListener('focusout', () => setTimeout(() => { if (!b.value) cnBack(); }, 200)));   // 지우다 만 칸은 저장된 날짜로 되돌림
-  document.querySelectorAll('.cnendx').forEach(b => b.onclick = () => setEnd(b.dataset.s, ''));
+  document.querySelectorAll('.cnno').forEach(b => b.onchange = async () => {   // 체크 = 바로 「정함이 없음」 저장 · 풀면 날짜 칸이 열리고 날짜를 적을 때 저장
+    const el = document.querySelector('.cnend[data-s="' + b.dataset.s + '"]'), m = P.mains.find(x => String(x.t.id) === b.dataset.s);
+    if (!b.checked) { el.disabled = false; const x = el.parentNode.querySelector('.nlDt'); if (x) setTimeout(() => x.focus(), 50); return; }
+    if (m && m.end) { await setEnd(b.dataset.s, ''); if (b.isConnected) b.checked = false; } else { el.disabled = true; el.value = ''; } });
   $('cnAdd').onclick = cnAddNew;
+  $('cnNo').onchange = e => { $('cnEd').disabled = e.target.checked; if (e.target.checked) $('cnEd').value = ''; };
   $('kcWrap').addEventListener('input', e => {
     const k = e.target.dataset && e.target.dataset.k; if (!k || !KC) return;
     if (k.indexOf('it:') === 0) { const it = (KC.d.items || []).find(x => x.k === k.slice(3)); if (it) it.after = e.target.value; }
@@ -2261,12 +2266,13 @@ async function cnPut(sid, y, kind, patch){   // 계약서 한 줄에 몇 칸만 
   (CN.rows[sid] = CN.rows[sid] || {})[y] = all; return true; }
 // 신규 인력 계약서 (2026-12-18 은정님) — 명단에 없으면 직원 줄(치료사)을 만들고 계약서를 바로 엶 · 로그인 계정은 「직원 계정」 화면에서 따로
 async function cnAddNew(){
-  const key = x => String(x || '').replace(/\s/g, ''), nm = $('cnNm').value.trim().replace(/\s+/g, ' '), kind = $('cnKd').value, from = $('cnSt').value, end = $('cnEd').value, tel = $('cnTl').value.trim();
+  const key = x => String(x || '').replace(/\s/g, ''), nm = $('cnNm').value.trim().replace(/\s+/g, ' '), kind = $('cnKd').value, from = $('cnSt').value, end = $('cnNo').checked ? '' : $('cnEd').value, tel = $('cnTl').value.trim();
   const half = ['cnSt', 'cnEd'].some(i => { const x = $(i).parentNode.querySelector('.nlDt'); return !$(i).value && x && x.value.trim(); });
   if (KC && KC.dirty) { alert('열어 둔 계약서를 먼저 저장해 주세요.'); return; }
   if (!nm) { alert('성명을 적어 주세요.'); $('cnNm').focus(); return; }
   if (half) { alert('날짜를 끝까지 적어 주세요. (숫자 8자리 · 예: 20270104)'); return; }
   if (!from) { alert('계약 시작일을 적어 주세요.'); return; }
+  if (!end && !$('cnNo').checked) { alert('계약 종료일을 적거나 「정함이 없음」을 체크해 주세요.'); return; }
   const bad = cnEndBad(kind, from, end); if (bad) { alert(bad); return; }
   const per = '계약 기간: ' + cnDot(from) + (end ? ' ~ ' + cnDot(end) : ' 부터 · 끝나는 날 없음 (기간의 정함 없음)');
   const btn = $('cnAdd'); btn.disabled = true;
@@ -2353,13 +2359,24 @@ function kcDraw(){
   const n = kcLeft(), chg = KC.mode === 'chg';
   const title = chg ? (KC.ckind === 'labor' ? '근로계약 변경계약서' : '업무위탁 변경계약서') : (KC.kind === 'labor' ? '근로계약서' : '업무위탁계약서');
   const per = chg ? cnDot(KC.d.from) + ' ~ ' + cnDot(KC.d.to) : cnDot(KC.d.from) + (KC.d.end ? ' ~ ' + cnDot(KC.d.end) : ' 부터 · 기간의 정함 없음');
-  $('kcHd').innerHTML = '<b>' + esc(KC.p.name || '') + ' · ' + title + '</b> <span class="note">' + per + '</span>'
+  $('kcHd').innerHTML = '<b>' + esc(KC.p.name || '') + ' · ' + title + '</b> <span class="note" id="kcPer">' + per + '</span>'
+    + (chg ? '' : ' <span style="display:inline-flex;gap:6px;align-items:center;font-size:13px">계약 종료일 <input type="date" id="kcEnd" value="' + esc(KC.d.end || '') + '" style="width:170px"' + (KC.d.end ? '' : ' disabled') + '> <label style="display:inline-flex;gap:4px;align-items:center;cursor:pointer"><input type="checkbox" id="kcNo"' + (KC.d.end ? '' : ' checked') + ' style="width:auto;margin:0"> 정함이 없음</label></span>')
     + ' <span class="note" id="kcLeftN" style="color:' + (n ? '#c62828' : '#27500A') + ';">' + (n ? '형광펜 칸 ' + n + '곳 남음' : '✓ 빠진 칸 없음') + '</span>'
     + '<label style="margin-left:auto;display:flex;gap:4px;align-items:center;font-size:13px;"><input type="checkbox" id="kcSigned"' + (KC.signed ? ' checked' : '') + ' style="width:auto"> 서명 받음</label>'
     + '<button type="button" class="pri" id="kcSave">' + (KC.dirty ? '저장 전' : KC.saved ? '✓ 저장됨' : '저장') + '</button>'
     + '<button type="button" id="kcPrint">' + (chg ? '인쇄' : '인쇄 (계약서 · 동의서 · 보안각서)') + '</button>' + (chg ? '' : '<button type="button" id="kcPrintP">동의서만 인쇄</button>') + '<button type="button" id="kcClose">닫기</button>';
   $('kcBody').innerHTML = chg ? kcChg() : (KC.kind === 'labor' ? kcLabor() : kcFree()) + kcConsent() + kcSecure();
   $('kcSave').onclick = kcSave; $('kcPrint').onclick = kcPrint; if ($('kcPrintP')) $('kcPrintP').onclick = () => prConsents([KC.d]);
+  if ($('kcEnd')) {
+    const putEnd = v => { KC.d.end = v; KC.dirty = true; $('kcSave').textContent = '저장 전';
+      document.querySelectorAll('#kcBody .kcterm').forEach(x => { x.innerHTML = kcTerm(KC.kind); });
+      $('kcPer').textContent = cnDot(KC.d.from) + (v ? ' ~ ' + cnDot(v) : ' 부터 · 기간의 정함 없음');
+      if (KC.signed) { KC.signed = false; $('kcSigned').checked = false; alert('기간을 바꿔서 「서명 받음」을 풀었습니다. 다시 인쇄해 서명을 받아 주세요.'); } };
+    $('kcNo').onchange = e => { const el = $('kcEnd'); el.disabled = e.target.checked;
+      if (e.target.checked) { el.value = ''; if (KC.d.end) putEnd(''); } else { const x = el.parentNode.querySelector('.nlDt'); if (x) setTimeout(() => x.focus(), 50); } };
+    $('kcEnd').onchange = e => { const v = e.target.value; if (!/^\d{4}-\d{2}-\d{2}$/.test(v) || v === KC.d.end) return;
+      const bad = cnEndBad(KC.kind, KC.d.from, v); if (bad) { alert(bad); e.target.value = KC.d.end || ''; return; } putEnd(v); };
+  }
   $('kcSigned').onchange = e => {
     if (e.target.checked && kcLeft()) { alert('형광펜 칸을 모두 채운 뒤에 「서명 받음」을 체크해 주세요.'); e.target.checked = false; return; }
     KC.signed = e.target.checked; KC.dirty = true; $('kcSave').textContent = '저장 전'; };
@@ -2382,6 +2399,7 @@ function kcSync(){
   if (n && KC.signed) { KC.signed = false; const c = $('kcSigned'); if (c) c.checked = false; }
 }
 async function kcSave(){
+  if ($('kcEnd') && !$('kcNo').checked && !$('kcEnd').value) { alert('계약 종료일을 적거나 「정함이 없음」을 체크해 주세요.'); return; }
   const b = $('kcSave'); b.disabled = true; b.textContent = '저장 중…';
   const all = Object.assign({}, KC.all);
   if (KC.mode === 'chg') { all.chg = Object.assign({}, all.chg || {}); all.chg[KC.rid] = Object.assign({}, KC.d, { signed: KC.signed }); }
@@ -2412,6 +2430,7 @@ async function prConsents(ds){
   setTimeout(() => { window.print(); document.title = t; }, 200);
 }
 function kcPrint(){
+  if ($('kcEnd') && !$('kcNo').checked && !$('kcEnd').value) { alert('계약 종료일을 적거나 「정함이 없음」을 체크해 주세요.'); return; }
   const n = kcLeft();
   if (n && !confirm('형광펜 칸이 ' + n + '곳 남아 있습니다. 그대로 인쇄할까요?')) return;
   const box = document.createElement('div'); box.innerHTML = $('kcBody').innerHTML;
