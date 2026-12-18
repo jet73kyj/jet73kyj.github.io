@@ -2611,7 +2611,7 @@ function ctFreeHtml(){
     + '<div style="display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-end;margin-top:8px">'
     + f('성명', tx('name', 130, '이름', ' list="ctxList"') + '<datalist id="ctxList">' + STAFF.concat(STAFF_OLD).map(t => '<option value="' + esc(t.name) + '"></option>').join('') + '</datalist>')
     + f('생년월일', dt('birth')) + f('직종', tx('job', 130, '예) 언어재활사')) + f('근무 시작일', dt('from')) + f('근무 마지막 날', dt('to')) + f('용도', tx('use', 150, '경력 확인용'))
-    + '<button type="button" id="ctxCar">경력증명서 인쇄</button></div>'
+    + '<button type="button" id="ctxCar">경력증명서 인쇄 (한 장)</button></div>'
     + '<div class="note" style="margin-top:6px">명단에 있는 이름이면 나머지 칸이 채워집니다 · 고쳐서 인쇄해도 됩니다 · 여기 적은 것은 저장되지 않습니다</div></div>';
 }
 function ctFreeBind(){
@@ -2821,11 +2821,11 @@ async function printCert(t, k, x){   // x = 직접 적은 값 (생년월일 · �
   const now = x ? !x.ended : (!t.left || t.left > TODAY), b = x ? x.birth : ((CT_BIRTH && CT_BIRTH[t.id]) || ''), job = x ? x.job : ctJob(t);
   const dd = d => d ? d.slice(0, 4) + '년 ' + Number(d.slice(5, 7)) + '월 ' + Number(d.slice(8, 10)) + '일' : '';
   const span = dd(t.hired) + ' ~ ' + (now ? '현재' : dd(t.left)) + (t.hired ? '　(' + ctSpan(t) + ')' : '');
-  const th = 'style="border:1px solid #333;background:#F2F6F0;padding:12px 10px;width:22%;font-weight:600;text-align:center"', td = 'style="border:1px solid #333;padding:12px 14px"';
+  const th = 'style="border:1px solid #333;background:#F2F6F0;padding:9px 10px;width:22%;font-weight:600;text-align:center"', td = 'style="border:1px solid #333;padding:9px 14px"';
   const row = (a, v) => '<tr><th ' + th + '>' + a + '</th><td ' + td + ' colspan="3">' + v + '</td></tr>';
   const stamp = '<span style="position:relative;display:inline-block;">(인)<img alt="" style="position:absolute;left:-18px;top:-22px;width:66px;opacity:.92;display:' + (KC_STAMP ? 'block' : 'none') + '"' + (KC_STAMP ? ' src="' + KC_STAMP + '"' : '') + '></span>';
   $('pr').innerHTML = '<div class="pp" style="padding:4mm 10mm 0;font-size:12pt;line-height:1.5;page-break-inside:avoid;break-inside:avoid">'
-    + '<h2 style="text-align:center;font-size:26pt;letter-spacing:6px;margin:8mm 0 12mm">' + title + '</h2>'
+    + '<h2 style="text-align:center;font-size:26pt;letter-spacing:6px;margin:4mm 0 9mm">' + title + '</h2>'
     + '<table style="width:100%;border-collapse:collapse;font-size:12pt">'
     + '<tr><th ' + th + ' rowspan="2">인적사항</th><th ' + th + '>성　명</th><td ' + td + ' colspan="2">' + esc(t.name) + '</td></tr>'
     + '<tr><th ' + th + '>생년월일</th><td ' + td + ' colspan="2">' + esc(dd(b)) + '</td></tr>'
@@ -2835,10 +2835,10 @@ async function printCert(t, k, x){   // x = 직접 적은 값 (생년월일 · �
     + row('담당업무', '발달재활서비스 · 치료지원 서비스 제공 (' + esc(job) + ')')
     + row('용　도', x ? esc(x.use) : '사회서비스 품질평가 제출용')
     + '</table>'
-    + '<div style="text-align:center;margin:14mm 0 8mm;font-size:13pt">위와 같이 ' + (emp ? '재직하고 있음' : '근무하였음') + '을 증명합니다.</div>'
-    + '<div style="text-align:center;font-size:13pt;margin-bottom:12mm">' + dd(TODAY) + '</div>'
-    + '<div style="text-align:center;line-height:2;font-size:13pt">자라는나무 아동발달센터<br>대전 서구 문정로22 10층　(전화 042-488-6011)<br><b style="font-size:15pt">대표　김 은 정　</b>' + stamp + '</div>'
-    + '<div class="lg" style="margin-top:10mm"><img src="img/nl-logo.png" alt=""></div></div>';
+    + '<div style="text-align:center;margin:11mm 0 6mm;font-size:13pt">위와 같이 ' + (emp ? '재직하고 있음' : '근무하였음') + '을 증명합니다.</div>'
+    + '<div style="text-align:center;font-size:13pt;margin-bottom:9mm">' + dd(TODAY) + '</div>'
+    + '<div style="text-align:center;line-height:1.8;font-size:13pt">자라는나무 아동발달센터<br>대전 서구 문정로22 10층　(전화 042-488-6011)<br><b style="font-size:15pt">대표　김 은 정　</b>' + stamp + '</div>'
+    + '<div class="lg" style="margin-top:6mm"><img src="img/nl-logo.png" alt=""></div></div>';
   const o = document.title; document.title = t.name + ' ' + (emp ? '재직증명서' : '경력증명서') + ' ' + TODAY;
   setTimeout(() => { window.print(); document.title = o; }, 300);
 }
