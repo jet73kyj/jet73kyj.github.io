@@ -2178,15 +2178,19 @@ function cnDraw(){
   $('tb').innerHTML = '<div class="stop"><span class="note">' + Y + '년 ' + Q + '분기 · 계약서 <b>' + mainsTodo.length + '명</b>' + (here.length ? ' · 변경계약서 <b>' + here.length + '장</b>' : '') + '</span><button id="fclose">닫기</button></div>'
     + (CN.err ? '<div class="err">읽지 못했습니다. ' + esc(CN.err) + '</div>' : '')
     + '<div class="row" style="gap:8px;align-items:center;margin:0 0 10px;padding:8px 12px;border:1px solid var(--line);border-radius:10px"><b style="font-size:14px">개인정보 동의서만 인쇄</b><span class="note">양식 10호</span>'
-    + '<select id="cpWho" style="width:auto"><option value="all">재직 치료사 전원 (' + cnConsentStaff().length + '명)</option>' + cnConsentStaff().map(t => '<option value="' + t.id + '">' + esc(t.name) + '</option>').join('') + '</select>'
-    + '<button type="button" id="cpPr">인쇄</button><span class="note">날짜 · 주민번호 · 서명은 손으로 적습니다</span></div>'
+    + '<input type="text" id="cpNm" list="cpList" maxlength="30" autocomplete="off" placeholder="치료사 이름을 적으세요" style="width:180px"><datalist id="cpList">' + cnConsentStaff().map(t => '<option value="' + esc(t.name) + '"></option>').join('') + '</datalist>'
+    + '<button type="button" id="cpPr">인쇄</button><button type="button" id="cpAll">재직 치료사 전원 (' + cnConsentStaff().length + '명)</button><span class="note">날짜 · 주민번호 · 서명은 손으로 · 명단에 없는 이름은 이름만 찍힘</span></div>'
     + '<table class="lt">' + head + (rows.length ? rows.join('') : '<tr><td colspan="6" class="note">이 분기에 쓸 계약서 · 변경계약서가 없습니다.</td></tr>') + '</table>'
     + '<div class="note" style="margin-top:4px">계약서는 2027년에 한 번 · 시작일부터 기간의 정함 없음 (근로 = 1월 1일 · 프리 = 2026년 계약이 끝나는 날 · 시작일을 고치면 작성 달이 바뀜) · 변경계약서는 2028년부터 업무위탁에 새 단가 줄을 넣으면 그 달에 뜸 · 「서명 받음」까지 체크해야 「끝」</div>'
     + (other.length ? '<details style="margin-top:10px"><summary class="note">다른 분기 변경계약서 ' + other.length + '장</summary><table class="lt" style="margin-top:6px">' + head + other.map(c => crow(c, true)).join('') + '</table></details>' : '')
     + (mainsDone.length ? '<details style="margin-top:6px"><summary class="note">다른 분기 · 다 쓴 계약서 ' + mainsDone.length + '명</summary><table class="lt" style="margin-top:6px">' + head + mainsDone.map(mrow).join('') + '</table></details>' : '')
     + '<div id="kcWrap" style="display:none;margin-top:14px"><div id="kcHd" class="kchd"></div><div id="kcBody"></div></div>';
   $('fclose').onclick = () => { if (KC && KC.dirty && !confirm('저장하지 않은 계약서가 있습니다. 닫을까요?')) return; KC = null; FORM = ''; draw(); };
-  $('cpPr').onclick = () => { const v = $('cpWho').value, l = cnConsentStaff().filter(t => v === 'all' || String(t.id) === v); if (!l.length) { alert('인쇄할 치료사가 없습니다.'); return; } prConsents(l.map(cnConsentD)); };
+  const cpGo = () => { const v = $('cpNm').value.trim().replace(/\s+/g, ' '); if (!v) { alert('치료사 이름을 적어 주세요.'); $('cpNm').focus(); return; }
+    const key = x => String(x || '').replace(/\s/g, ''), hit = cnConsentStaff().filter(t => key(t.name) === key(v));
+    prConsents([hit.length === 1 ? Object.assign(cnConsentD(hit[0]), { name: v }) : { name: v, tel: '', addr: '', sdate: '' }]); };   // 명단에 한 분만 있으면 전화 · 주소 채움 · 없거나 같은 이름이 둘이면 이름만
+  $('cpPr').onclick = cpGo; $('cpNm').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); cpGo(); } };
+  $('cpAll').onclick = () => { const l = cnConsentStaff(); if (!l.length) { alert('인쇄할 치료사가 없습니다.'); return; } prConsents(l.map(cnConsentD)); };
   document.querySelectorAll('.cnopen').forEach(b => b.onclick = () => {
     if (KC && KC.dirty && !confirm('저장하지 않은 계약서가 있습니다. 넘어갈까요?')) return;
     const sid = String(b.dataset.s);
