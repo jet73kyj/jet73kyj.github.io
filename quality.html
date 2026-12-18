@@ -1969,6 +1969,15 @@ function kcCheck(){
   if (!pay) return b;
   return b + (pay >= mp ? ' · <span style="color:#27500A;">✓ ' + won(pay) + '원 통과</span>' : ' · <span style="color:#c62828;font-weight:700;">✗ ' + won(pay) + '원 · ' + won(mp - pay) + '원 모자람</span>');
 }
+// 계약 끝나는 날 (2026-12-18 은정님) — d.end 가 비면 기간의 정함 없음
+function kcTerm(kind){ const e = KC.d.end || '';
+  if (kind === 'labor') return e ? ' 부터 ' + esc(e) + ' 까지' : ' 부터 (기간의 정함 없음)';
+  return e ? '부터 ' + esc(e) + '까지 효력이 있다. 계약기간 중의 해지는 제9조 · 제10조에 따르며, 기간이 끝난 뒤 계약을 계속할 때는 새 계약서를 작성한다.' : '부터 효력이 있으며, 기간의 정함이 없는 계약으로 한다. 계약의 해지는 제9조 · 제10조에 따른다.'; }
+function cnEndBad(kind, from, end){   // 막을 것 = 글 · 없으면 빈 글 (근로 2년 넘음은 물어봄)
+  if (!end) return '';
+  if (end < from) return '끝나는 날이 시작일보다 앞입니다.';
+  if (kind === 'labor' && end > cnPrevDay(cnAddY(from, 2)) && !confirm('근로계약 기간이 2년을 넘습니다.\n기간을 정한 근로계약은 2년을 넘으면 기간의 정함이 없는 계약으로 볼 수 있습니다 (기간제법 제4조).\n그래도 이 날짜로 할까요?')) return '취소했습니다.';
+  return ''; }
 function kcLabor(){
   const d = KC.d, rows = KC_DAYS.map((w, n) => {
     const any = KC_DAYS.some((x, j) => String(d['t' + j + 'a'] || '').trim());
@@ -1977,7 +1986,7 @@ function kcLabor(){
   return '<div class="kcsheet"><div class="kcno">[양식 11호 참고]</div><h2>표 준 근 로 계 약 서</h2>'
     + '<p>자라는나무(이하 「사업주」)와 ' + kcI('name', 'width:110px;text-align:center;') + '(이하 「근로자」)은(는) 다음과 같이 근로계약을 체결한다.</p>'
     + '<table class="kct"><colgroup><col style="width:22%"><col></colgroup>'
-    + '<tr><th>1. 근로계약기간</th><td>' + kcI('from', 'width:120px;') + ' 부터 (기간의 정함 없음)<div class="kcmin">임금 등이 바뀌면 근로계약 변경계약서를 작성하여 이 계약서에 덧붙입니다.</div></td></tr>'
+    + '<tr><th>1. 근로계약기간</th><td>' + kcI('from', 'width:120px;') + '<span class="kcterm">' + kcTerm('labor') + '</span><div class="kcmin kcm0">임금 등이 바뀌면 근로계약 변경계약서를 작성하여 이 계약서에 덧붙입니다.</div></td></tr>'
     + '<tr><th>2. 근무 장소</th><td>' + kcI('place') + '</td></tr>'
     + '<tr><th>3. 업무의 내용</th><td>' + kcI('work') + '</td></tr>'
     + '<tr><th>4. 소정근로시간</th><td><table class="kct" style="margin:0;"><tr><th style="width:24%;">요일</th><th>근무 시작 시각</th><th>근무 종료 시각</th></tr>' + rows + '</table>'
@@ -2008,7 +2017,7 @@ function kcFree(){
     + H('제3조 【보수】') + P('보수는 "갑"의 수수료 기준을 근거로 "갑"이 결정한다.')
     + H('제4조 【보수의 계산기준】') + P('4.1 "갑"은 보수로 1인 1회(40분)/10분 상담, 치료기록지 작성 치료 ' + kcI('fee', 'width:100px;text-align:right;') + '원을 "을"에게 원천징수 후 지급한다.<br>4.2 "갑"은 매월 1일에서 31일까지 월 보수로 징수한다.')
     + H('제5조 【보수의 지급】') + P('5.1 "갑"은 "을"에게 ' + kcI('payday', 'width:100px;') + '에 제4조의 계산 기준에 따라 보수를 본인 명의의 은행계좌 또는 현금으로 직접 지급한다.<br>5.2 보수 지급 시 "갑"은 "을"의 사업소득세(3.3%)를 공제한 후 지급한다.<br>5.3 "을"이 계약 기간 내에 "갑"의 동의 없이 임의로 업무를 중단한 경우, "갑"은 제8조에 따른 손해배상액을 확정한 후 "을"에게 지급할 잔여 보수에서 해당 금액을 공제할 수 있다. 단, 이미 제공 완료된 치료 용역에 대한 보수는 공제 대상에서 제외한다.<br>5.4 보수 단가는 매 년 1회 수업당 1,000원 인상되며, 인상 단가는 갑과 을의 협의에 따라 조정할 수 있다. 단가의 변경은 업무위탁 변경계약서로 정하며, 변경계약서는 본 계약서의 일부가 된다.')
-    + H('제6조 【계약】') + P('6.1.1 본 계약은 ' + kcI('from', 'width:120px;') + '부터 효력이 있으며, 기간의 정함이 없는 계약으로 한다. 계약의 해지는 제9조 · 제10조에 따른다.<br>6.1.2 보수 단가 등 계약 내용의 변경은 "갑"과 "을"이 서명한 변경계약서로 정하며, 변경계약서에는 적용 기간과 변경된 단가를 적는다.<br>6.1.3 변경계약서의 적용 기간이 끝난 뒤 새 변경계약서를 작성하기 전까지는 직전 변경계약서의 단가를 그대로 적용한다.<br>6.2 계약의 효력 : 본 계약의 계약서에 서명 즉시 효력을 발생한다.<br>6.3 계약의 소멸 : "갑"과 "을"이 본 계약 이후에 새로운 계약을 맺게 될 시에는 본 계약은 자동으로 효력을 상실한다.<br>6.4 양도 금지 : 본 계약상의 권리와 의무는 서면상의 상호 합의 없이 제3자에게 양도하지 못한다.<br>6.5 비적용 : "을"의 업무수행 시간 및 업무수행방법 등에 대하여 "갑"으로부터 구체적인 지휘·감독을 받지 않으며 "갑"의 취업규칙을 적용받지 않는다. "을"의 업무수행 시간은 "갑"의 영업시간과 무관하며, "을"이 담당하는 아동의 치료 일정이 확정된 시간에 한하여 센터에 출입한다. "갑"의 영업시간 전체가 "을"의 근무시간을 의미하지 아니하며, "을"은 담당 아동이 없는 시간에 센터 출근 의무가 없다.<br>6.6 출근 시간의 독립성 : "을"의 센터 출입 시간은 담당 아동의 치료 예약 일정에 따라 "을" 본인이 결정하며, "갑"은 치료 일정 외의 시간에 "을"의 상시 대기 또는 출근을 요구할 수 없다. 치료 일정은 "갑"과 "을"의 상호 협의 하에 확정하며, 확정된 일정표를 서면으로 관리한다.')
+    + H('제6조 【계약】') + P('6.1.1 본 계약은 ' + kcI('from', 'width:120px;') + '<span class="kcterm">' + kcTerm('free') + '</span><br>6.1.2 보수 단가 등 계약 내용의 변경은 "갑"과 "을"이 서명한 변경계약서로 정하며, 변경계약서에는 적용 기간과 변경된 단가를 적는다.<br>6.1.3 변경계약서의 적용 기간이 끝난 뒤 새 변경계약서를 작성하기 전까지는 직전 변경계약서의 단가를 그대로 적용한다.<br>6.2 계약의 효력 : 본 계약의 계약서에 서명 즉시 효력을 발생한다.<br>6.3 계약의 소멸 : "갑"과 "을"이 본 계약 이후에 새로운 계약을 맺게 될 시에는 본 계약은 자동으로 효력을 상실한다.<br>6.4 양도 금지 : 본 계약상의 권리와 의무는 서면상의 상호 합의 없이 제3자에게 양도하지 못한다.<br>6.5 비적용 : "을"의 업무수행 시간 및 업무수행방법 등에 대하여 "갑"으로부터 구체적인 지휘·감독을 받지 않으며 "갑"의 취업규칙을 적용받지 않는다. "을"의 업무수행 시간은 "갑"의 영업시간과 무관하며, "을"이 담당하는 아동의 치료 일정이 확정된 시간에 한하여 센터에 출입한다. "갑"의 영업시간 전체가 "을"의 근무시간을 의미하지 아니하며, "을"은 담당 아동이 없는 시간에 센터 출근 의무가 없다.<br>6.6 출근 시간의 독립성 : "을"의 센터 출입 시간은 담당 아동의 치료 예약 일정에 따라 "을" 본인이 결정하며, "갑"은 치료 일정 외의 시간에 "을"의 상시 대기 또는 출근을 요구할 수 없다. 치료 일정은 "갑"과 "을"의 상호 협의 하에 확정하며, 확정된 일정표를 서면으로 관리한다.')
     + H('제7조 【의무】') + P('7.1 "갑"은 치료가 정상적으로 서비스 되도록 발달센터를 항상 유지한다.<br>7.2 "갑"은 "을"이 치료를 제공하는데 필요한 치료실을 제공한다.<br>7.3 "을"은 매일 치료일지를 작성하여야 한다. 치료일지 기한은 매월 말이며, 작성 확인 후 보수를 지급한다. 3회 이상 미작성 시 계약해지 사유가 되며, 이 경우 해당 월 보수의 1/3을 위약금으로 공제 후 지급한다.<br>7.4 "을"은 치료 중 또는 홍보물, 온라인 게시판, E-mail 등의 매체를 이용하여 "갑"과 "갑"의 관련 발달센터 내 이익에 반하는 내용의 정보를 유포하거나 경쟁관계에 있는 타 치료사 또는 타 치료사의 교육을 비방해서는 안 된다.<br>7.5 "을"은 타인의 명예나 권리, 사회윤리 및 사회 공공의 안녕질서를 침해하는 내용의 정보를 제공·교육해서는 안 된다.<br>7.6 보수명세서는 절대 기밀을 유지하며 이를 위반 시에는 이로 인한 모든 불이익을 감수한다.<br>7.7 "을"은 개인사정으로 인한 휴강 시 최소 2주일 전에 갑의 센터와 협의하고, 보강을 실시한다.<br>7.8 "을"은 갑의 센터 업무와 관련된 사항(임금, 내담자 정보, 타 치료사 정보, 센터 정보 등)을 외부에 유출하지 않는다. 위반 시 본 센터는 법적인 조치를 취할 수 있다.<br>7.9 "을"은 이용자의 응급상황 발생 시 응급의료기관 및 보호자에게 즉시 통보해야 한다.<br>7.10 "을"은 퇴사를 희망하는 경우 퇴사 희망일로부터 90일(3개월) 전에 "갑"에게 서면으로 퇴사 의사를 표시하여야 한다.<br>7.11 "을"은 제7.10조에 따른 통보일로부터 후임자가 지정되어 인수인계가 완료되면 퇴사한다. 단, "갑"이 통보일로부터 90일 이내에 후임자를 지정하지 못한 경우, "을"은 통보일로부터 90일이 경과한 날 퇴사할 수 있으며, 이 경우 제8.7조의 손해배상은 적용하지 아니한다.')
     + H('제8조 【손해배상】') + P('8.1 "을"이 제7.10조에서 정한 90일 전 사전 통보 의무를 위반하고 "갑"의 동의 없이 계약기간 내에 임의로 치료 업무의 전부 또는 일부를 중단하는 경우, "을"은 "갑"에게 다음 각 호의 금액을 손해배상금으로 지급하여야 한다. 단, 이미 제공 완료된 치료 용역에 대한 기지급 보수는 반환 대상에서 제외한다.<br>① 중단 시점의 담당 아동수 × 갑이 수납하는 1회 치료비 × 2회분 (후임자 공백 기간 손해 추정액)<br>② 후임자 채용 및 인수인계에 소요된 실비용 (영수증 등 증빙 기준)<br>③ 위 ①, ②의 합산액은 "을"의 계약 잔여기간 월평균 보수의 3개월분을 초과하지 아니한다.<br>8.2 본 계약에 대하여 분쟁 등이 발생할 경우 상호 합의하여 해결하고, 합의가 이루어지지 아니한 경우 관할 법원은 "갑"의 소재지를 관할하는 법원으로 한다.<br>8.3 "갑"이 제8.1조에 의거하여 "을"에게 손해배상을 청구할 수 있는 경우, "갑"은 본 계약에 따라 "을"에게 지급하여야 할 잔여 보수에서 위 손해배상액을 공제할 수 있다.<br>8.4 보수명세 기밀 위반으로 발생된 비용에 대해 민사상 손해배상 책임을 진다.<br>8.5 "을"이 "갑"의 센터 치료 아동을 타 기관으로 유인할 경우, "을"은 해당 아동 1인당 (주 2회 치료비 × 12개월)에 해당하는 금액을 손해배상금으로 지급한다.<br>8.7 "을"이 제7.11조 단서 규정에 해당하지 않음에도 후임자 인수인계 없이 퇴사하는 경우, 퇴사 통보일 기준 담당 아동수 × "갑"이 수납하는 1회 치료비 × 2회분을 손해배상금으로 지급하며, 해당 금액은 마지막 보수에서 공제 후 지급할 수 있다.<br>8.8 갑과 을 쌍방은 계약서에 명시된 의무를 성실히 이행해야 하며, 계약 해지 사유로 인한 모든 법적 책임을 진다.<br>8.9 "을"이 제11조에서 인정하는 범위를 초과하여 겸직하는 경우, 겸직 개시일 기준 담당 아동수 × "갑"이 수납하는 1회 치료비 × 2회분을 손해배상하고, 해당 금액은 보수에서 공제 후 지급할 수 있다.')
     + '<p style="margin-top:4px;">【손해배상 산정 예시】 ("갑"이 수납하는 1회 치료비를 50,000원으로 가정 · 8.1 ①)</p><table class="kct" style="width:60%;"><tr><th>담당 아동수</th><th>손해배상 추정액 (× 2회분)</th></tr>' + ex + '</table>'
@@ -2088,7 +2097,8 @@ function cnRates(sid){ return CN.rates.filter(x => Number(x.therapist_id) === Nu
 function cnFind(sid, pick){ const my = CN.rows[sid] || {}; for (const yy of Object.keys(my).sort()) { const v = pick(my[yy], Number(yy)); if (v) return v; } return null; }
 function cnMain(t){
   const rs = cnRates(t.id);
-  const saved = cnFind(t.id, (d, yy) => (d.labor || d.free) && (d.labor || d.free).main ? { d, yy, kind: d.labor && d.labor.main ? 'labor' : 'free' } : null);
+  let saved = null;   // 계약서가 여러 해에 있으면 (기간이 끝나 다시 쓴 분) 가장 최근 것
+  cnFind(t.id, (d, yy) => { if (d.labor && d.labor.main) saved = { d, yy, kind: 'labor' }; else if (d.free && d.free.main) saved = { d, yy, kind: 'free' }; return null; });
   const kind = saved ? saved.kind : (rs.length && rs[rs.length - 1].insured ? 'labor' : 'free');
   let from = saved ? (saved.d[kind].from || '') : '';
   if (!from) {   // 근로 = 2027-01-01 · 프리 = 2026년 1년 계약이 끝나는 날 (첫 단가 줄 적용 시작일의 2027년 같은 날) · 그 뒤 입사는 입사일
@@ -2101,9 +2111,9 @@ function cnMain(t){
   const r = rs.filter(x => String(x.started_on).slice(0, 10) <= from).pop() || rs[0] || null;
   const d = saved ? saved.d[kind] : null;
   let st = 'none';
-  if (d && Object.keys(d).some(x => ['from', 'main'].indexOf(x) < 0)) { const keep = KC; KC = { kind, d, p: t }; st = kcLeft() ? 'half' : (saved.d.signed ? 'done' : 'sign'); KC = keep; }
+  if (d && Object.keys(d).some(x => ['from', 'main', 'end', 'tel'].indexOf(x) < 0)) { const keep = KC; KC = { kind, d, p: t }; st = kcLeft() ? 'half' : (saved.d.signed ? 'done' : 'sign'); KC = keep; }
   const mon = Number(from.slice(5, 7));
-  return { type: 'main', t, kind, r, from, yy: saved ? saved.yy : Number(from.slice(0, 4)), st, rid: null, mon, q: Math.ceil(mon / 3), fy: Number(from.slice(0, 4)) };
+  return { type: 'main', t, kind, r, from, end: (d && d.end) || '', has: !!saved, yy: saved ? saved.yy : Number(from.slice(0, 4)), st, rid: null, mon, q: Math.ceil(mon / 3), fy: Number(from.slice(0, 4)) };
 }
 function cnAreaOf(r){ const m = {}; CN.area.filter(x => x.pay_rate_id === r.id).forEach(x => { m[x.therapy_type_id] = x; }); return m; }
 function cnItems(prev, r){
@@ -2134,11 +2144,10 @@ function cnChanges(t, main){
   return out;
 }
 function cnPeople(){
-  const ye = Y + '-12-31', ys = Y + '-01-01', mains = [], chgs = [];
+  const ys = Y + '-01-01', mains = [], chgs = [];   // 내년에 들어올 분도 넣음 (2026-12-18)
   STAFF.concat(STAFF_OLD).forEach(t => {
     if (Number(t.id) === 8 || t.role !== '치료사') return;
     if (t.left && t.left < ys) return;
-    if (t.hired && t.hired > ye) return;
     const m = cnMain(t); mains.push(m); cnChanges(t, m).forEach(c => chgs.push(c));
   });
   return { mains: mains.sort((a, b) => String(a.t.name).localeCompare(String(b.t.name))), chgs: chgs.sort((a, b) => a.mon - b.mon || String(a.t.name).localeCompare(String(b.t.name))) };
@@ -2166,7 +2175,7 @@ function cnDraw(){
   const dt = d => d ? d.slice(2).replace(/-/g, '.') : '';
   const kl = k => k === 'labor' ? '근로' : '프리';
   const mrow = m => '<tr><td style="text-align:center"><span class="ftag">' + (m.fy === Y && m.q === Q ? m.mon + '월 ' : m.fy * 10 + m.q < Y * 10 + Q ? '밀림 ' : '') + '계약서</span></td><td>' + esc(m.t.name) + '</td><td style="text-align:center">' + kl(m.kind) + '</td>'
-    + '<td style="white-space:nowrap"><input type="date" class="cnfrom" data-s="' + m.t.id + '" value="' + m.from + '" style="width:140px"> 부터 · 기간의 정함 없음</td>'
+    + '<td style="white-space:nowrap"><input type="date" class="cnfrom" data-s="' + m.t.id + '" value="' + m.from + '" style="width:140px"> 부터 <input type="date" class="cnend" data-s="' + m.t.id + '" value="' + m.end + '" style="width:140px"> ' + (m.end ? '까지 <button type="button" class="cnendx" data-s="' + m.t.id + '" style="font-size:12px;padding:2px 8px">기간 없음으로</button>' : '<span class="note">까지 (비우면 기간의 정함 없음)</span>') + '</td>'
     + '<td style="color:' + CN_ST[m.st][1] + ';font-weight:600;white-space:nowrap">' + CN_ST[m.st][0] + '</td>'
     + '<td style="text-align:center"><button class="cnopen" data-s="' + m.t.id + '" data-r="">계약서 (' + kl(m.kind) + ')</button></td></tr>';
   const crow = (c, dim) => '<tr' + (dim ? ' style="opacity:.55"' : '') + '><td style="text-align:center"><span class="ftag">' + c.mon + '월 변경</span></td><td>' + esc(c.t.name) + '</td><td style="text-align:center">' + kl(c.kind) + '</td>'
@@ -2180,8 +2189,16 @@ function cnDraw(){
     + '<div class="row" style="gap:8px;align-items:center;margin:0 0 10px;padding:8px 12px;border:1px solid var(--line);border-radius:10px"><b style="font-size:14px">개인정보 동의서만 인쇄</b><span class="note">양식 10호</span>'
     + '<input type="text" id="cpNm" list="cpList" maxlength="30" autocomplete="off" placeholder="치료사 이름을 적으세요" style="width:180px"><datalist id="cpList">' + cnConsentStaff().map(t => '<option value="' + esc(t.name) + '"></option>').join('') + '</datalist>'
     + '<button type="button" id="cpPr">인쇄</button><button type="button" id="cpAll">재직 치료사 전원 (' + cnConsentStaff().length + '명)</button><span class="note">날짜 · 주민번호 · 서명은 손으로 · 명단에 없는 이름은 이름만 찍힘</span></div>'
+    + '<div style="margin:0 0 10px;padding:8px 12px;border:1px solid var(--line);border-radius:10px"><b style="font-size:14px">＋ 신규 인력 계약서</b>'
+    + '<div style="display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-end;margin-top:6px">'
+    + '<label style="display:inline-flex;flex-direction:column;gap:3px;font-size:12px">성명<input type="text" id="cnNm" maxlength="30" autocomplete="off" style="width:120px"></label>'
+    + '<label style="display:inline-flex;flex-direction:column;gap:3px;font-size:12px">계약 종류<select id="cnKd" style="width:170px"><option value="free">프리랜서 (업무위탁)</option><option value="labor">근로계약</option></select></label>'
+    + '<label style="display:inline-flex;flex-direction:column;gap:3px;font-size:12px">계약 시작일<input type="date" id="cnSt" style="width:170px"></label>'
+    + '<label style="display:inline-flex;flex-direction:column;gap:3px;font-size:12px">끝나는 날 (비우면 정함 없음)<input type="date" id="cnEd" style="width:170px"></label>'
+    + '<label style="display:inline-flex;flex-direction:column;gap:3px;font-size:12px">연락처<input type="text" id="cnTl" maxlength="20" autocomplete="off" style="width:140px"></label>'
+    + '<button type="button" id="cnAdd">계약서 만들기</button></div></div>'
     + '<table class="lt">' + head + (rows.length ? rows.join('') : '<tr><td colspan="6" class="note">이 분기에 쓸 계약서 · 변경계약서가 없습니다.</td></tr>') + '</table>'
-    + '<div class="note" style="margin-top:4px">계약서는 2027년에 한 번 · 시작일부터 기간의 정함 없음 (근로 = 1월 1일 · 프리 = 2026년 계약이 끝나는 날 · 시작일을 고치면 작성 달이 바뀜) · 변경계약서는 2028년부터 업무위탁에 새 단가 줄을 넣으면 그 달에 뜸 · 「서명 받음」까지 체크해야 「끝」</div>'
+    + '<div class="note" style="margin-top:4px">계약서는 2027년에 한 번 · 끝나는 날을 비우면 기간의 정함 없음 · 끝나는 날을 적으면 그 기간으로 찍힘 (처음 시작일: 근로 = 1월 1일 · 프리 = 2026년 계약이 끝나는 날 · 시작일을 고치면 작성 달이 바뀜) · 변경계약서는 2028년부터 업무위탁에 새 단가 줄을 넣으면 그 달에 뜸 · 「서명 받음」까지 체크해야 「끝」</div>'
     + (other.length ? '<details style="margin-top:10px"><summary class="note">다른 분기 변경계약서 ' + other.length + '장</summary><table class="lt" style="margin-top:6px">' + head + other.map(c => crow(c, true)).join('') + '</table></details>' : '')
     + (mainsDone.length ? '<details style="margin-top:6px"><summary class="note">다른 분기 · 다 쓴 계약서 ' + mainsDone.length + '명</summary><table class="lt" style="margin-top:6px">' + head + mainsDone.map(mrow).join('') + '</table></details>' : '')
     + '<div id="kcWrap" style="display:none;margin-top:14px"><div id="kcHd" class="kchd"></div><div id="kcBody"></div></div>';
@@ -2200,6 +2217,9 @@ function cnDraw(){
   document.querySelectorAll('.cnfrom').forEach(b => b.onchange = async () => {
     const v = b.value; if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return;
     const m = P.mains.find(x => String(x.t.id) === b.dataset.s); if (!m) return;
+    if (KC && KC.dirty) { alert('열어 둔 계약서를 먼저 저장해 주세요.'); b.value = m.from; return; }
+    const bad = cnEndBad(m.kind, v, m.end); if (bad) { alert(bad); b.value = m.from; return; }
+    KC = null;
     const sid = Number(m.t.id), oldY = m.yy, newY = Number(v.slice(0, 4));
     const src = Object.assign({}, ((CN.rows[sid] || {})[oldY] || {})[m.kind] || {}, { from: v, main: true });
     const dst = Object.assign({}, (CN.rows[sid] || {})[newY] || {}); dst[m.kind] = src; if (oldY !== newY && ((CN.rows[sid] || {})[oldY] || {}).signed) dst.signed = true;
@@ -2213,12 +2233,67 @@ function cnDraw(){
     }
     cnDraw();
   });
+  const setEnd = async (sid0, v) => {   // 끝나는 날만 바꿈 (빈 글 = 기간의 정함 없음)
+    const m = P.mains.find(x => String(x.t.id) === String(sid0)); if (!m) return;
+    if (KC && KC.dirty) { alert('열어 둔 계약서를 먼저 저장해 주세요.'); cnBack(); return; }
+    const bad = cnEndBad(m.kind, m.from, v); if (bad) { alert(bad); cnBack(); return; }
+    if (m.st === 'done' && !confirm('이미 「서명 받음」인 계약서입니다. 기간을 바꾸면 서명한 종이와 달라집니다.\n바꿀까요?')) { cnBack(); return; }
+    if (await cnPut(m.t.id, m.yy, m.kind, { from: m.from, main: true, end: v })) { KC = null; cnDraw(); } else cnBack(); };
+  const cnBack = () => document.querySelectorAll('.cnend').forEach(b => { const m = P.mains.find(x => String(x.t.id) === b.dataset.s); if (m && b.value !== m.end) b.value = m.end; });
+  document.querySelectorAll('.cnend').forEach(b => b.onchange = () => { if (/^\d{4}-\d{2}-\d{2}$/.test(b.value)) setEnd(b.dataset.s, b.value); });   // 고치는 중(덜 적음)은 저장 안 함
+  document.querySelectorAll('.cnend').forEach(b => b.closest('td').addEventListener('focusout', () => setTimeout(() => { if (!b.value) cnBack(); }, 200)));   // 지우다 만 칸은 저장된 날짜로 되돌림
+  document.querySelectorAll('.cnendx').forEach(b => b.onclick = () => setEnd(b.dataset.s, ''));
+  $('cnAdd').onclick = cnAddNew;
   $('kcWrap').addEventListener('input', e => {
     const k = e.target.dataset && e.target.dataset.k; if (!k || !KC) return;
     if (k.indexOf('it:') === 0) { const it = (KC.d.items || []).find(x => x.k === k.slice(3)); if (it) it.after = e.target.value; }
     else KC.d[k] = e.target.value;
     KC.dirty = true; const sb2 = $('kcSave'); if (sb2) sb2.textContent = '저장 전'; kcSync();
   });
+}
+async function cnPut(sid, y, kind, patch){   // 계약서 한 줄에 몇 칸만 얹어 저장 (다른 칸 그대로)
+  const all = Object.assign({}, (CN.rows[sid] || {})[y] || {}); all[kind] = Object.assign({}, all[kind] || {}, patch);
+  const { data, error } = await sb.from('nl_labor_contracts').upsert({ staff_id: Number(sid), year: y, data: all, updated_at: new Date().toISOString() }, { onConflict: 'staff_id,year' }).select('year');
+  if (error || !data || !data.length) { alert('저장하지 못했습니다.\n' + (error ? error.message : '권한을 확인해 주세요')); return false; }
+  (CN.rows[sid] = CN.rows[sid] || {})[y] = all; return true; }
+// 신규 인력 계약서 (2026-12-18 은정님) — 명단에 없으면 직원 줄(치료사)을 만들고 계약서를 바로 엶 · 로그인 계정은 「직원 계정」 화면에서 따로
+async function cnAddNew(){
+  const key = x => String(x || '').replace(/\s/g, ''), nm = $('cnNm').value.trim().replace(/\s+/g, ' '), kind = $('cnKd').value, from = $('cnSt').value, end = $('cnEd').value, tel = $('cnTl').value.trim();
+  const half = ['cnSt', 'cnEd'].some(i => { const x = $(i).parentNode.querySelector('.nlDt'); return !$(i).value && x && x.value.trim(); });
+  if (KC && KC.dirty) { alert('열어 둔 계약서를 먼저 저장해 주세요.'); return; }
+  if (!nm) { alert('성명을 적어 주세요.'); $('cnNm').focus(); return; }
+  if (half) { alert('날짜를 끝까지 적어 주세요. (숫자 8자리 · 예: 20270104)'); return; }
+  if (!from) { alert('계약 시작일을 적어 주세요.'); return; }
+  const bad = cnEndBad(kind, from, end); if (bad) { alert(bad); return; }
+  const per = '계약 기간: ' + cnDot(from) + (end ? ' ~ ' + cnDot(end) : ' 부터 · 끝나는 날 없음 (기간의 정함 없음)');
+  const btn = $('cnAdd'); btn.disabled = true;
+  try {
+    const { data: ex, error: e0 } = await sb.from('nl_therapists').select('id, name, role, active, left_on');
+    if (e0) { alert('직원 명단을 읽지 못했습니다.\n' + e0.message); return; }
+    const same = (ex || []).filter(x => key(x.name) === key(nm)), on = same.filter(x => x.active);
+    let t = null;
+    if (on.length > 1) { alert('같은 이름의 재직 직원이 둘 이상입니다. 아래 목록에서 계약서를 열어 주세요.'); return; }
+    if (on.length === 1) {
+      t = STAFF.find(x => Number(x.id) === Number(on[0].id));
+      if (!t || t.role !== '치료사') { alert(nm + ' 님은 치료사가 아닌 직원으로 등록되어 있습니다 (' + on[0].role + ').'); return; }
+      const m = cnMain(t), y = Number(from.slice(0, 4));
+      if (m.has && m.st !== 'none' && (m.yy >= y || !m.end || m.end >= from)) { alert(nm + ' 님은 이미 계약서가 있습니다. 아래 목록에서 기간을 고치거나 열어 주세요.'); return; }
+      if (!confirm(nm + ' 님은 이미 직원 명단에 있습니다 (' + t.id + '번).\n이 분의 계약서를 만들까요?\n\n' + per)) return;
+      if (m.has && m.st === 'none' && (m.yy !== y || m.kind !== kind)) {   // 빈 옛 줄은 거둠
+        const od = Object.assign({}, CN.rows[t.id][m.yy]); delete od[m.kind];
+        const r2 = await sb.from('nl_labor_contracts').upsert({ staff_id: Number(t.id), year: m.yy, data: od, updated_at: new Date().toISOString() }, { onConflict: 'staff_id,year' }).select('year');
+        if (r2.error || !r2.data || !r2.data.length) { alert('저장하지 못했습니다.\n' + (r2.error ? r2.error.message : '권한을 확인해 주세요')); return; }
+        CN.rows[t.id][m.yy] = od; }
+    } else {
+      if (!confirm((same.length ? '예전에 같은 이름으로 등록된 줄이 있습니다 (' + same.map(x => x.id + '번').join(' · ') + ' · 재직 꺼짐).\n그 줄은 그대로 두고 새로 등록합니다.\n\n' : '') + nm + ' 님을 치료사로 직원 명단에 등록하고 계약서를 만들까요?\n\n' + per + '\n입사일은 계약 시작일(' + from + ')로 들어가고, 시간표 · 정산의 선생님 목록에도 나옵니다.')) return;
+      const r = await sb.from('nl_therapists').insert({ name: nm, role: '치료사', phone: tel || null, hired_on: from, active: true }).select('id');
+      if (r.error || !r.data || !r.data.length) { alert('등록하지 못했습니다.\n' + (r.error ? r.error.message : '권한을 확인해 주세요')); return; }
+      t = { id: r.data[0].id, name: nm, job: '치료사', auto: '치료사', left: null, hired: from, lab: '치료사 ' + nm, phone: tel, role: '치료사', area: '' };
+      STAFF.push(t);
+    }
+    if (!(await cnPut(t.id, Number(from.slice(0, 4)), kind, Object.assign({ from: from, main: true, end: end }, tel ? { tel: tel } : {})))) { cnDraw(); return; }
+    KC = null; cnDraw(); await kcOpen(cnMain(t));
+  } finally { btn.disabled = false; }
 }
 async function kcOpen(p){
   if (!p) return;
@@ -2228,7 +2303,7 @@ async function kcOpen(p){
     KC = { mode: 'main', kind: p.kind, y: p.yy, r: p.r, p: p.t, dirty: false, all, d: null };
     const def = p.kind === 'labor' ? kcDefLabor(p.r) : kcDefFree(p.r);
     KC.d = Object.assign(def, all[p.kind] || {}); KC.d.from = p.from; KC.d.main = true; delete KC.d.to;
-    KC.saved = !!all[p.kind] && Object.keys(all[p.kind]).length > 2; KC.signed = !!all.signed;
+    KC.saved = !!all[p.kind] && Object.keys(all[p.kind]).some(x => ['from', 'main', 'end', 'tel'].indexOf(x) < 0); KC.signed = !!all.signed;
   } else {
     const all = Object.assign({}, (CN.rows[sid] || {})[Y] || {}), chg = Object.assign({}, all.chg || {});
     const sv = chg[p.rid] || null;
@@ -2274,7 +2349,7 @@ function kcLeft(){
 function kcDraw(){
   const n = kcLeft(), chg = KC.mode === 'chg';
   const title = chg ? (KC.ckind === 'labor' ? '근로계약 변경계약서' : '업무위탁 변경계약서') : (KC.kind === 'labor' ? '근로계약서' : '업무위탁계약서');
-  const per = chg ? cnDot(KC.d.from) + ' ~ ' + cnDot(KC.d.to) : cnDot(KC.d.from) + ' 부터 · 기간의 정함 없음';
+  const per = chg ? cnDot(KC.d.from) + ' ~ ' + cnDot(KC.d.to) : cnDot(KC.d.from) + (KC.d.end ? ' ~ ' + cnDot(KC.d.end) : ' 부터 · 기간의 정함 없음');
   $('kcHd').innerHTML = '<b>' + esc(KC.p.name || '') + ' · ' + title + '</b> <span class="note">' + per + '</span>'
     + ' <span class="note" id="kcLeftN" style="color:' + (n ? '#c62828' : '#27500A') + ';">' + (n ? '형광펜 칸 ' + n + '곳 남음' : '✓ 빠진 칸 없음') + '</span>'
     + '<label style="margin-left:auto;display:flex;gap:4px;align-items:center;font-size:13px;"><input type="checkbox" id="kcSigned"' + (KC.signed ? ' checked' : '') + ' style="width:auto"> 서명 받음</label>'
@@ -2292,7 +2367,7 @@ function kcSync(){
   document.querySelectorAll('#kcBody .kcaddr').forEach(e => { e.textContent = KC.d.addr || ''; });
   document.querySelectorAll('#kcBody .kctel').forEach(e => { e.textContent = KC.d.tel || ''; });
   document.querySelectorAll('#kcBody .kcdt').forEach(e => { e.textContent = kcDate(); });
-  const m = document.querySelector('#kcBody .kcmin'); if (m) m.innerHTML = KC.kind === 'chg' ? kcChkChg() : kcCheck();
+  const m = document.querySelector('#kcBody .kcmin:not(.kcm0)'); if (m) m.innerHTML = KC.kind === 'chg' ? kcChkChg() : kcCheck();
   const req = KC.kind === 'chg' ? KC_REQ_CHG : KC_REQ[KC.kind];
   document.querySelectorAll('#kcBody .kci').forEach(e => {
     if (e.classList.contains('kcday')) return;
