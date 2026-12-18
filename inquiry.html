@@ -898,6 +898,69 @@ async function rowsOk(q) {
     r.error = { message: '서버에서 바뀐 줄이 없습니다. 다른 곳에서 이미 바뀌었거나 로그인이 끊겼을 수 있습니다. 새로고침(F5) 뒤 다시 확인해 주세요.' };
   return r;
 }
+// 평가 저장이 막히면 까닭을 가운데 창으로 크게 알린다 (2026-12-18 · 206번 — 「저장 전」에 머물고 까닭은 작은 상자에만 나왔음)
+//   출근 요일 · 시각 때문이면 그 창에서 「이날만 나오는 날」을 넣고 바로 다시 저장한다
+function evAsk(title, text, yes) {
+  return new Promise(done => {
+    const old = document.getElementById('evAskBox'); if (old) old.remove();
+    const w = document.createElement('div');
+    w.id = 'evAskBox';
+    w.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(47,41,38,.45);display:flex;align-items:center;justify-content:center;padding:16px;';
+    const btn = 'width:auto;margin:0;padding:11px 18px;border-radius:9px;font-size:15px;font-weight:bold;cursor:pointer;';
+    w.innerHTML = '<div role="alertdialog" aria-modal="true" style="background:#fff;border-radius:14px;max-width:460px;width:100%;max-height:85vh;overflow:auto;box-shadow:0 12px 40px rgba(0,0,0,.25);">'
+      + '<div class="eat" style="background:#FCEFEA;border-bottom:2px solid #D8684A;padding:14px 18px;font-size:17px;font-weight:bold;color:#8f3a22;"></div>'
+      + '<div class="eab" style="padding:16px 18px;font-size:15px;line-height:1.75;color:#2F2926;white-space:pre-line;"></div>'
+      + '<div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;padding:0 18px 18px;">'
+      + '<button type="button" class="ean" style="' + btn + 'background:#fff;color:#2F2926;border:1px solid #d9d2ca;">닫기</button>'
+      + (yes ? '<button type="button" class="eay" style="' + btn + 'background:#B07A4A;color:#fff;border:1px solid #B07A4A;"></button>' : '')
+      + '</div></div>';
+    w.querySelector('.eat').textContent = title;
+    w.querySelector('.eab').textContent = text;
+    const end = v => { w.remove(); done(v); };
+    w.querySelector('.ean').onclick = () => end(false);
+    if (yes) { w.querySelector('.eay').textContent = yes; w.querySelector('.eay').onclick = () => end(true); }
+    document.body.appendChild(w);
+    w.querySelector(yes ? '.eay' : '.ean').focus();
+  });
+}
+// 평가 저장 한 곳 — row 는 저장할 줄 · run 은 실제로 저장하는 일 (막히면 나오는 날을 넣고 한 번 더 부른다)
+async function evTry(row, run) {
+  const r = await run();
+  if (!r.error) return r;
+  const why = String(r.error.message || '');
+  const hm = String(row.eval_time || '').slice(0, 5), th = Number(row.therapist_id);
+  if (!/출근하지 않는/.test(why) || !row.eval_date || !hm || !th) {
+    await evAsk('평가를 저장하지 못했습니다', why + '\n\n적은 내용은 아직 서버에 없습니다. 고친 뒤 다시 저장해 주세요.');
+    return r;
+  }
+  const t = THRS.find(x => x.id === th);
+  const wd = ['일','월','화','수','목','금','토'][new Date(row.eval_date + 'T00:00:00').getDay()];
+  const when = Number(row.eval_date.slice(5, 7)) + '월 ' + Number(row.eval_date.slice(8, 10)) + '일(' + wd + ') ' + evH12(hm);
+  const go = await evAsk('평가를 저장하지 못했습니다',
+    (t ? t.name : th + '번') + ' 선생님은 ' + when + '에 출근하지 않는 것으로 되어 있습니다.\n\n'
+    + '선생님이 이 시간에 평가를 하시는 것이 맞으면 아래 단추를 눌러 주세요. 그날 그 시간만 「나오는 날」로 넣고 평가를 저장합니다.\n\n'
+    + '날짜나 시각을 잘못 골랐으면 「닫기」를 누르고 고쳐 주세요.', '이날만 나오는 날로 넣고 저장');
+  if (!go) return r;
+  // 평가 40분만 연다 — 그날 끝까지 열면 학부모 보강 요청 자리로도 보이므로
+  const m = Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5)) + 40;
+  const en = String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+  const of = await sb.from('nl_offdays').insert({ off_date: row.eval_date, kind: '추가근무', therapist_id: th,
+    start_time: hm + ':00', end_time: en + ':00', reason: '평가' }).select('id');
+  if (of.error || !(of.data && of.data.length)) {
+    const em = of.error ? String(of.error.message || '') : '서버에 들어간 줄이 없습니다 (권한 확인)';
+    await evAsk('나오는 날을 넣지 못했습니다', (/duplicate/.test(em)
+      ? '그날 그 선생님의 「나오는 날」이 이미 있는데 시각이 이 평가와 맞지 않습니다.\n시간표 → 휴무 관리 → 「나오는 날」에서 고쳐 주세요.' : em)
+      + '\n\n평가는 저장되지 않았습니다.');
+    return r;
+  }
+  const r2 = await run();
+  if (r2.error) {
+    // 그래도 막히면(다른 수업과 겹침 등) 방금 넣은 나오는 날은 되돌린다
+    await sb.from('nl_offdays').delete().eq('id', of.data[0].id);
+    await evAsk('평가를 저장하지 못했습니다', String(r2.error.message || '') + '\n\n방금 넣은 「나오는 날」은 되돌렸습니다.');
+  }
+  return r2;
+}
 const URL_ = 'https://mrezaqgfyvgdtukzkidb.supabase.co';
 const KEY_ = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1yZXphcWdmeXZnZHR1a3praWRiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE3MjMxNjEsImV4cCI6MjA5NzI5OTE2MX0.xNWlRG9XajOg4cE6SgeVne8kFiO8ZiQCatJHRymT6nc';
 
@@ -2294,10 +2357,9 @@ $('saveDet').onclick = async () => {
       };
       const eid = b.dataset.id;
       let res;
-      if (eid) res = await sb.from('nl_evaluations')
-                       .update(row).eq('id', Number(eid)).select().single();
-      else     res = await sb.from('nl_evaluations')
-                       .insert(row).select().single();
+      res = await evTry(row, () => eid
+        ? sb.from('nl_evaluations').update(row).eq('id', Number(eid)).select().single()
+        : sb.from('nl_evaluations').insert(row).select().single());
       if (res.error) { evErr = res.error.message; break; }
       evN++;
       if (eid) {
@@ -2659,8 +2721,8 @@ function wireSt(box, pre, live) {
       hid.value = v; paint(v);
       const eid = live ? box.dataset.id : '';
       if (!eid) return;
-      const { data, error } = await sb.from('nl_evaluations')
-        .update({ status: v }).eq('id', Number(eid)).select().single();
+      const { data, error } = await evTry(Object.assign({}, EVALS.find(x => x.id === Number(eid)) || {}, { status: v }),
+        () => sb.from('nl_evaluations').update({ status: v }).eq('id', Number(eid)).select().single());
       if (error) {
         hid.value = old; paint(old);
         showBox('msgD', '❌ 평가 상태를 저장하지 못했습니다.\n' + error.message, false);
@@ -3960,8 +4022,9 @@ $('evSave').onclick = async () => {
   $('evSave').disabled = true;
   try {
     let res;
-    if (evEditId) res = await rowsOk(sb.from('nl_evaluations').update(row).eq('id', evEditId).select('id'));
-    else          res = await sb.from('nl_evaluations').insert(row);
+    res = await evTry(row, () => evEditId
+      ? rowsOk(sb.from('nl_evaluations').update(row).eq('id', evEditId).select('id'))
+      : sb.from('nl_evaluations').insert(row));
     if (res.error) throw res.error;
 
     const { data } = await sb.from('nl_evaluations').select('*');
@@ -4436,9 +4499,11 @@ $('saveNew').onclick = async () => {
           card_no:      b.querySelector('.nv_card').value.trim() || null
         };
       });
-      const ev = await sb.from('nl_evaluations').insert(evList).select();
-      if (ev.error) evErr = ev.error.message;
-      else { evN = (ev.data || []).length; EVALS = EVALS.concat(ev.data || []); }
+      for (const er of evList) {   // 한 줄씩 — 막힌 줄만 까닭을 묻는다 (2026-12-18)
+        const ev = await evTry(er, () => sb.from('nl_evaluations').insert(er).select());
+        if (ev.error) evErr += (evErr ? '\n' : '') + er.eval_date + ' — ' + ev.error.message;
+        else { evN += (ev.data || []).length; EVALS = EVALS.concat(ev.data || []); }
+      }
     }
 
     // (4) 콘텐츠 주제 (2026-11-15) — 비우면 저장 안 함 · 실패해도 등록은 그대로
@@ -4457,7 +4522,7 @@ $('saveNew').onclick = async () => {
     showBox('msgA', '✅ 등록했습니다.\n아동 ' + esc(kid.name) + ' (' + cid + '번 · '
       + (kid.manager_no || '') + ')' + (useKid ? ' — 이미 등록된 아동' : '') + '\n문의 ' + data.id + '번'
       + (evN ? '\n평가 ' + evN + '건' : '')
-      + (evErr ? '\n⚠️ 평가는 넣지 못했습니다: ' + evErr : '')
+      + (evErr ? '\n⚠️ 넣지 못한 평가가 있습니다. 아래 목록에서 이 아동을 「열기」 해서 다시 넣어 주세요.\n' + evErr : '')
       + (ctRes ? '\n' + (ctRes.charAt(0) === '⚠' ? ctRes : '콘텐츠 주제 ' + ctRes) : ''), true);
     $('nvRows').innerHTML = ''; nvEnsureOne();
     ['a_channel','a_kw','a_contact','a_area','a_day','a_time','a_action','a_memo',
