@@ -710,6 +710,7 @@ let WORKWD = {};   // 선생님 -> 정규 출근 요일 Set (주유비)
 let XWORK  = {};   // '선생님|날짜' -> 나오는 날 (공휴일 대신 출근 · 주유비 인정)
 let FUTPRE = [];   // 다음 달 몫을 이 달에 미리 한 줄 (선보강 · 주유비 날짜용 · 2026-10-03)
 let HASPART = {};   // 쪼갠 조각이 딸린 원래 줄 { 줄번호: 조각 분의 합 }
+let LEFTEV = [];  // 날이 지났는데 아직 「예정」인 평가 · 체험 · 추가 (2026-12-18 · 완료만 셈하므로 빠진 것을 알린다)
 let EVALS = [];   // 그 달 평가
 let TRIALS = [];  // 그 달 체험 수업 — 완료만. 정규 1회처럼 센다 (2026-09-16)
 let mon = '', thId = 0;
@@ -1066,6 +1067,14 @@ function calc(){
     $('warnBox').style.display = 'block';
     $('warnBox').innerHTML = '<b>그룹 수업이 있는데 이 선생님의 「그룹 1인당」 단가가 비어 있습니다.</b> '
       + '위 「지급 단가 넣기」에서 넣어 주세요. (지금은 그룹 수업이 0원으로 셈됨)';
+  }
+  const _lf = LEFTEV.filter(x => Number(x.th) === Number(thId));
+  if (_lf.length) {
+    const was = $('warnBox').style.display === 'block' ? $('warnBox').innerHTML + '<br>' : '';
+    $('warnBox').style.display = 'block';
+    $('warnBox').innerHTML = was + '<b>날이 지났는데 아직 「예정」이라 셈에서 빠진 것 — '
+      + _lf.map(x => x.cid + '번 ' + Number(String(x.d).slice(5, 7)) + '/' + Number(String(x.d).slice(8, 10)) + ' ' + x.k).join(' · ') + '</b> '
+      + '하셨으면 신규 아동 관리에서 「완료」, 안 하셨으면 「취소」로 바꿔 주세요.';
   }
   if (AREAMISS.length) {
     const was = $('warnBox').style.display === 'block' ? $('warnBox').innerHTML + '<br>' : '';
@@ -1504,6 +1513,10 @@ async function loadEvals(){
     .gte('eval_date', mon + '-01').lte('eval_date', monEnd(mon))
     .order('eval_date');
   EVALS = (data || []).filter(e => e.status === '완료');
+  const _d = new Date();
+  const _td = _d.getFullYear() + '-' + String(_d.getMonth() + 1).padStart(2, '0') + '-' + String(_d.getDate()).padStart(2, '0');
+  LEFTEV = (data || []).filter(e => e.status !== '완료' && e.status !== '취소' && String(e.eval_date) < _td)
+    .map(e => ({ th: e.therapist_id, cid: e.child_id, d: e.eval_date, k: '평가' }));
 
   // 체험 수업 — 그 달에 체험한 날 · 「완료」만 (2026-09-16)
   TRIALS = [];
@@ -1513,6 +1526,8 @@ async function loadEvals(){
       .gte('lesson_date', mon + '-01').lte('lesson_date', monEnd(mon))
       .order('lesson_date');
     TRIALS = (tl || []).filter(t => t.status === '완료');
+    LEFTEV = LEFTEV.concat((tl || []).filter(t => t.status !== '완료' && t.status !== '취소' && String(t.lesson_date) < _td)
+      .map(t => ({ th: t.therapist_id, cid: t.child_id, d: t.lesson_date, k: t.kind === '추가' ? '추가 수업' : '체험' })));
   } catch (e) { TRIALS = []; }
 
   // 5:5 정산용 — 그 달 · 지난달 납부 줄 · 학부모 수업료 (2026-10-28)

@@ -4034,13 +4034,12 @@ async function releaseNoMakeup(childId, box, only) {
   return '\n「보강 없음」 ' + free.length + '건을 풀었습니다.';
 }
 
-// 평가비를 받았으면 평가 관리 쪽 상태도 「완료」로 바꾼다
-// (금액이 0원이면 안 바꾼다)
+// 평가비를 저장하면 평가 줄에도 납부일을 채운다 (금액이 0원이면 안 바꾼다)
+//   「완료」는 평가 날이 오늘이거나 지난 것만 (2026-12-18 은정님) — 체험 수업과 같은 규칙
+//   전에는 앞날 평가도 저장하는 순간 완료가 되어, 하지 않은 평가가 수수료에 셀 수 있었다
 async function markEvalPaid(childId, rows){
   const ev = rows.find(r => Number(r.support_type_id) === 9);
-  if (!ev) return '\n(평가비 줄이 없어 평가 상태는 그대로)';
-  if (!ev.amount || Number(ev.amount) <= 0)
-    return '\n(평가비가 0원이라 평가 상태는 그대로)';
+  if (!ev || !ev.amount || Number(ev.amount) <= 0) return '';
   try {
     const { data, error } = await sb.from('nl_evaluations')
       .select('id, status, eval_date, paid_on')
@@ -4048,19 +4047,20 @@ async function markEvalPaid(childId, rows){
       .gte('eval_date', LOADED_MK + '-01')
       .lte('eval_date', monEndDay(LOADED_MK));
     if (error) return '\n⚠️ 평가를 읽지 못했습니다. ' + error.message;
-    if (!data || !data.length)
-      return '\n(' + LOADED_MK + ' 에 잡힌 평가가 없어 상태는 그대로)';
-    // 상태가 아직 완료가 아니거나, 완료인데 납부일이 비어 있으면 손본다
-    const todo = data.filter(v => v.status !== '취소'
-                    && (v.status !== '완료' || !v.paid_on));
-    if (!todo.length) return '\n(평가가 이미 완료·취소라 그대로)';
-    const upd = { status: '완료' };
-    if (ev.paid_on) upd.paid_on = ev.paid_on;      // 납부일도 함께 채운다
-    const { error: e2 } = await sb.from('nl_evaluations')
-      .update(upd).in('id', todo.map(v => v.id));
-    if (e2) return '\n⚠️ 평가 상태는 바꾸지 못했습니다. ' + e2.message;
-    return '\n평가 ' + todo.length + '건을 「완료」로 바꿨습니다.'
-      + (ev.paid_on ? ' (납부일 ' + ev.paid_on + ')' : '');
+    const d = new Date();
+    const td = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0')
+             + '-' + String(d.getDate()).padStart(2, '0');
+    let nDone = 0;
+    for (const v of (data || [])) {
+      if (v.status === '취소') continue;
+      const upd = {};
+      if (ev.paid_on && !v.paid_on) upd.paid_on = ev.paid_on;
+      if (v.status !== '완료' && String(v.eval_date) <= td) { upd.status = '완료'; nDone++; }
+      if (!Object.keys(upd).length) continue;
+      const { error: e2 } = await rowsOk(sb.from('nl_evaluations').update(upd).eq('id', v.id).select('id'));
+      if (e2) return '\n⚠️ 평가 상태는 바꾸지 못했습니다. ' + e2.message;
+    }
+    return nDone ? '\n평가 ' + nDone + '건을 「완료」로 바꿨습니다.' : '';
   } catch (e) { return '\n⚠️ 평가 처리 중 문제. ' + (e.message || e); }
 }
 
