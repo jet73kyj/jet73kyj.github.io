@@ -161,7 +161,7 @@ const KEY_ = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZ
 const sb = window.supabase.createClient(URL_, KEY_, { auth: { storage: nlStore, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
 const $ = id => document.getElementById(id);
 const CAN_SEE = [8, 19];
-const FORMS = [['meet', '정기회의 결과보고서', 'C3.2 · 분기 1회'], ['moni', '모니터링 결과보고서', 'C3.3 · 2 · 4분기', [2, 4]], ['edu', '교육 결과보고서', 'A1 · C3.4 · 1분기(2월 정리)', [1]], ['emo', '정서·사회성 정리', 'D4.1 · 4분기', [4]], ['emer', '비상연락체계', 'A1.3 · 1분기 (직원 저절로)', [1]], ['safe', '안전교육 명단', 'A1.3 · 1분기 · 참석 90%', [1]], ['shr', '인권교육 명단', 'C3.4 · 1분기 · 참석 80%', [1]], ['srule', '규정 공유 교육 결과보고서', 'A1.1 ⑩ · 1분기 · 해마다 1회 이상 · 서명 · 사진', [1]], ['sjob', '직무교육 10시간 이상', 'B2.2 · 1분기 · 1인 10시간 · 법정의무교육 제외', [1]], ['ssup', '교육 명단', '1분기 · 치료지원 치료사 모두 · 7과목', [1], '치료지원'], ['sdev', '교육 명단', '1분기 · 발달재활 치료사 모두 · 7과목', [1], '발달재활'], ['slaw', '교육 명단', '1분기 · 모든 근무자 · 4과목', [1], '법정의무'], ['ledger', '고충·불만 처리 대장', 'B1.2 · C3.1 · 4분기 (1년 전체)', [4]], ['plck', '계획 점검', 'C2.1 · 4분기 (1년 전체)', [4]], ['endck', '서비스 종결 점검', 'C3.5 · 4분기 (1년 전체)', [4]], ['duty', '업무분장표', 'A1.1 별지 · 4분기 (직원 저절로)', [4]], ['acct', '결산서 게시', 'A1.2 회계관리 · 4분기 · 그해 결산서 12/31까지 작성 → 다음 해 1월 게시 · 사진 보관', [4], '1월'], ['health', '건강진단서 명단', 'B1.1 ⑤ · 3 · 4분기 · 모든 제공인력 2년에 1회 · 진단서 사진', [3, 4]], ['labor', '노무관리 점검', 'B1.1 · 4분기 · 계약 · 지급 · 4대보험 · 퇴직금 · 건강', [4]], ['payslip', '급여명세서 목록', 'B1.1 ② · 4분기 · 세무사 급여대장으로 치료사 임금 · 사업소득 명세서 인쇄', [4]], ['contract', '계약서', 'B1.1 ① · 계약서 한 번 (기간 정함 없음) · 단가가 바뀐 달에 변경계약서', [1, 2, 3, 4]], ['ckids', '이용 계약서 점검', 'C2.2 · C3.4 ② · 4분기 · 그해 바우처 결제 아동마다 계약서(22) · 동의서(23) · 계획서 첨부 · 서명', [4]], ['certs', '졸업 · 재직 · 경력증명서', 'B2.3 · 평가 기간 끝 해(짝수 해) 4분기 · 2년에 한 번 재직 · 경력증명서 발급', [4]], ['bplan', '사업(운영)계획서', 'C1.1 ① ③ · 1분기 · 양식 17호 · 지난해 사업평가 환류 저절로', [1]], ['info', '서비스 정보게시', 'C1.2 · 4분기 · 안내자료(종이) + 블로그 · 필수항목 6개 (기관명 · 사업명 · 대상 · 내용 · 연락처 · 비용)', [4]], ['onsite', '현장평가 당일 점검', 'C3.4 · A1.2 · E1 · 평가 날 아침 · 컴퓨터 잠금 · 사물함 잠금 · 통장 · 결산서 게시 · 기관장 인터뷰', [1, 2, 3, 4]], ['bizev', '사업평가 결과보고서', 'C1.1 ② · 4분기 · 해마다 · 양식 18호 · 저장하면 정기회의 안건으로', [4]], ['cover', '서류 표지', 'E1.2 · 4분기 · 배점표 차례 · 바인더 앞장 표지 · 연도 바꿔 인쇄', [4]]];
+const FORMS = [['meet', '정기회의 결과보고서', 'C3.2 · 분기 1회'], ['moni', '모니터링 결과보고서', 'C3.3 · 2 · 4분기', [2, 4]], ['edu', '교육 결과보고서', 'A1 · C3.4 · 1분기(2월 정리)', [1]], ['emo', '정서·사회성 정리', 'D4.1 · 4분기', [4]], ['emer', '비상연락체계', 'A1.3 · 1분기 (직원 저절로)', [1]], ['safe', '안전교육 명단', 'A1.3 · 1분기 · 참석 90%', [1]], ['shr', '인권교육 명단', 'C3.4 · 1분기 · 참석 80%', [1]], ['srule', '규정 공유 교육 결과보고서', 'A1.1 ⑩ · 1분기 · 해마다 1회 이상 · 서명 · 사진', [1]], ['bhv', '부당행위 대응 교육 (선생님 보호)', 'B1.2 ④ · 1분기 · 교육 결과보고서 · 서명 · 사진 · 보호자 안내', [1]], ['sjob', '직무교육 10시간 이상', 'B2.2 · 1분기 · 1인 10시간 · 법정의무교육 제외', [1]], ['ssup', '교육 명단', '1분기 · 치료지원 치료사 모두 · 7과목', [1], '치료지원'], ['sdev', '교육 명단', '1분기 · 발달재활 치료사 모두 · 7과목', [1], '발달재활'], ['slaw', '교육 명단', '1분기 · 모든 근무자 · 4과목', [1], '법정의무'], ['ledger', '고충·불만 처리 대장', 'B1.2 · C3.1 · 4분기 (1년 전체)', [4]], ['plck', '계획 점검', 'C2.1 · 4분기 (1년 전체)', [4]], ['endck', '서비스 종결 점검', 'C3.5 · 4분기 (1년 전체)', [4]], ['duty', '업무분장표', 'A1.1 별지 · 4분기 (직원 저절로)', [4]], ['acct', '결산서 게시', 'A1.2 회계관리 · 4분기 · 그해 결산서 12/31까지 작성 → 다음 해 1월 게시 · 사진 보관', [4], '1월'], ['health', '건강진단서 명단', 'B1.1 ⑤ · 3 · 4분기 · 모든 제공인력 2년에 1회 · 진단서 사진', [3, 4]], ['labor', '노무관리 점검', 'B1.1 · 4분기 · 계약 · 지급 · 4대보험 · 퇴직금 · 건강', [4]], ['payslip', '급여명세서 목록', 'B1.1 ② · 4분기 · 세무사 급여대장으로 치료사 임금 · 사업소득 명세서 인쇄', [4]], ['contract', '계약서', 'B1.1 ① · 계약서 한 번 (기간 정함 없음) · 단가가 바뀐 달에 변경계약서', [1, 2, 3, 4]], ['ckids', '이용 계약서 점검', 'C2.2 · C3.4 ② · 4분기 · 그해 바우처 결제 아동마다 계약서(22) · 동의서(23) · 계획서 첨부 · 서명', [4]], ['certs', '졸업 · 재직 · 경력증명서', 'B2.3 · 평가 기간 끝 해(짝수 해) 4분기 · 2년에 한 번 재직 · 경력증명서 발급', [4]], ['bplan', '사업(운영)계획서', 'C1.1 ① ③ · 1분기 · 양식 17호 · 지난해 사업평가 환류 저절로', [1]], ['info', '서비스 정보게시', 'C1.2 · 4분기 · 안내자료(종이) + 블로그 · 필수항목 6개 (기관명 · 사업명 · 대상 · 내용 · 연락처 · 비용)', [4]], ['onsite', '현장평가 당일 점검', 'C3.4 · A1.2 · E1 · 평가 날 아침 · 컴퓨터 잠금 · 사물함 잠금 · 통장 · 결산서 게시 · 기관장 인터뷰', [1, 2, 3, 4]], ['bizev', '사업평가 결과보고서', 'C1.1 ② · 4분기 · 해마다 · 양식 18호 · 저장하면 정기회의 안건으로', [4]], ['cover', '서류 표지', 'E1.2 · 4분기 · 배점표 차례 · 바인더 앞장 표지 · 연도 바꿔 인쇄', [4]]];
 const CATS = ['이용자 만족도', '민원사항', '사례공유', '서비스 운영', '교육·공지', '기타'];
 const WD = ['일', '월', '화', '수', '목', '금', '토'];
 let FORM = sessionStorage.getItem('nl_qe_form') || '';
@@ -207,6 +207,7 @@ function formState(k){
   if (k === 'certs') { if (!TASKS || TASKS.y !== Y) return { ok: false, t: '열어서 확인' }; const c = ctCount(); return { ok: c.n > 0 && c.got === c.n, t: c.got + ' / ' + c.n + '명' }; }
   if (k === 'bplan') { if (!BP || BP.y !== bpYear()) return { ok: false, t: '열어서 확인' }; return BP.row ? { ok: true, t: bpYear() + '년 저장됨' } : { ok: false, t: bpYear() + '년 작성 전' }; }
   if (k === 'info') { if (!TASKS || TASKS.y !== Y) return { ok: false, t: '열어서 확인' }; const d = INFO_ITEMS.filter(i => (TASKS.m[i[0]] || {}).done_on).length; return { ok: d === INFO_ITEMS.length, t: d + ' / ' + INFO_ITEMS.length }; }
+  if (k === 'bhv') { if (!TASKS || TASKS.y !== Y) return { ok: false, t: '열어서 확인' }; const d = BHV_ITEMS.filter(i => (TASKS.m[i[0]] || {}).done_on).length; return { ok: d === BHV_ITEMS.length, t: d + ' / ' + BHV_ITEMS.length }; }
   if (k === 'onsite') { if (!TASKS || TASKS.y !== Y) return { ok: false, t: '열어서 확인' }; const cs = osCodes(), d = cs.filter(c => (TASKS.m[c] || {}).done_on).length; return { ok: d === cs.length, t: d + ' / ' + cs.length }; }
   if (k === 'labor') { if (!LB || LB.y !== Y) return { ok: false, t: '열어서 확인' }; const c = lbCount(); return { ok: c.n > 0 && c.got === c.n, t: c.got + ' / ' + c.n + '명' }; }
   if (k === 'health') { if (!HL || HL.y !== Y) return { ok: false, t: '열어서 확인' }; const c = hlCount(); return { ok: c.n > 0 && c.got === c.n, t: c.got + ' / ' + c.n + '명' }; }
@@ -217,7 +218,7 @@ function formState(k){
 }
 function draw(){
   sessionStorage.setItem('nl_qe_form', FORM); sessionStorage.setItem('nl_qe_per', Y + '-' + Q);
-  const FS = FORMS.filter(f => (!f[3] || f[3].indexOf(Q) >= 0) && (f[0] !== 'certs' || Y % 2 === 0) && ((f[0] !== 'payslip' && f[0] !== 'contract') || ME_ID === 8));   // 급여명세서 · 계약서는 원장님만
+  const FS = FORMS.filter(f => (!f[3] || f[3].indexOf(Q) >= 0) && (f[0] !== 'certs' || Y % 2 === 0) && (f[0] !== 'bhv' || Y >= 2027) && ((f[0] !== 'payslip' && f[0] !== 'contract') || ME_ID === 8));   // 급여명세서 · 계약서는 원장님만
   if (FORM && FORM !== 'score' && !FS.some(f => f[0] === FORM)) { FORM = ''; SH = null; }
   if (FORM !== 'moni') MO = null;
   if (FORM !== 'srule' && typeof RS !== 'undefined' && RS) { RS.ed = null; RS.dirty = false; }
@@ -250,6 +251,7 @@ function draw(){
   else if (FORM === 'acct') drawAcct();
   else if (FORM === 'health') drawHealth();
   else if (FORM === 'labor') drawLabor();
+  else if (FORM === 'bhv') drawBhv();
   else if (FORM === 'onsite') drawOnsite();
   else if (FORM === 'info') drawInfo();
   else if (FORM === 'bplan') drawBp();
@@ -305,7 +307,7 @@ function bindCardFoot(){
 let CARD_PF = '';
 async function cardPrefetch(){
   const key = Y + '-' + Q; if (CARD_PF === key) { cardChips(); return; } CARD_PF = key;
-  const ks = FORMS.filter(f => (!f[3] || f[3].indexOf(Q) >= 0) && (f[0] !== 'certs' || Y % 2 === 0)).map(f => f[0]), y = Y;
+  const ks = FORMS.filter(f => (!f[3] || f[3].indexOf(Q) >= 0) && (f[0] !== 'certs' || Y % 2 === 0) && (f[0] !== 'bhv' || Y >= 2027)).map(f => f[0]), y = Y;
   const job = [];
   const need = (f, cond) => { if (cond) job.push(Promise.resolve().then(f).catch(() => {})); };
   need(loadTasks, !TASKS || TASKS.y !== Y);
@@ -3095,6 +3097,49 @@ function printBp(){
   $('pr').innerHTML = h;
   const t = document.title; document.title = py + '년도 발달재활서비스 사업 운영 계획서';
   setTimeout(() => { window.print(); document.title = t; }, 200);
+}
+
+/* ---------- 부당행위 대응 교육 준비 목록 (B1.2 ④ 제공인력 인권보장 · 2027년부터 1분기 · 2026-12-18 은정님) ----------
+   체크 = nl_qe_tasks code bv_* (체크한 날) · 교육 내용은 정기회의 안건과 같은 글(RIGHTS_TEXT) · 안내문은 dev-contract.html */
+const BHV_ITEMS = [
+  ['bv_edu', '① 선생님 교육을 했다', '부당행위의 뜻 · 처리 절차 · 센터 지원을 설명합니다. 1분기 정기회의 날 함께 해도 되지만 보고서는 따로 한 장 둡니다'],
+  ['bv_sign', '② 교육 결과보고서에 참석자 서명을 받았다', '날짜 · 시각 · 장소 · 작성자를 적고, 참석한 분만 서명합니다'],
+  ['bv_photo', '③ 교육 사진을 보고서 뒤에 붙였다', '사진을 인쇄해 함께 묶습니다'],
+  ['bv_note', '④ 보호자께 인권존중 안내를 했다', '안내문 서명본, 또는 문자를 보낸 화면(날짜가 보이게)을 인쇄해 둡니다']];
+const BHV_SMS = '안녕하세요. 자라는나무 아동발달센터입니다.\n\n아이와 보호자, 그리고 아이를 만나는 선생님 모두가 존중받는 센터가 되도록 함께해 주세요.\n\n· 선생님께 폭언 · 폭행 · 성희롱 · 성폭력을 하지 않습니다.\n· 선생님 개인 연락처로 연락하지 않고 센터로 연락해 주세요.\n· 불편한 점이나 바라는 점은 센터에 말씀해 주세요. 바로 살피겠습니다.\n\n늘 믿고 함께해 주셔서 감사합니다.\n042-488-6011';
+async function drawBhv(){
+  const y = Y;
+  if (!TASKS || TASKS.y !== Y) { $('tb').innerHTML = '<div class="note">불러오는 중…</div>'; await loadTasks(); }
+  if (FORM !== 'bhv' || Y !== y) return;
+  cardChips();
+  $('tb').innerHTML = '<div class="stop"><span class="note">' + Y + '년 부당행위 대응 교육 · 보호자의 폭언 · 폭행 · 성희롱 등에서 선생님을 지키는 교육</span><button class="pri" id="bvpr">교육 결과보고서 인쇄</button><button id="bvsms">보호자 문자 복사</button><a href="dev-contract.html" target="_blank" rel="noopener">인권존중 안내문 열기 ↗</a><button id="fclose">닫기</button></div>'
+    + (TASKS.err ? '<div class="err">읽지 못했습니다. ' + esc(TASKS.err) + '</div>' : '')
+    + '<div class="sheet"><b style="font-size:15px">필요한 목록</b>' + BHV_ITEMS.map(d => { const r = TASKS.m[d[0]] || {};
+      return '<label style="display:flex;align-items:flex-start;gap:10px;padding:9px 0;border-bottom:1px solid #F3F0EC;cursor:pointer"><input type="checkbox" class="bvck" data-c="' + d[0] + '"' + (r.done_on ? ' checked' : '') + ' style="width:20px;height:20px;margin:1px 0 0"><span><span style="font-size:15px">' + d[1] + '</span>'
+        + (r.done_on ? ' <span style="color:#27500A;font-size:13px">· ✓ ' + esc(r.done_on) + '</span>' : ' <span style="color:#c62828;font-size:13px">· 아직</span>') + '<div class="note">' + d[2] + '</div></span></label>'; }).join('')
+    + '<div class="note" style="margin-top:10px">다 되면 서류 표지 「제공인력 인권보장」 뒤에 ②③④를 차례로 꽂습니다. 체크는 실제로 한 뒤에 해 주세요.</div></div>';
+  $('fclose').onclick = () => { FORM = ''; draw(); };
+  $('bvpr').onclick = printBhv;
+  $('bvsms').onclick = async () => { try { await navigator.clipboard.writeText(BHV_SMS); alert('보호자 문자를 복사했습니다.\n보낸 뒤에는 보낸 화면을 날짜가 보이게 인쇄해 두세요.'); } catch (e) { prompt('아래 글을 복사해 주세요', BHV_SMS); } };
+  document.querySelectorAll('.bvck').forEach(b => b.onchange = async () => {
+    b.disabled = true; const c = b.dataset.c, on = b.checked;
+    if (await ensureTask(c)) {
+      const { data, error } = await sb.from('nl_qe_tasks').update({ done_on: on ? TODAY : null, done_by: on ? ME_ID : null, updated_at: new Date().toISOString() }).eq('id', TASKS.m[c].id).select('id');
+      if (error || !data || !data.length) alert('저장하지 못했습니다.\n' + (error ? error.message : '권한을 확인해 주세요'));
+      await loadTasks(); }
+    drawBhv(); });
+}
+function printBhv(){
+  const att = safeRoster().filter(t => !(t.left && t.left <= TODAY) && !(t.hired && t.hired > TODAY)).map(t => ({ job: t.job, name: t.name }));
+  const body = RIGHTS_TEXT.content.split('\n').slice(1).filter(l => l.indexOf('2027년부터') < 0).join('\n');
+  prDoc('부당행위 대응 교육 결과보고서',
+    '<table class="mt2" style="margin-top:6px"><tr><th style="width:14%">교육명</th><td colspan="3">이용자(보호자) 부당행위 발생 시 처리절차 및 지원사항 교육</td></tr>'
+    + '<tr><th>일시</th><td>20　　.　　.　　.　　　:　　~　　:　　</td><th style="width:10%">장소</th><td style="width:24%"></td></tr>'
+    + '<tr><th>강사</th><td></td><th>참석</th><td>총　　　명</td></tr>'
+    + '<tr><th>교육 내용</th><td colspan="3" style="white-space:pre-wrap;font-size:9pt;line-height:1.3">' + esc(body) + '</td></tr>'
+    + '<tr><th>질의 · 의견</th><td colspan="3" style="height:10mm"></td></tr></table>'
+    + '<h3>참석자 명단 및 서명</h3><table class="mt2 pat">' + ATT_HEAD + attRows(att, 4) + '</table>'
+    + '<div style="font-size:9pt;margin-top:4px">[붙임] 교육 사진　　※ 참석하지 않은 분의 서명 칸은 비워 둡니다.</div>');
 }
 
 /* ---------- 서비스 정보게시 (C1.2 · 4분기 · 2026-12-16 은정님) ----------
