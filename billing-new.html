@@ -256,19 +256,8 @@
                  background:#e8f3ea; color:#2e7d32; border:1px solid #a9d6b3;
                  border-radius:6px; font-size:13px; font-weight:600; cursor:pointer; }
   .pay .ksave2.done { background:#2e7d32; color:#fff; border-color:#2e7d32; }
-  .later { margin-top:6px; }
   .r.tot .up { white-space:nowrap; }
   .evsep { border-top:2px solid #CECBF6; margin-top:12px; padding-top:8px; }
-  .later-r { display:flex; align-items:center; gap:6px; flex-wrap:wrap; padding:6px 8px; margin-top:4px;
-             background:#FFF6EC; border:1px solid #F0D9BF; border-radius:8px; font-size:13px; }
-  .later-r .lnm { flex:1 1 220px; color:#8a5a2b; font-weight:600; }
-  .later-r .llb { color:#8a8279; }
-  .later-r input { width:auto !important; margin:0 !important; }
-  .later-r .lsave { width:auto !important; margin:0 !important; padding:6px 12px; border:1px solid #E4E0DA;
-                    border-radius:8px; background:#fff; color:#4A433F; cursor:pointer; font-size:13px; }
-  .later-r .lsave.done { background:#2e7d32; color:#fff; border-color:#2e7d32; }
-  .later-r.evpays .evp { flex-basis:100%; display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
-  .later-r.evpays .evpn { flex:1 1 220px; color:#5b4a8a; }
   .pay .ksave2:disabled { background:#bbb; color:#fff; border-color:#bbb; }
   .kidfoot .ksave { background:#e8f3ea; color:#2e7d32; border:1px solid #a9d6b3; }
   .kidfoot .ksave.done { background:#2e7d32; color:#fff; border-color:#2e7d32; }
@@ -1126,7 +1115,7 @@ async function afterLogin(user) {
 
 async function load() {
   // 같은 달을 다시 불러오면 적어 둔 칸이 다시 들어가므로 바뀜 표시도 남긴다 (2026-09-15)
-  if ($('mk').value !== LOADED_MK) CHANGED = {};
+  if ($('mk').value !== LOADED_MK) { CHANGED = {}; TLINES = {}; }
   CALC = {};
   const mk = $('mk').value;
   if (!mk) { show($('msg2'), '달을 골라주세요.', false); return; }
@@ -1886,20 +1875,12 @@ function hasBill(childId) {
 //   「완납만」에 들어가던 일(79번 9월)을 막는다
 // 그 쪽(카드·계좌)에 저장된 줄이 있고 바꾼 칸이 없으면 처음부터 「✓ 저장됨」 (2026-09-17)
 //   전에는 늘 「저장 전」으로 그려, 확정해서 저장한 뒤 다시 그리면 저장 안 된 것처럼 보였다
-// 저장한 줄에 낸 날까지 다 있는가 — 낸 날이 비면 단추를 「저장 전」으로 둔다 (2026-11-12 은정님)
-//   [따로] 줄은 제 칸 단추가 따로 보이므로 뺀다
-function sidePaid(childId, side) {
-  const rs = Object.keys(SAVED[childId] || {}).map(k => SAVED[childId][k])
-    .filter(r => side === 'bank' ? Number(r.support_type_id) === 2 : (Number(r.support_type_id) !== 2 && !isLater(r)))
-    .filter(r => Number(r.amount) > 0);
-  return rs.length > 0 && rs.every(r => !!r.paid_on);
-}
 function sideSaved(childId, side) {
   const ch = CHANGED[childId];
   if (ch && ch[side]) return false;
   const ks = Object.keys(SAVED[childId] || {});
   if (side === 'bank') return ks.some(k => Number(k) === 2);
-  if (cardUnsaved(childId)) return false;
+  if (cardUnsaved(childId) || cardMore(childId)) return false;
   return ks.some(k => Number(k) !== 2);
 }
 // 카드 쪽에 금액은 있는데 저장 줄이 없는 줄이 있는가 (2026-11-06)
@@ -1909,67 +1890,16 @@ function cardUnsaved(childId) {
   const cal = CALC[childId], sv = SAVED[childId] || {};
   return !!(cal && cal.cardSts && cal.cardSts.some(st => !sv[st]));
 }
-// 따로 받을 수업 — 카드 쪽이 이미 납부완료(날짜 있음)인데 저장 줄이 없는 금액 줄 (2026-11-06 은정님)
-//   그 줄만 「받은 날 · 승인번호」 칸이 생기고, 비워 두면 미납으로 저장된다
-//   한 번 따로 저장한 줄은 메모 끝 [따로] 로 남아 다음에도 따로 보인다
-//   카드가 아직 미납이면 새 수업도 지금처럼 상자 날짜 하나로 함께 받는다
+// 저장한 카드 쪽 금액 합보다 지금 카드 합계가 큰가 (2026-11-26 · 167번 보강 차액)
+function cardMore(childId) {
+  const cal = CALC[childId], sv = SAVED[childId] || {};
+  const ks = Object.keys(sv).filter(k => Number(k) !== 2);
+  return !!(cal && ks.length && cal.card > ks.reduce((a, k) => a + (Number(sv[k].amount) || 0), 0));
+}
+// 옛 [따로] 표시 줄 — 2026-11-06 ~ 12-18 에는 「납부완료 뒤 신청」 주황 줄에 날짜를 따로 적었다
+//   받은 돈을 적는 자리가 두 곳(주황 줄 · 아래 받은 줄)이라, 아래에 적으면 미납으로 남았다 (49 · 199번)
+//   2026-12-18 은정님 — 적는 자리는 아래 「받은 줄」 하나. 새로 저장하면 [따로] 표시는 사라진다
 function isLater(p) { return !!(p && /\[따로\]/.test(String(p.memo || ''))); }
-function laterSts(childId, parts) {
-  const sv = SAVED[childId] || {};
-  const mainPaid = Object.keys(sv).some(k => Number(k) !== 2 && !isLater(sv[k]) && sv[k].paid_on);
-  // 평가비는 그 달 평가가 있으면 늘 「따로 받음」 칸을 둔다 (평가 날 받고 수업료는 나중에 · 2026-11-12 은정님)
-  const evNow = (EVMON[childId] || []).length > 0;
-  return parts.filter(p => Number(p.st) !== 2 && Number(p.amt) > 0)
-    .filter(p => Number(p.st) !== 9 || !evNow)   // 평가비는 카드결제 줄로 받음 (2026-11-27)
-    .filter(p => isLater(sv[p.st]) || (mainPaid && !sv[p.st]))
-    .map(p => ({ st: Number(p.st), amt: Number(p.amt) }));
-}
-function fillLater(box, childId, parts) {
-  const el = box.querySelector('.later'); if (!el) return;
-  const el9 = box.querySelector('.later9') || el;   // 평가비 칸은 평가비 줄 바로 아래 (2026-11-12)
-  const sv = SAVED[childId] || {};
-  const want = laterSts(childId, parts);
-  box.querySelectorAll('.later-r').forEach(r => { if (!want.some(w => String(w.st) === r.dataset.lst)) r.remove(); });
-  const evRows = EVMON[childId] || [];
-  want.forEach(w => {
-    const host = w.st === 9 ? el9 : el;
-    let r = box.querySelector('.later-r[data-lst="' + w.st + '"]');
-    // 평가가 있는 달 — 평가마다 받은 날 · 승인번호 (다른 날 받으면 따로 · 2026-11-27 은정님)
-    if (!r && w.st === 9 && evRows.length) {
-      r = document.createElement('div'); r.className = 'later-r evpays'; r.dataset.lst = 9;
-      const allPaid = evRows.every(v => v.paid_on);
-      r.innerHTML = '<span class="lnm">평가비 · 평가마다 받은 날 (비우면 미납)</span>'
-        + evRows.map(v => {
-            const d = v.eval_date ? Number(v.eval_date.slice(5, 7)) + '/' + Number(v.eval_date.slice(8, 10)) : '날짜 없음';
-            return '<div class="evp" data-evid="' + v.id + '">'
-              + '<span class="evpn">' + esc(d + ' ' + evItemName(v, ETYPES[v.eval_type_id] || '평가') + ' · ' + (Number(v.fee) || 0).toLocaleString() + '원') + '</span>'
-              + '<span class="llb">받은 날</span><input class="dt eday" type="date" value="' + esc(v.paid_on || '') + '">'
-              + '<input class="tx eno" type="text" placeholder="승인번호" value="' + esc(v.card_no || '') + '">'
-              + '</div>';
-          }).join('')
-        + '<button type="button" class="lsave' + (allPaid ? ' done' : '') + '" data-ttl="저장 전">' + (allPaid ? '\u2713 저장됨' : '저장 전') + '</button>';
-      host.appendChild(r);
-      return;
-    }
-    if (r && r.classList.contains('evpays')) return;
-    if (!r) {
-      const o = sv[w.st];
-      r = document.createElement('div'); r.className = 'later-r'; r.dataset.lst = w.st;
-      r.innerHTML = '<span class="lnm"></span>'
-        + '<span class="llb">받은 날</span><input class="dt lday" type="date" value="' + (o && o.paid_on ? o.paid_on : '') + '">'
-        // 승인번호는 그 줄이 낸 날이 있을 때만 (미납 줄에 상자 메모가 따라오지 않게)
-        + '<input class="tx lmemo" type="text" placeholder="승인번호" value="' + esc(o && o.paid_on ? memoOf(o, false) : '') + '">'
-        + '<button type="button" class="lsave' + (o && o.paid_on ? ' done' : '') + '" data-ttl="저장 전">' + (o && o.paid_on ? '\u2713 저장됨' : '저장 전') + '</button>';
-      host.appendChild(r);
-    }
-    r.dataset.amt = w.amt;
-    r.querySelector('.lnm').textContent = w.st === 9
-      ? '평가비 받은 날 · 비우면 위 수업료 받은 날과 같이'
-      : (TYPES[w.st] || ('지원유형 ' + w.st)) + ' ' + w.amt.toLocaleString() + '원 · 납부완료 뒤 신청';
-  });
-  el.style.display = want.some(w => w.st !== 9 || el9 === el) ? '' : 'none';
-  if (el9 !== el) el9.style.display = want.some(w => w.st === 9) ? '' : 'none';
-}
 
 // ── 카드 상자 여러 줄 받기 (2026-11-25 은정님) ─────────────────────────────
 //   첫 줄은 카드 · 납부일자 · 승인번호 · 납부 금액(처음엔 카드 합계) · 메모
@@ -1994,27 +1924,101 @@ function plRow(l, first) {
     + (first ? '' : '<button type="button" class="pdel" title="이 줄 빼기">✕</button>')
     + '</div>';
 }
-function payLinesHtml(childId, cp, cm) {
+let INITL  = {};   // 아동번호 -> 그릴 때의 받은 줄 (고쳤는지 견줌)
+let TLINES = {};   // 아동번호 -> 적어 두고 아직 저장 안 한 받은 줄 (찾기 · 걸러보기로 다시 그려도 남게 · 2026-12-18)
+const isBankMemo = p => /계좌입금|\[계좌확인\]/.test(String((p && p.memo) || ''));
+// 서버에 저장된 값으로 받은 줄을 만든다 (2026-12-18)
+//   여러 줄로 저장한 달은 그 줄 그대로. 옛 주황 줄([따로])에 날짜를 적어 받은 돈이 그 안에 없으면 한 줄로 더한다
+//   한 줄로 저장한 달인데 받은 날 · 승인번호가 다른 줄이 있으면 날짜마다 한 줄씩
+function savedLines(childId) {
+  const sv = SAVED[childId] || {};
+  const rows = Object.keys(sv).map(k => sv[k]).filter(r => Number(r.support_type_id) !== 2 && Number(r.amount) > 0);
+  const grp = list => {
+    const g = [];
+    const put = (r, m, ref, amt) => {
+      if (!(amt > 0)) return;
+      const o = g.find(x => x.paid_on === r.paid_on && x.ref === ref && x.method === m);
+      if (o) o.amount += amt;
+      else g.push({ method: m, paid_on: r.paid_on, ref: ref, amount: amt, memo: null });
+    };
+    list.forEach(r => {
+      // 한 줄을 카드와 계좌로 나눠 받은 것([계좌확인금액])은 두 줄로
+      const sp = String(r.memo || '').match(/\[계좌확인(\d+)\]/), bk = sp ? Math.min(Number(sp[1]), Number(r.amount)) : 0;
+      if (bk) put(r, '계좌', '', bk);
+      put(r, isBankMemo(r) ? '계좌' : '카드', memoOf(r, false), Number(r.amount) - bk);
+    });
+    return g.sort((a, b) => String(a.paid_on).localeCompare(String(b.paid_on)));
+  };
   const ls = (LINES[childId] || []).slice().sort((a, b) => a.seq - b.seq);
-  if (ls.length) return ls.map((l, i) => plRow(l, i === 0)).join('');
+  if (ls.length) {
+    const got = ls.filter(l => l.paid_on).reduce((a, l) => a + (Number(l.amount) || 0), 0);
+    const lt = rows.filter(r => isLater(r) && r.paid_on);
+    const la = lt.reduce((a, r) => a + Number(r.amount), 0);
+    const all = rows.reduce((a, r) => a + Number(r.amount), 0);
+    return (lt.length && got + la <= all ? ls.concat(grp(lt)) : ls).map((l, i) => Object.assign({}, l, { seq: i + 1 }));
+  }
+  if (isPre()) return [];
+  const g = grp(rows.filter(r => r.paid_on));
+  return g.length > 1 ? g.map((l, i) => Object.assign(l, { seq: i + 1 })) : [];
+}
+function payLinesHtml(childId, cp, cm) {
+  INITL[childId] = savedLines(childId);
+  const tl = TLINES[childId];
+  if (tl && tl.length && CHANGED[childId] && CHANGED[childId].card)
+    return tl.map((l, i) => plRow(Object.assign({}, l, { amount: l.auto || !l.amtTyped ? null : l.amount }), i === 0)).join('');
+  if (INITL[childId].length) return INITL[childId].map((l, i) => plRow(l, i === 0)).join('');
   // 이미 낸 달이면 첫 줄 금액 = 그때 저장한 카드 쪽 금액 합 (2026-11-26 은정님)
   //   전에는 늘 지금 카드 합계로 채워, 금액이 늘면 낸 금액이 저절로 바뀌어 보였다 (167번 보강 차액)
   //   이제 합계가 늘면 빨간 「미납 ○원」 → ＋ 추가 줄로 받은 것을 적는다
   let paidAmt = null;
   if (cp && cp.paid_on) {
     const sv = SAVED[childId] || {};
-    paidAmt = Object.keys(sv).filter(k => Number(k) !== 2 && !isLater(sv[k]) && sv[k].paid_on)
+    paidAmt = Object.keys(sv).filter(k => Number(k) !== 2 && sv[k].paid_on)
       .reduce((a, k) => a + (Number(sv[k].amount) || 0), 0) || null;
   }
   // 전에 한 줄로 저장한 달이 통째로 계좌였으면 첫 줄을 계좌로 (메모 「계좌입금」 · [계좌확인])
-  const wasBank = !!(cm && /계좌입금|\[계좌확인\]/.test(String(cm.memo || '')));
-  return plRow({ method: wasBank ? '계좌' : '카드', paid_on: cp ? cp.paid_on : '', ref: cm ? memoOf(cm, false) : '', amount: paidAmt, memo: '' }, true);
+  return plRow({ method: (isBankMemo(cm) || isBankMemo(cp)) ? '계좌' : '카드', paid_on: cp ? cp.paid_on : '', ref: cm ? memoOf(cm, false) : '', amount: paidAmt, memo: '' }, true);
 }
-// 카드 상자에서 받아야 할 돈 — 「따로 받을 수업」 줄은 뺀다
+// 카드 상자에서 받아야 할 돈 — 카드 쪽 금액 줄 모두 (2026-12-18 · 나중에 신청한 수업도 함께)
 function cardDueOf(box, parts) {
-  const lsts = Array.from(box.querySelectorAll('.later-r')).map(r => Number(r.dataset.lst));
-  return parts.filter(p => Number(p.st) !== 2 && Number(p.amt) > 0 && lsts.indexOf(Number(p.st)) < 0)
+  return parts.filter(p => Number(p.st) !== 2 && Number(p.amt) > 0)
     .reduce((a, p) => a + Number(p.amt), 0);
+}
+// 받은 줄을 수업 · 평가 · 체험 줄에 채운다 (2026-12-18 은정님 「적는 자리는 하나」)
+//   이미 낸 줄(금액이 안 늘어난 것)부터 → 낸 뒤 늘어난 줄 → 아직 안 낸 줄
+//   금액이 딱 맞는 받은 줄이 있으면 그것으로, 아니면 받은 날 차례로 채운다
+//   다 채워진 줄만 낸 날이 생긴다 → 차액만 미납으로 남고, 먼저 낸 줄의 날짜는 그대로
+function allocLines(childId, lines, parts) {
+  const sv = SAVED[childId] || {};
+  const pool = lines.filter(l => l.paid_on && l.amount > 0)
+    .slice().sort((a, b) => String(a.paid_on).localeCompare(String(b.paid_on)) || a.seq - b.seq)
+    .map(l => ({ l: l, left: l.amount }));
+  const rows = parts.filter(p => Number(p.st) !== 2 && Number(p.amt) > 0).map((p, i) => {
+    const o = sv[p.st], paid = !!(o && o.paid_on);
+    return { st: Number(p.st), amt: Number(p.amt), i: i, use: [], need: Number(p.amt),
+             pri: paid ? (Number(p.amt) <= Number(o.amount) ? 0 : 1) : 2, day0: paid ? String(o.paid_on) : '9' };
+  }).sort((a, b) => a.pri - b.pri || a.day0.localeCompare(b.day0) || a.i - b.i);
+  rows.forEach(r => {
+    const fit = pool.filter(x => x.left === x.l.amount && x.left === r.need);
+    const x = r.pri === 2 ? fit[fit.length - 1] : fit[0];
+    if (x) { r.use.push({ l: x.l, amt: r.need }); x.left = 0; r.need = 0; }
+  });
+  rows.forEach(r => pool.forEach(x => {
+    if (r.need <= 0 || x.left <= 0) return;
+    const t = Math.min(r.need, x.left);
+    r.use.push({ l: x.l, amt: t }); x.left -= t; r.need -= t;
+  }));
+  const out = {};
+  rows.forEach(r => {
+    const ok = r.need === 0;
+    const bank = r.use.filter(u => u.l.method === '계좌').reduce((a, u) => a + u.amt, 0);
+    const refs = r.use.filter(u => u.l.method !== '계좌' && u.l.ref).map(u => u.l.ref).filter((v, i, a) => a.indexOf(v) === i);
+    out[r.st] = { paid: ok, bank: bank,
+      day: ok ? r.use.map(u => u.l.paid_on).sort().slice(-1)[0] : null,
+      memo: refs.length ? refs.join(' / ') : (r.use.length && bank === r.amt ? '계좌입금' : '카드결제'),
+      mark: !ok || !bank ? '' : bank >= r.amt ? '[계좌확인]' : '[계좌확인' + bank + ']' };
+  });
+  return out;
 }
 function readLines(box) {
   return Array.from(box.querySelectorAll('.pay .pl')).map((el, i) => {
@@ -2049,23 +2053,28 @@ function syncPayLines(box, parts) {
   if (left > 0) { u.textContent = '미납 ' + left.toLocaleString() + '원'; u.className = 'punp red'; }
   else if (left < 0) { u.textContent = (-left).toLocaleString() + '원 더 받음'; u.className = 'punp over'; }
   else { u.textContent = '다 받음'; u.className = 'punp ok'; }
-  // 납부완료 뒤 신청한 수업(아래 따로 받는 줄) 중 날짜가 빈 것도 함께 적는다 (2026-12-17 · 49번 체험 35,000원이 「다 받음」으로 보임)
-  const lu = Array.from(box.querySelectorAll('.later-r:not(.evpays)')).filter(r => {
-    const d = r.querySelector('.lday'); return !(d && d.value) && Number(r.dataset.amt) > 0; });
-  if (lu.length) {
-    const t = lu.reduce((a, r) => a + Number(r.dataset.amt), 0);
-    u.textContent = (left > 0 ? u.textContent + ' · ' : '수업료 다 받음 · ') + '납부완료 뒤 신청 ' + t.toLocaleString() + '원 미납';
-    u.className = 'punp red';
+  // 받은 줄로는 다 냈는데 서버 줄은 아직 미납이면 알린다 — 저장해야 미납이 풀린다 (2026-12-18 · 49 · 199번)
+  if (!isPre()) {
+    const cid = Number(box.dataset.child), sv = SAVED[cid] || {}, al = allocLines(cid, ls, parts);
+    if (Object.keys(al).some(st => al[st].paid && !(sv[st] && sv[st].paid_on))) {
+      u.textContent += ' · 「카드 저장」을 눌러 주세요';
+      const kb = box.querySelector('.ksave2[data-only="card"]');
+      if (kb && kb.classList.contains('done')) { kb.classList.remove('done'); kb.textContent = kb.dataset.ttl || '카드 저장 전'; }
+    }
   }
 }
-// 저장할 때 — 여러 줄이면 그 달 카드 쪽 낸 날 · 승인번호 · 현금영수증 표시를 정한다
+// 저장할 때 — 받은 줄을 검사하고 줄마다 낸 날 · 승인번호 · 현금영수증 표시를 정한다
 function planLines(box, parts) {
   const ls = readLines(box);
   const due = cardDueOf(box, parts);
   const l1 = ls[0] || { amount: 0, auto: true };
   // 첫 줄이 계좌면 한 줄이어도 줄로 담는다 — 계좌 표시([계좌확인])가 붙어야 현금영수증이 계좌로 셈 (2026-12-01)
   const multi = ls.length > 1 || l1.method === '계좌' || (!l1.auto && l1.amtTyped && l1.amount !== due);
-  if (!multi) return { multi: false };
+  if (!multi) {
+    const one = allocLines(Number(box.dataset.child), [{ seq: 1, method: '카드', paid_on: l1.paid_on, ref: l1.ref, amount: due }], parts);
+    Object.keys(one).forEach(st => { one[st].memo = l1.ref || '카드결제'; });   // 안 받은 줄도 적은 승인번호는 남긴다 (전과 같음)
+    return { multi: false, alloc: one, zeroDay: l1.paid_on || null };
+  }
   const use = ls.filter((l, i) => i === 0 || l.amount > 0 || l.paid_on || l.ref || l.memo);
   for (const l of use) {
     // 첫 줄 금액이 저절로(카드 합계)이고 날짜가 비면 아직 안 받은 것 — 막지 않는다 (2026-12-01 · 첫 줄 계좌)
@@ -2073,23 +2082,10 @@ function planLines(box, parts) {
     if (l.paid_on && !(l.amount > 0)) return { err: l.seq + '번째 줄에 납부 금액을 적어 주세요.' };
   }
   const paidL = use.filter(l => l.paid_on && l.amount > 0);
-  const paid = paidL.reduce((a, l) => a + l.amount, 0);
-  const full = due > 0 && paid >= due;
-  const day = full ? paidL.map(l => l.paid_on).sort().slice(-1)[0] : '';
-  const refs = paidL.filter(l => l.method === '카드' && l.ref).map(l => l.ref);
-  let bankLeft = paidL.filter(l => l.method === '계좌').reduce((a, l) => a + l.amount, 0);
-  const marks = {};
-  const lsts = Array.from(box.querySelectorAll('.later-r')).map(r => Number(r.dataset.lst));
-  parts.filter(p => Number(p.st) !== 2 && Number(p.amt) > 0 && lsts.indexOf(Number(p.st)) < 0)
-    .slice().sort((a, b) => Number(b.amt) - Number(a.amt))
-    .forEach(p => {
-      if (bankLeft <= 0) return;
-      const take = Math.min(bankLeft, Number(p.amt));
-      marks[p.st] = take >= Number(p.amt) ? '[계좌확인]' : '[계좌확인' + take + ']';
-      bankLeft -= take;
-    });
-  return { multi: true, day, memo: refs.length ? refs.join(' / ') : (paidL.some(l => l.method === '카드') ? '카드결제' : '계좌입금'),
-           marks, lines: use.map((l, i) => ({ seq: i + 1, method: l.method, paid_on: l.paid_on || null,
+  const full = paidL.reduce((a, l) => a + l.amount, 0) >= due;
+  return { multi: true, alloc: allocLines(Number(box.dataset.child), use, parts),
+           zeroDay: full && paidL.length ? paidL.map(l => l.paid_on).sort().slice(-1)[0] : null,
+           lines: use.map((l, i) => ({ seq: i + 1, method: l.method, paid_on: l.paid_on || null,
              ref: l.ref || null, amount: l.amount || 0, memo: l.memo || null })) };
 }
 
@@ -2100,10 +2096,7 @@ function sideMissing(childId) {
   const ks = Object.keys(sv);
   const cardSaved = ks.some(k => Number(k) !== 2);
   const bankSaved = ks.some(k => Number(k) === 2);
-  // 낸 뒤 카드 금액이 늘었는가 — 저장한 카드 쪽 금액 합보다 지금 카드 합계가 크면 미납 (2026-11-26 · 167번 보강 차액)
-  const savedCard = ks.filter(k => Number(k) !== 2).reduce((a, k) => a + (Number(sv[k].amount) || 0), 0);
-  const cardMore = cardSaved && cal.card > savedCard;
-  return (cal.card > 0 && !cardSaved) || cardUnsaved(childId) || cardMore || (cal.bank > 0 && !bankSaved);
+  return (cal.card > 0 && !cardSaved) || cardUnsaved(childId) || cardMore(childId) || (cal.bank > 0 && !bankSaved);
 }
 
 function isUnpaid(childId) {
@@ -2164,13 +2157,16 @@ function typedEach(box, fn) {
 }
 
 function keepTyped() {
-  TYPED = {};
+  // 지금 화면에 없는 아동(찾기 · 걸러보기로 숨은)의 저장 안 한 칸은 그대로 들고 있는다 (2026-12-18)
+  const old = TYPED; TYPED = {};
+  Object.keys(old).forEach(k => { if (CHANGED[k]) TYPED[k] = old[k]; });
   document.querySelectorAll('#kids .kid').forEach(box => {
     const kid = box.dataset.child;
     if (!kid) return;
     const one = {};
     typedEach(box, (el, key) => { one[key] = el.value; });
     TYPED[kid] = one;
+    if (CHANGED[kid] && CHANGED[kid].card) TLINES[kid] = readLines(box); else delete TLINES[kid];
   });
 }
 
@@ -2212,14 +2208,7 @@ function drawAll() {
   else if (PAYFILTER === 'paid') list = list.filter(c => isPaid(c.id));
   else if (PAYFILTER === 'todo') list = list.filter(c => !isFixed(c.id));
 
-  // 단추에 인원수를 붙여 준다
-  const nUn = CHILDREN.filter(c => isUnpaid(c.id)).length;
-  const nPd = CHILDREN.filter(c => isPaid(c.id)).length;
-  const nTd = CHILDREN.filter(c => !isFixed(c.id)).length;
-  $('tabAll').textContent = '전체 ' + CHILDREN.length;
-  $('tabUn').textContent  = '미납만 ' + nUn;
-  $('tabPd').textContent  = '완납만 ' + nPd;
-  $('tabTodo').textContent = '예정만 ' + nTd;
+  tabCounts();
 
   $('empty').style.display = list.length ? 'none' : 'block';
   if (!list.length) {
@@ -2236,6 +2225,14 @@ function drawAll() {
   putTyped();
   list.forEach(c => calcKid(c.id));
   sumAll();
+}
+
+// 걸러보기 단추의 인원수
+function tabCounts() {
+  $('tabAll').textContent = '전체 ' + CHILDREN.length;
+  $('tabUn').textContent  = '미납만 ' + CHILDREN.filter(c => isUnpaid(c.id)).length;
+  $('tabPd').textContent  = '완납만 ' + CHILDREN.filter(c => isPaid(c.id)).length;
+  $('tabTodo').textContent = '예정만 ' + CHILDREN.filter(c => !isFixed(c.id)).length;
 }
 
 function dayOnly(v) { return Number(String(v || '').slice(8, 10)) || ''; }
@@ -2674,8 +2671,7 @@ function drawKid(c) {
     + '<span class="ap"></span><span class="ct"></span><span class="up"></span>'
     + '<span class="am"><input class="mn evamt" data-won type="text" inputmode="numeric" value="'
     + (evAmt ? evAmt.toLocaleString() : '') + '" placeholder="0"></span></div>'
-    + evalInfoHtml(evRows)
-    + '<div class="later later9" style="display:none"></div>';
+    + evalInfoHtml(evRows);
   if (!evSep) b += evHtml;
 
   // 체험 수업 — 저장한 줄이 없으면 그 달 체험 금액(합계)을 채운다 (2026-09-16)
@@ -2750,11 +2746,10 @@ function drawKid(c) {
     + '<span class="am lessontotal">0원</span></div>';
   else b += totHtml;
 
-  // 「따로 받을 수업」 줄([따로])은 상자 날짜 · 승인번호에서 뺀다 (2026-11-06)
   const cp = Object.keys(sv).map(k => sv[k])
-    .find(p => Number(p.support_type_id) !== 2 && !isLater(p) && p.paid_on);
+    .find(p => Number(p.support_type_id) !== 2 && p.paid_on);
   const cm = Object.keys(sv).map(k => sv[k])
-    .find(p => Number(p.support_type_id) !== 2 && !isLater(p) && memoOf(p, false));
+    .find(p => Number(p.support_type_id) !== 2 && memoOf(p, false));
   // 지난달 차액이 저절로 채워졌으면 저장 전으로 보인다 (2026-10-03)
   // 미납이어도 저장되면 「✓ 저장됨」 (2026-11-14 은정님 · 11/12 「낸 날까지 적어야 저장됨」 규칙을 바꿈)
   const cardDone = sideSaved(c.id, 'card') && !(CHANGED[c.id] && CHANGED[c.id].card);
@@ -2767,7 +2762,6 @@ function drawKid(c) {
     + esc(PAYNOTE[String(c.id)] || '') + '">'
     + '<button class="ksave2' + (cardDone ? ' done' : '') + '" type="button" data-only="card"'
     + ' data-ttl="카드 저장 전">' + (cardDone ? '\u2713 저장됨' : '카드 저장 전') + '</button></div></div>'
-    + '<div class="later"></div>'   // 납부완료 뒤 신청한 수업 — 그 줄만 날짜 · 승인번호 (calcKid 가 채움 · 2026-11-06)
     + (evSep ? '<div class="evsep">' + evHtml + '</div>' + totHtml : '')
     + '</div>';   // .cardbody 닫기
 
@@ -2863,7 +2857,7 @@ function memoOf(p, isBank) {
        .replace(/\s*\[평가유형\d+\]/g, '')
        .replace(/\s*\[따로\]/g, '')
        // 현금영수증 표시는 줄마다 따로 — 승인번호 칸에 안 보이고, 저장할 때 그 줄 것을 그대로 붙인다 (2026-11-25)
-       .replace(/\s*\[(계좌확인|카드확인)\d*\]/g, '').replace(/\s*\[카드로바꿈\]/g, '').trim();
+       .replace(/\s*\[(계좌확인|카드확인|현영확인)\d*\]/g, '').replace(/\s*\[카드로바꿈\]/g, '').trim();
   if (m === '카드결제' || m === '자동계산' || m === '화면입력' || m === '계좌입금') return '';
   return m;
 }
@@ -3308,11 +3302,10 @@ function calcKid(childId) {
         .filter(r => Number(r.amount) > 0 && Number(r.support_type_id) !== 2)
         .map(r => ({ st: Number(r.support_type_id), amt: Number(r.amount) }))
     : parts;
-  fillLater(box, childId, partsP);
   try { syncPayLines(box, partsP); } catch (e) { console.warn('납부 줄', e); }
   try { pvBuild(childId, box, parts); } catch (e) { console.warn('예정 미리보기', e); }
   // 저장 줄이 없는 카드 금액 줄이 있으면 「카드 저장 전」으로 (2026-11-06)
-  if (cardUnsaved(childId)) {
+  if (cardUnsaved(childId) || cardMore(childId)) {
     const kb = box.querySelector('.ksave2[data-only="card"]');
     if (kb && kb.classList.contains('done')) { kb.classList.remove('done'); kb.textContent = kb.dataset.ttl || '카드 저장 전'; }
   }
@@ -3491,7 +3484,8 @@ async function toggleFix(childId, btn) {
     const sv = SAVED[childId] || {};
     const ks = Object.keys(sv);
     const need = {
-      card: !!(ch && ch.card) || (cal.card > 0 && !ks.some(k => Number(k) !== 2)),
+      card: !!(ch && ch.card) || (cal.card > 0 && !ks.some(k => Number(k) !== 2))
+        || (!isPre() && (cardUnsaved(childId) || cardMore(childId))),   // 저장 뒤 늘어난 수업도 서버로 (2026-12-18)
       bank: !!(ch && ch.bank) || (cal.bank > 0 && !ks.some(k => Number(k) === 2))
     };
     for (const side of ['card', 'bank']) {
@@ -3598,10 +3592,9 @@ async function savePreMonth(childId, box, btn, only) {
 async function saveKid(childId, btn, only) {
   const box = document.querySelector('.kid[data-child="' + childId + '"]');
   const parts = JSON.parse(box.dataset.parts || '[]');
-  const cEl = box.querySelector('input[type=date].pday'),  cMemo = box.querySelector('.kmemo');
+  const cEl = box.querySelector('input[type=date].pday');
   const bEl = box.querySelector('input[type=date].bday'),  bMemo = box.querySelector('.bmemo');
-  let cardDay  = cEl ? cEl.value : '';
-  let cardMemo = cMemo ? cMemo.value.trim() : '';
+  const cardDay = cEl ? cEl.value : '';
   // 카드 상자 여러 줄 (2026-11-25)
   // 시스템 쓰기 전 달(2026-07 까지)은 장부에서 옮긴 금액을 지키고 날짜 · 승인번호 · 메모만 고친다 (2026-11-25)
   // 덜 적은 날짜(여덟 자리가 안 됨)가 있으면 저장하지 않는다 (2026-11-26)
@@ -3625,19 +3618,18 @@ async function saveKid(childId, btn, only) {
   if (PL.err) { alert(PL.err); return; }
   // 추가로 받은 줄의 낸 날이 첫 줄과 같으면 한 번 묻는다 (2026-12-17 · 49번 — 수업이 늘어난 54,000원을 안 받았는데 첫 줄 날짜로 적어 「다 받음」)
   if (PL.multi && PL.lines && PL.lines.length > 1) {
-    const d1 = PL.lines[0].paid_on, old = LINES[childId] || [];
+    const d1 = PL.lines[0].paid_on, old = INITL[childId] || [];
     const dup = PL.lines.slice(1).filter(l => l.paid_on && l.paid_on === d1
-      && !old.some(o => Number(o.seq) === Number(l.seq) && Number(o.amount) === Number(l.amount) && o.paid_on === l.paid_on));
+      && !old.some(o => Number(o.amount) === Number(l.amount) && o.paid_on === l.paid_on));
     if (dup.length && !confirm('추가로 받은 ' + dup.map(l => Number(l.amount).toLocaleString() + '원').join(' · ')
         + '의 납부일자가 첫 줄과 같은 ' + d1 + ' 입니다.\n\n'
         + '늘어난 수업 몫을 그날 실제로 따로 받으셨나요?\n'
         + '아직 안 받았으면 「취소」를 누르고 그 줄의 날짜를 비워 주세요 (미납으로 남습니다).')) return;
   }
-  if (PL.multi) { cardDay = PL.day; cardMemo = PL.memo; }
   // 받은 날짜를 그대로 두고 금액만 늘려 저장하면 「완납」이 된다 — 한 번 묻는다 (2026-12-17 · 점검 보고서 ①)
   if (!PL.multi && only !== 'bank' && cardDay) {
     const sv1 = SAVED[childId] || {};
-    const paidK = Object.keys(sv1).filter(k => Number(k) !== 2 && !isLater(sv1[k]) && sv1[k].paid_on);
+    const paidK = Object.keys(sv1).filter(k => Number(k) !== 2 && sv1[k].paid_on);
     const prevDay = paidK.map(k => sv1[k].paid_on).sort().slice(-1)[0];
     const savedAmt = paidK.reduce((a, k) => a + (Number(sv1[k].amount) || 0), 0);
     const dueNow = cardDueOf(box, parts);
@@ -3687,46 +3679,23 @@ async function saveKid(childId, btn, only) {
     && (!only || (only === 'bank' ? p.st === 2 : p.st !== 2))
   ).map(p => {
     const isBank = (p.st === 2);
-    let lr = isBank ? null : box.querySelector('.later-r[data-lst="' + p.st + '"]');
-    if (lr && lr.classList.contains('evpays')) {
-      // 평가마다 받은 날 — 모두 받았으면 가장 늦은 날, 하나라도 비면 미납
-      const eps = Array.from(lr.querySelectorAll('.evp')).map(e => ({
-        day: e.querySelector('input[type=date].eday').value, no: e.querySelector('.eno').value.trim() }));
-      const allD = eps.length && eps.every(x => x.day);
-      let memo2 = eps.filter(x => x.no).map(x => x.no).join(', ') || '카드결제';
-      const old = (SAVED[childId] || {})[9];
-      const tg = old && old.memo ? String(old.memo).match(/\[(계좌확인\d*|카드확인|카드로바꿈)\]/g) : null;
-      if (tg) memo2 += ' ' + tg.join(' ');
-      memo2 += ' [따로]';
-      const es = box.querySelector('.evsel');
-      if (es && es.value) memo2 += ' [평가유형' + es.value + ']';
-      const rv0 = box.querySelector('.rv'), rvn = rv0 ? numOf(rv0.value) : 0;
-      if (rvn > 0) memo2 += ' [리뷰' + rvn + ']';
-      const coE = box.querySelector('.corow[data-st="9"] .co');
-      const pd = allD ? eps.map(x => x.day).sort().slice(-1)[0] : null;
-      return { child_id: childId, support_type_id: 9, month_key: LOADED_MK, amount: p.amt,
-               carry_over: coE ? numOf(coE.value) : 0, is_paid: !!pd, paid_on: pd, memo: memo2 };
-    }
-    // 평가비 칸을 비워 두었고 전에 따로 저장한 적이 없으면 상자 날짜와 함께 받는다 (2026-11-12)
-    if (lr && p.st === 9 && !lr.querySelector('input[type=date].lday').value && !isLater((SAVED[childId] || {})[9])) lr = null;
-    const day  = isBank ? bankDay : lr ? lr.querySelector('input[type=date].lday').value : cardDay;
-    const lm = lr ? lr.querySelector('.lmemo').value.trim() : '';
-    const memo = isBank ? (bankMemo ? '계좌입금 ' + bankMemo : '계좌입금')
-                        : lr ? (lm || '카드결제') : (cardMemo || '카드결제');
+    const al = isBank ? null : (PL.alloc || {})[p.st];   // 0원 줄(발추 적용 없음 등)은 빈값
+    const day  = isBank ? bankDay : al ? al.day : PL.zeroDay;
+    const memo = isBank ? (bankMemo ? '계좌입금 ' + bankMemo : '계좌입금') : (al ? al.memo : '카드결제');
     // 승인번호 칸에 이미 붙어 있는 표시는 지우고 새로 붙인다
     // (안 그러면 저장할 때마다 [리뷰4]가 계속 쌓인다)
     let memo2 = String(memo)
-      .replace(/\s*\[(리뷰|회기|적용단가|요일줄단가|요일줄회기|발추치료사|발추방식|평가유형|본인부담|본인이월|환불|따로|계좌확인|카드확인|카드로바꿈)[^\]]*\]/g, '')
+      .replace(/\s*\[(리뷰|회기|적용단가|요일줄단가|요일줄회기|발추치료사|발추방식|평가유형|본인부담|본인이월|환불|따로|계좌확인|카드확인|현영확인|카드로바꿈)[^\]]*\]/g, '')
       .trim();
     // 현금영수증 표시([계좌확인] · [카드확인] · [계좌확인금액])는 그 줄에 저장돼 있던 것을 그대로 (2026-11-25)
-    if (PL.multi && !isBank && !lr) {
-      if (PL.marks[p.st]) memo2 += ' ' + PL.marks[p.st];
-    } else {
-      const old = (SAVED[childId] || {})[p.st];
-      const tg = old && old.memo ? String(old.memo).match(/\[(계좌확인\d*|카드확인|카드로바꿈)\]/g) : null;
-      if (tg) memo2 += ' ' + tg.join(' ');
+    const oldR = (SAVED[childId] || {})[p.st];
+    let tg = (oldR && oldR.memo ? String(oldR.memo).match(/\[(계좌확인\d*|카드확인|현영확인|카드로바꿈)\]/g) : null) || [];
+    if (PL.multi && al) {
+      // 여러 줄로 받은 달 — 계좌 몫은 받은 줄이 정한다 · 현영 · 카드 표시는 그대로
+      tg = tg.filter(t => !/계좌확인/.test(t) && !(al.mark && /카드/.test(t)));
+      if (al.mark) tg.unshift(al.mark);
     }
-    if (lr) memo2 += ' [따로]';
+    if (tg.length) memo2 += ' ' + tg.join(' ');
     {
       const rv0 = box.querySelector('.rv');
       const rvn = rv0 ? numOf(rv0.value) : 0;
@@ -3905,20 +3874,12 @@ async function saveKid(childId, btn, only) {
       + (noteDirty ? (noteNew ? ' · 특이사항 저장' : ' · 특이사항 지움') : '')
       + wkMsg + evMsg + nmMsg, true);
     if (/풀었습니다/.test(nmMsg)) setTimeout(() => load(), 900);   // 시간표 회수로 다시 그린다
-    delete TYPED[String(childId)];
+    delete TYPED[String(childId)]; delete TLINES[childId];
     if (CHANGED[childId]) {
       if (!only) delete CHANGED[childId];
       else { delete CHANGED[childId][only]; if (!Object.keys(CHANGED[childId]).length) delete CHANGED[childId]; }
     }
-    // 낸 날이 빈 줄이 있으면 「저장 전」으로 남긴다 — 「✓ 저장됨」은 받은 날까지 적은 때만 (2026-11-12)
-    const side = btn.classList.contains('lsave') ? 'later' : (only || 'all');
-    const lst = side === 'later' ? Number((btn.closest('.later-r') || {}).dataset && btn.closest('.later-r').dataset.lst) : 0;
-    const paidOk = side === 'later' ? !!((SAVED[childId] || {})[lst] && SAVED[childId][lst].paid_on)
-                 : side === 'all' ? (sidePaid(childId, 'card') || !Object.keys(SAVED[childId] || {}).some(k => Number(k) !== 2))
-                                    && (sidePaid(childId, 'bank') || !(SAVED[childId] || {})[2])
-                 : sidePaid(childId, side);
     // 미납이어도 저장되면 「✓ 저장됨」 (2026-11-14)
-    void paidOk;
     btn.removeAttribute('style');   // 「미납으로 저장됨」 주황을 지운다
     btn.textContent = '\u2713 저장됨';
     btn.classList.add('done');
@@ -3930,6 +3891,9 @@ async function saveKid(childId, btn, only) {
       }
     }
     btn.disabled = false;
+    // 저장한 값으로 미납 글 · 위쪽 미납 인원 · 걸러보기 숫자를 바로 다시 센다 (2026-12-18)
+    if (only !== 'bank') INITL[childId] = savedLines(childId);
+    calcKid(childId); sumAll(); tabCounts();
     setTimeout(() => { SAVING = false; }, 800);
   } catch (e) {
     show($('msg2'), '❌ 저장하지 못했습니다.\n' + e.message, false);
@@ -3982,29 +3946,6 @@ async function releaseNoMakeup(childId, box, only) {
 // 평가비를 받았으면 평가 관리 쪽 상태도 「완료」로 바꾼다
 // (금액이 0원이면 안 바꾼다)
 async function markEvalPaid(childId, rows){
-  // 평가마다 받은 날 칸이 있으면 그 값을 평가 줄에 그대로 (2026-11-27)
-  const kidBox = document.querySelector('.kid[data-child="' + childId + '"]');
-  const lr = kidBox ? kidBox.querySelector('.later-r.evpays') : null;
-  if (lr && rows.some(r => Number(r.support_type_id) === 9)) {
-    const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
-    let n = 0;
-    for (const e of Array.from(lr.querySelectorAll('.evp'))) {
-      const id = Number(e.dataset.evid);
-      const day = e.querySelector('input[type=date].eday').value || null;
-      const no = e.querySelector('.eno').value.trim() || null;
-      const v = (EVMON[childId] || []).find(x => Number(x.id) === id);
-      const upd = { paid_on: day, card_no: no };
-      if (day && v && v.status !== '완료' && v.eval_date && v.eval_date <= today) upd.status = '완료';
-      const { data, error } = await sb.from('nl_evaluations').update(upd).eq('id', id).select('id, paid_on, card_no, status');
-      if (error || !data || !data.length) return '\n⚠️ 평가 받은 날을 저장하지 못했습니다. ' + (error ? error.message : '');
-      if (v) Object.assign(v, data[0]);
-      n++;
-    }
-    const allPaid = (EVMON[childId] || []).every(v => v.paid_on);
-    const bt = lr.querySelector('.lsave');
-    if (bt) { bt.textContent = allPaid ? '\u2713 저장됨' : '미납 있음 · 저장됨'; bt.classList.toggle('done', allPaid); }
-    return '\n평가 ' + n + '건 받은 날을 저장했습니다.';
-  }
   const ev = rows.find(r => Number(r.support_type_id) === 9);
   if (!ev) return '\n(평가비 줄이 없어 평가 상태는 그대로)';
   if (!ev.amount || Number(ev.amount) <= 0)
@@ -4515,12 +4456,6 @@ $('kids').addEventListener('click', e => {
     return;
   }
 
-  // 따로 받을 수업 줄의 「저장」 — 카드 쪽을 저장 (수업료 줄은 상자 날짜 그대로 · 이 줄은 제 날짜) (2026-11-06)
-  if (e.target.classList.contains('lsave')) {
-    saveKid(Number(e.target.closest('.kid').dataset.child), e.target, 'card');
-    return;
-  }
-
   // 카드 상자 ＋ 추가 · ✕ (2026-11-25)
   if (e.target.classList.contains('padd')) {
     const pay = e.target.closest('.pay');
@@ -4937,7 +4872,7 @@ function unDone(el){
   ch[bank ? 'bank' : 'card'] = true;
   // 바꾼 쪽 단추만 「저장 전」 (2026-11-26) — 전에는 계좌 날짜를 쳐도 카드 단추까지 바뀌어
   //   「카드 저장」을 누르면 계좌 날짜가 빠진 채 저장됐다
-  kid.querySelectorAll(bank ? '.ksave, .ksave2[data-only="bank"]' : '.ksave, .ksave2[data-only="card"], .lsave').forEach(b => {
+  kid.querySelectorAll(bank ? '.ksave, .ksave2[data-only="bank"]' : '.ksave, .ksave2[data-only="card"]').forEach(b => {
     if (!b.classList.contains('done') && !/미납으로/.test(b.textContent)) return;
     b.removeAttribute('style');
     b.classList.remove('done');
@@ -4963,7 +4898,7 @@ document.querySelectorAll('.ptab').forEach(b => {
 $('mk').addEventListener('change', () => {
   // 저장 안 한 칸이 있으면 먼저 묻는다 (2026-09-15) — 취소하면 달을 되돌린다
   if (LOADED_MK && !askLeaveChanged('달을 바꾸면')) { $('mk').value = LOADED_MK; return; }
-  CHANGED = {}; TYPED = {};
+  CHANGED = {}; TYPED = {}; TLINES = {};
   $('kids').innerHTML = ''; $('allsum').textContent = '';
   LOADED_MK = null; $('empty').style.display = 'block';
   show($('msg2'), '달이 바뀌었습니다. [불러오기] 를 눌러주세요.', true);
