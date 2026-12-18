@@ -2144,11 +2144,12 @@ function cnChanges(t, main){
   return out;
 }
 // 계약서 대상 = 역할 치료사 + 「직원」이면서 치료사도 맡아 계약서를 만든 분 (2026-12-18 은정님) · 행정만 하는 직원은 안 나옴
+//   대표(8번)도 제공인력이면 만듦 — 편람 B1.1 평가대상 「재직 중인 제공인력 전체」 · 대표자 제외 문장 없음
 function cnIsTh(t){ return t.role === '치료사' || !!(CN && cnFind(t.id, d => (d.labor && d.labor.main) || (d.free && d.free.main))); }
 function cnPeople(){
   const ys = Y + '-01-01', mains = [], chgs = [];   // 내년에 들어올 분도 넣음 (2026-12-18)
   STAFF.concat(STAFF_OLD).forEach(t => {
-    if (Number(t.id) === 8 || !cnIsTh(t)) return;
+    if (!cnIsTh(t)) return;
     if (t.left && t.left < ys) return;
     const m = cnMain(t); mains.push(m); cnChanges(t, m).forEach(c => chgs.push(c));
   });
@@ -2277,7 +2278,7 @@ async function cnAddNew(){
     if (on.length > 1) { alert('같은 이름의 재직 직원이 둘 이상입니다. 아래 목록에서 계약서를 열어 주세요.'); return; }
     if (on.length === 1) {
       t = STAFF.find(x => Number(x.id) === Number(on[0].id));
-      if (!t || Number(t.id) === 8) { alert(nm + ' 님은 계약서를 만들 수 없는 계정입니다 (' + (on[0].role || '역할 없음') + ').'); return; }
+      if (!t) { alert(nm + ' 님은 계약서를 만들 수 없는 계정입니다 (' + (on[0].role || '역할 없음') + ').'); return; }
       const m = cnMain(t), y = Number(from.slice(0, 4));
       if (m.has && m.st !== 'none' && (m.yy >= y || !m.end || m.end >= from)) { alert(nm + ' 님은 이미 계약서가 있습니다. 아래 목록에서 기간을 고치거나 열어 주세요.'); return; }
       if (!confirm(nm + ' 님은 이미 직원 명단에 있습니다 (' + t.id + '번 · ' + (t.role || '') + ').' + (t.role === '치료사' ? '' : '\n직원이면서 치료사도 맡는 분일 때만 만드세요. 역할은 바뀌지 않습니다.') + '\n이 분의 계약서를 만들까요?\n\n' + per)) return;
@@ -2396,7 +2397,7 @@ async function kcSave(){
 }
 // 개인정보 동의서(10호)만 인쇄 (2026-12-18 은정님) — 계약서를 열지 않아도 · 한 사람 또는 전원 · 주소는 저장된 계약서에 있으면 채움
 //   목록에서 인쇄하면 날짜는 빈칸 (서명할 때 손으로) · 계약서를 연 채 인쇄하면 그 계약서 날짜
-function cnConsentStaff(){ return safeRoster().filter(t => cnIsTh(t) && Number(t.id) !== 8 && !(t.left && t.left <= TODAY)).sort((a, b) => String(a.name).localeCompare(String(b.name))); }
+function cnConsentStaff(){ return safeRoster().filter(t => cnIsTh(t) && !(t.left && t.left <= TODAY)).sort((a, b) => String(a.name).localeCompare(String(b.name))); }
 function cnConsentD(t){ const sv = cnFind(t.id, d => { const x = d.labor || d.free; return x && x.addr ? x : null; }) || {};
   return { name: t.name || '', tel: sv.tel || t.phone || '', addr: sv.addr || '', sdate: '' }; }
 async function prConsents(ds){
