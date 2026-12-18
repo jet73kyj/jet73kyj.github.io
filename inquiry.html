@@ -925,7 +925,22 @@ function evAsk(title, text, yes) {
 // 평가 저장 한 곳 — row 는 저장할 줄 · run 은 실제로 저장하는 일
 //   출근 시각 밖이면 묻지 않고 그 40분만 「나오는 날」로 열고 저장한다 (2026-12-18 은정님 — 오류가 안 나게)
 //   까닭은 나오는 날 줄의 사유에 남는다. 다른 수업과 겹칠 때만 알린다 (시각을 바꿔야 하므로)
-async function evTry(row, run) {
+const EV_OPEN = '평가 (출근 시각 밖 · 저절로 넣음)';
+async function evTry(row, run, old) {
+  const r = await evTry0(row, run);
+  // 날짜 · 시각 · 담당을 바꾸거나 취소했으면 전에 저절로 연 「나오는 날」을 닫는다 (빈 자리로 남지 않게)
+  if (!r.error && old && old.eval_date && old.eval_time && old.therapist_id) {
+    const hm = v => String(v || '').slice(0, 5);
+    if (row.status === '취소' || old.eval_date !== row.eval_date || hm(old.eval_time) !== hm(row.eval_time)
+        || Number(old.therapist_id) !== Number(row.therapist_id)) {
+      const c = await sb.from('nl_offdays').delete().eq('kind', '추가근무').eq('reason', EV_OPEN)
+        .eq('therapist_id', Number(old.therapist_id)).eq('off_date', old.eval_date).eq('start_time', hm(old.eval_time) + ':00');
+      if (c.error) console.warn('[나무링크] 나오는 날 닫기 실패', c.error);
+    }
+  }
+  return r;
+}
+async function evTry0(row, run) {
   const r = await run();
   if (!r.error) return r;
   const why = String(r.error.message || '');
@@ -934,10 +949,19 @@ async function evTry(row, run) {
     await evAsk('평가를 저장하지 못했습니다', why);
     return r;
   }
+  // 공휴일 · 센터 휴무 · 그 선생님 휴가인 날은 저절로 열지 않는다 — 나오는 날이 휴무를 이기므로 쉬는 날에 평가가 잡힌다
+  const hol = await sb.from('nl_offdays').select('kind, reason, therapist_id').eq('off_date', row.eval_date)
+    .in('kind', ['공휴일', '센터휴무', '치료사휴무']);
+  const h = hol.error ? null : (hol.data || []).find(o => !o.therapist_id || Number(o.therapist_id) === th);
+  if (hol.error || h) {
+    await evAsk('평가를 저장하지 못했습니다', hol.error ? why
+      : row.eval_date + ' 은 쉬는 날입니다 (' + (h.kind === '치료사휴무' ? '선생님 휴무' : h.reason || h.kind) + ').\n날짜를 바꿔 주세요.');
+    return r;
+  }
   const m = Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5)) + 40;
   const en = String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
   const of = await sb.from('nl_offdays').insert({ off_date: row.eval_date, kind: '추가근무', therapist_id: th,
-    start_time: hm + ':00', end_time: en + ':00', reason: '평가 (출근 시각 밖 · 저절로 넣음)' }).select('id');
+    start_time: hm + ':00', end_time: en + ':00', reason: EV_OPEN }).select('id');
   if (of.error || !(of.data && of.data.length)) {
     console.warn('[나무링크] 나오는 날 넣기 실패', of.error);
     await evAsk('평가를 저장하지 못했습니다', why);
@@ -2348,7 +2372,7 @@ $('saveDet').onclick = async () => {
       let res;
       res = await evTry(row, () => eid
         ? sb.from('nl_evaluations').update(row).eq('id', Number(eid)).select().single()
-        : sb.from('nl_evaluations').insert(row).select().single());
+        : sb.from('nl_evaluations').insert(row).select().single(), eid ? Object.assign({}, EVALS.find(x => x.id === Number(eid))) : null);
       if (res.error) { evErr = res.error.message; break; }
       evN++;
       if (eid) {
@@ -2711,7 +2735,8 @@ function wireSt(box, pre, live) {
       const eid = live ? box.dataset.id : '';
       if (!eid) return;
       const { data, error } = await evTry(Object.assign({}, EVALS.find(x => x.id === Number(eid)) || {}, { status: v }),
-        () => sb.from('nl_evaluations').update({ status: v }).eq('id', Number(eid)).select().single());
+        () => sb.from('nl_evaluations').update({ status: v }).eq('id', Number(eid)).select().single(),
+        Object.assign({}, EVALS.find(x => x.id === Number(eid))));
       if (error) {
         hid.value = old; paint(old);
         showBox('msgD', '❌ 평가 상태를 저장하지 못했습니다.\n' + error.message, false);
@@ -4013,7 +4038,7 @@ $('evSave').onclick = async () => {
     let res;
     res = await evTry(row, () => evEditId
       ? rowsOk(sb.from('nl_evaluations').update(row).eq('id', evEditId).select('id'))
-      : sb.from('nl_evaluations').insert(row));
+      : sb.from('nl_evaluations').insert(row), evEditId ? Object.assign({}, EVALS.find(x => x.id === Number(evEditId))) : null);
     if (res.error) throw res.error;
 
     const { data } = await sb.from('nl_evaluations').select('*');

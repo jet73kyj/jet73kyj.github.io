@@ -1115,7 +1115,7 @@ async function afterLogin(user) {
 
 async function load() {
   // 같은 달을 다시 불러오면 적어 둔 칸이 다시 들어가므로 바뀜 표시도 남긴다 (2026-09-15)
-  if ($('mk').value !== LOADED_MK) { CHANGED = {}; TLINES = {}; TOUCH = {}; }
+  if ($('mk').value !== LOADED_MK) { CHANGED = {}; TLINES = {}; }
   CALC = {};
   const mk = $('mk').value;
   if (!mk) { show($('msg2'), '달을 골라주세요.', false); return; }
@@ -1937,8 +1937,9 @@ function savedLines(childId, all) {   // all — 한 줄로 받은 달도 줄로
     const g = [];
     const put = (r, m, ref, amt) => {
       if (!(amt > 0)) return;
-      const o = g.find(x => x.paid_on === r.paid_on && x.ref === ref && x.method === m);
-      if (o) o.amount += amt;
+      const o = g.find(x => x.paid_on === r.paid_on && x.method === m && x.ref === ref)
+        || g.find(x => x.paid_on === r.paid_on && x.method === m && (!x.ref || !ref));   // 한쪽만 번호가 비면 같은 결제
+      if (o) { o.amount += amt; if (!o.ref) o.ref = ref; }
       else g.push({ method: m, paid_on: r.paid_on, ref: ref, amount: amt, memo: null });
     };
     list.forEach(r => {
@@ -2660,7 +2661,10 @@ function drawKid(c) {
   const evT    = ev ? evalTypeOf(ev) : (evPre ? evPre.type : null);
   // 그 달 평가가 있으면 평가 금액 합계가 기준 (평가를 더 잡으면 저절로 늘어남 · 2026-11-27)
   const evAmt  = evRows.length ? evalSumOf(c.id) : (ev ? Number(ev.amount) : (evPre ? evPre.amt : 0));
-  if (ev && evRows.length && Number(ev.amount) !== evAmt) CHANGED[c.id] = Object.assign(CHANGED[c.id] || {}, { card: true });
+  //   리뷰 · 이월로 줄어든 만큼은 다른 것이 아니다 (2026-12-18 — 저장해도 늘 「저장 전」이던 것)
+  const evCut = ev ? Math.max(0, ...Object.keys(sv).map(k => reviewOf(sv[k]) || 0)) * REVIEW_UNIT
+    + Object.keys(sv).reduce((x, k) => x + Math.max(0, Number(sv[k].carry_over) || 0), 0) : 0;
+  if (ev && evRows.length && (Number(ev.amount) > evAmt || evAmt - Number(ev.amount) > evCut)) CHANGED[c.id] = Object.assign(CHANGED[c.id] || {}, { card: true });
   // 평가비 — 그 달 평가가 있거나 저장한 평가비가 있으면 수업료 받는 칸 아래 따로 묶는다 (2026-11-12 은정님)
   //   평가 날 받고 수업료는 나중에 받으므로 「평가비 받은 날 · 승인번호」를 따로 둔다
   //   평가가 없는 아동은 전처럼 리뷰 차감 위에 한 줄 (손으로 넣을 수 있게)
@@ -3592,13 +3596,6 @@ async function savePreMonth(childId, box, btn, only) {
 // ── 다른 컴퓨터에서 먼저 저장한 것을 지우지 않게 (2026-12-18 은정님)
 //   저장 바로 앞에 서버를 다시 읽어, 화면을 연 뒤 바뀌었으면 서버 값 위에 「이 화면에서 직접 고친 칸」만 얹는다
 //   받은 줄은 두 컴퓨터에서 적은 것을 합친다. 창을 띄우지 않는다
-let TOUCH = {};   // 아동번호 -> { 칸 열쇠: 이 화면에서 직접 고친 값 } (받은 줄은 따로 셈)
-function touchMark(el) {
-  const box = el.closest && el.closest('.kid');
-  if (!box || el.closest('.pl') || el.classList.contains('nlDt')) return;
-  const kid = box.dataset.child;
-  typedEach(box, (x, key) => { if (x === el) (TOUCH[kid] = TOUCH[kid] || {})[key] = el.type === 'checkbox' ? el.checked : el.value; });
-}
 const lineKey = l => [l.paid_on || '', l.method || '카드', Number(l.amount) || 0, l.ref || ''].join('|');
 async function mergeServer(childId) {
   const [a, b] = await Promise.all([
@@ -3619,6 +3616,18 @@ async function mergeServer(childId) {
   const base = savedLines(childId, true), mine = readLines(box).filter(l => l.paid_on && l.amount > 0);
   const bk = base.map(lineKey), mk = mine.map(lineKey);
   const add = mine.filter(l => bk.indexOf(lineKey(l)) < 0), del = bk.filter(k => mk.indexOf(k) < 0);
+  // 이 화면에서 바꾼 칸 — 읽어 둔 옛 값으로 한 번 더 그려 견준다 (타자뿐 아니라 단추 · 방식 고르기가 바꾼 칸까지)
+  const val = el => el.type === 'checkbox' ? String(el.checked) : String(el.value).replace(/,/g, '').trim();
+  const chg0 = CHANGED[childId], tl0 = TLINES[childId], was = {}, tc = {};
+  delete CHANGED[childId]; delete TLINES[childId];
+  const tmp = document.createElement('div');
+  tmp.innerHTML = drawKid(CHILDREN.find(x => x.id === childId));
+  typedEach(tmp, (el, key) => { was[key] = val(el); });
+  if (chg0) CHANGED[childId] = chg0; else delete CHANGED[childId];
+  if (tl0) TLINES[childId] = tl0;
+  typedEach(box, (el, key) => {
+    if (!el.closest('.pl') && val(el) !== was[key]) tc[key] = el.type === 'checkbox' ? el.checked : el.value;
+  });
   // 서버 값으로 바꾼다
   SAVED[childId] = {};
   (a.data || []).forEach(r => { SAVED[childId][r.support_type_id] = r; });
@@ -3626,7 +3635,7 @@ async function mergeServer(childId) {
   delete TLINES[childId];
   redrawKid(childId);
   // 이 화면에서 직접 고친 칸을 다시 얹는다
-  const nb = document.querySelector('.kid[data-child="' + childId + '"]'), tc = TOUCH[childId] || {};
+  const nb = document.querySelector('.kid[data-child="' + childId + '"]');
   typedEach(nb, (el, key) => {
     if (!(key in tc) || el.closest('.pl')) return;
     if (el.type === 'checkbox') el.checked = tc[key]; else el.value = tc[key];
@@ -3784,7 +3793,7 @@ async function saveKidCore(childId, btn, only) {
       // 여러 줄로 받은 달 — 계좌 몫은 받은 줄이 정한다 · 현영 · 카드 표시는 그대로
       tg = tg.filter(t => !/계좌확인/.test(t) && !(al.mark && /카드/.test(t)));
       if (al.mark) tg.unshift(al.mark);
-    }
+    } else if (al) tg = tg.filter(t => !/계좌확인/.test(t));   // 한 줄로 「카드」면 옛 계좌 표시는 뺀다 (2026-12-18)
     if (tg.length) memo2 += ' ' + tg.join(' ');
     {
       const rv0 = box.querySelector('.rv');
@@ -3965,7 +3974,6 @@ async function saveKidCore(childId, btn, only) {
       + wkMsg + evMsg + nmMsg, true);
     if (/풀었습니다/.test(nmMsg)) setTimeout(() => load(), 900);   // 시간표 회수로 다시 그린다
     delete TYPED[String(childId)]; delete TLINES[childId];
-    if (!CHANGED[childId] || !only || !CHANGED[childId][only === 'card' ? 'bank' : 'card']) delete TOUCH[childId];
     if (CHANGED[childId]) {
       if (!only) delete CHANGED[childId];
       else { delete CHANGED[childId][only]; if (!Object.keys(CHANGED[childId]).length) delete CHANGED[childId]; }
@@ -4970,8 +4978,6 @@ function unDone(el){
     b.textContent = b.dataset.ttl || '저장 전';
   });
 }
-$('kids').addEventListener('input',  e => touchMark(e.target));
-$('kids').addEventListener('change', e => touchMark(e.target));
 $('kids').addEventListener('input',  e => unDone(e.target));
 $('kids').addEventListener('change', e => unDone(e.target));
 
@@ -4991,7 +4997,7 @@ document.querySelectorAll('.ptab').forEach(b => {
 $('mk').addEventListener('change', () => {
   // 저장 안 한 칸이 있으면 먼저 묻는다 (2026-09-15) — 취소하면 달을 되돌린다
   if (LOADED_MK && !askLeaveChanged('달을 바꾸면')) { $('mk').value = LOADED_MK; return; }
-  CHANGED = {}; TYPED = {}; TLINES = {}; TOUCH = {};
+  CHANGED = {}; TYPED = {}; TLINES = {};
   $('kids').innerHTML = ''; $('allsum').textContent = '';
   LOADED_MK = null; $('empty').style.display = 'block';
   show($('msg2'), '달이 바뀌었습니다. [불러오기] 를 눌러주세요.', true);
