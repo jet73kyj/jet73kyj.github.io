@@ -125,7 +125,7 @@
     .pp table.mt2 th { background:#f2f6f0; }
     .pp.pmeet { font-size:10pt; line-height:1.45; } .pp.pmeet h2 { margin-bottom:6px; } .pp.pmeet h3 { margin:8px 0 3px; }
     .pp.pmeet table.mt2 th, .pp.pmeet table.mt2 td { font-size:9.5pt; padding:3px 6px; line-height:1.45; }
-    .pp.pmeet table.pat td { height:7.5mm; } .pp .pend { page-break-inside:avoid; break-inside:avoid; }
+    .pp.pmeet table.pat td, .pp .pbhv table.pat td { height:7.5mm; } .pp .pend { page-break-inside:avoid; break-inside:avoid; }
     .pp table.pat td { text-align:center; vertical-align:middle; height:9mm; padding:2px 4px; }
     .pp table.pat th { text-align:center; padding:3px 4px; }
     .cv { font-family:"HY견고딕","Malgun Gothic",sans-serif; height:265mm; display:flex; flex-direction:column; page-break-after:always; break-after:page; padding:6mm 10mm 0; box-sizing:border-box; }
@@ -138,6 +138,7 @@
     .cv .cvf { margin-top:auto; display:flex; flex-direction:column; align-items:center; padding-bottom:6mm; }
     .cv .cvf img { width:64mm; margin-bottom:6mm; } .cv .cvf .cvb { width:148mm; margin-bottom:6mm; }
     .cv .cva { font-family:"Malgun Gothic",sans-serif; font-size:15pt; line-height:1.6; }
+    .pp .pbhv table.pat td { height:6.8mm; padding:1px 4px; } .pp .pbhv h3 { margin:6px 0 4px; }
     .pp .lg { text-align:center; margin-top:8px; } .pp .lg img { height:22px; }
     .pp table.pemo th, .pp table.pemo td { padding:1.5px 5px !important; font-size:8.5pt !important; line-height:1.3 !important; }
   }
@@ -3136,9 +3137,9 @@ function printBhv(){
     '<table class="mt2" style="margin-top:6px"><tr><th style="width:14%">교육명</th><td colspan="3">이용자(보호자) 부당행위 발생 시 처리절차 및 지원사항 교육</td></tr>'
     + '<tr><th>일시</th><td>20　　.　　.　　.　　　:　　~　　:　　</td><th style="width:10%">장소</th><td style="width:24%"></td></tr>'
     + '<tr><th>강사</th><td></td><th>참석</th><td>총　　　명</td></tr>'
-    + '<tr><th>교육 내용</th><td colspan="3" style="white-space:pre-wrap;font-size:9pt;line-height:1.3">' + esc(body) + '</td></tr>'
-    + '<tr><th>질의 · 의견</th><td colspan="3" style="height:10mm"></td></tr></table>'
-    + '<h3>참석자 명단 및 서명</h3><table class="mt2 pat">' + ATT_HEAD + attRows(att, 4) + '</table>'
+    + '<tr><th>교육 내용</th><td colspan="3" style="white-space:pre-wrap;font-size:8.8pt;line-height:1.2;padding:3px 6px">' + esc(body) + '</td></tr>'
+    + '<tr><th>질의 · 의견</th><td colspan="3" style="height:8mm"></td></tr></table>'
+    + '<div class="pbhv"><h3>참석자 명단 및 서명</h3><table class="mt2 pat">' + ATT_HEAD + attRows(att, 4) + '</table></div>'
     + '<div style="font-size:9pt;margin-top:4px">[붙임] 교육 사진　　※ 참석하지 않은 분의 서명 칸은 비워 둡니다.</div>');
 }
 
