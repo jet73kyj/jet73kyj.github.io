@@ -899,7 +899,6 @@ async function rowsOk(q) {
   return r;
 }
 // 평가 저장이 막히면 까닭을 가운데 창으로 크게 알린다 (2026-12-18 · 206번 — 「저장 전」에 머물고 까닭은 작은 상자에만 나왔음)
-//   출근 요일 · 시각 때문이면 그 창에서 「이날만 나오는 날」을 넣고 바로 다시 저장한다
 function evAsk(title, text, yes) {
   return new Promise(done => {
     const old = document.getElementById('evAskBox'); if (old) old.remove();
@@ -923,41 +922,31 @@ function evAsk(title, text, yes) {
     w.querySelector(yes ? '.eay' : '.ean').focus();
   });
 }
-// 평가 저장 한 곳 — row 는 저장할 줄 · run 은 실제로 저장하는 일 (막히면 나오는 날을 넣고 한 번 더 부른다)
+// 평가 저장 한 곳 — row 는 저장할 줄 · run 은 실제로 저장하는 일
+//   출근 시각 밖이면 묻지 않고 그 40분만 「나오는 날」로 열고 저장한다 (2026-12-18 은정님 — 오류가 안 나게)
+//   까닭은 나오는 날 줄의 사유에 남는다. 다른 수업과 겹칠 때만 알린다 (시각을 바꿔야 하므로)
 async function evTry(row, run) {
   const r = await run();
   if (!r.error) return r;
   const why = String(r.error.message || '');
   const hm = String(row.eval_time || '').slice(0, 5), th = Number(row.therapist_id);
   if (!/출근하지 않는/.test(why) || !row.eval_date || !hm || !th) {
-    await evAsk('평가를 저장하지 못했습니다', why + '\n\n적은 내용은 아직 서버에 없습니다. 고친 뒤 다시 저장해 주세요.');
+    await evAsk('평가를 저장하지 못했습니다', why);
     return r;
   }
-  const t = THRS.find(x => x.id === th);
-  const wd = ['일','월','화','수','목','금','토'][new Date(row.eval_date + 'T00:00:00').getDay()];
-  const when = Number(row.eval_date.slice(5, 7)) + '월 ' + Number(row.eval_date.slice(8, 10)) + '일(' + wd + ') ' + evH12(hm);
-  const go = await evAsk('평가를 저장하지 못했습니다',
-    (t ? t.name : th + '번') + ' 선생님은 ' + when + '에 출근하지 않는 것으로 되어 있습니다.\n\n'
-    + '선생님이 이 시간에 평가를 하시는 것이 맞으면 아래 단추를 눌러 주세요. 그날 그 시간만 「나오는 날」로 넣고 평가를 저장합니다.\n\n'
-    + '날짜나 시각을 잘못 골랐으면 「닫기」를 누르고 고쳐 주세요.', '이날만 나오는 날로 넣고 저장');
-  if (!go) return r;
-  // 평가 40분만 연다 — 그날 끝까지 열면 학부모 보강 요청 자리로도 보이므로
   const m = Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5)) + 40;
   const en = String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
   const of = await sb.from('nl_offdays').insert({ off_date: row.eval_date, kind: '추가근무', therapist_id: th,
-    start_time: hm + ':00', end_time: en + ':00', reason: '평가' }).select('id');
+    start_time: hm + ':00', end_time: en + ':00', reason: '평가 (출근 시각 밖 · 저절로 넣음)' }).select('id');
   if (of.error || !(of.data && of.data.length)) {
-    const em = of.error ? String(of.error.message || '') : '서버에 들어간 줄이 없습니다 (권한 확인)';
-    await evAsk('나오는 날을 넣지 못했습니다', (/duplicate/.test(em)
-      ? '그날 그 선생님의 「나오는 날」이 이미 있는데 시각이 이 평가와 맞지 않습니다.\n시간표 → 휴무 관리 → 「나오는 날」에서 고쳐 주세요.' : em)
-      + '\n\n평가는 저장되지 않았습니다.');
+    console.warn('[나무링크] 나오는 날 넣기 실패', of.error);
+    await evAsk('평가를 저장하지 못했습니다', why);
     return r;
   }
   const r2 = await run();
   if (r2.error) {
-    // 그래도 막히면(다른 수업과 겹침 등) 방금 넣은 나오는 날은 되돌린다
-    await sb.from('nl_offdays').delete().eq('id', of.data[0].id);
-    await evAsk('평가를 저장하지 못했습니다', String(r2.error.message || '') + '\n\n방금 넣은 「나오는 날」은 되돌렸습니다.');
+    await sb.from('nl_offdays').delete().eq('id', of.data[0].id);   // 그래도 막히면 되돌린다
+    await evAsk('평가를 저장하지 못했습니다', String(r2.error.message || ''));
   }
   return r2;
 }

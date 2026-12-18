@@ -1115,7 +1115,7 @@ async function afterLogin(user) {
 
 async function load() {
   // 같은 달을 다시 불러오면 적어 둔 칸이 다시 들어가므로 바뀜 표시도 남긴다 (2026-09-15)
-  if ($('mk').value !== LOADED_MK) { CHANGED = {}; TLINES = {}; }
+  if ($('mk').value !== LOADED_MK) { CHANGED = {}; TLINES = {}; TOUCH = {}; }
   CALC = {};
   const mk = $('mk').value;
   if (!mk) { show($('msg2'), '달을 골라주세요.', false); return; }
@@ -1930,7 +1930,7 @@ const isBankMemo = p => /계좌입금|\[계좌확인\]/.test(String((p && p.memo
 // 서버에 저장된 값으로 받은 줄을 만든다 (2026-12-18)
 //   여러 줄로 저장한 달은 그 줄 그대로. 옛 주황 줄([따로])에 날짜를 적어 받은 돈이 그 안에 없으면 한 줄로 더한다
 //   한 줄로 저장한 달인데 받은 날 · 승인번호가 다른 줄이 있으면 날짜마다 한 줄씩
-function savedLines(childId) {
+function savedLines(childId, all) {   // all — 한 줄로 받은 달도 줄로 돌려준다
   const sv = SAVED[childId] || {};
   const rows = Object.keys(sv).map(k => sv[k]).filter(r => Number(r.support_type_id) !== 2 && Number(r.amount) > 0);
   const grp = list => {
@@ -1959,7 +1959,7 @@ function savedLines(childId) {
   }
   if (isPre()) return [];
   const g = grp(rows.filter(r => r.paid_on));
-  return g.length > 1 ? g.map((l, i) => Object.assign(l, { seq: i + 1 })) : [];
+  return g.length > 1 || all ? g.map((l, i) => Object.assign(l, { seq: i + 1 })) : [];
 }
 function payLinesHtml(childId, cp, cm) {
   INITL[childId] = savedLines(childId);
@@ -3589,7 +3589,97 @@ async function savePreMonth(childId, box, btn, only) {
   }
 }
 
+// ── 다른 컴퓨터에서 먼저 저장한 것을 지우지 않게 (2026-12-18 은정님)
+//   저장 바로 앞에 서버를 다시 읽어, 화면을 연 뒤 바뀌었으면 서버 값 위에 「이 화면에서 직접 고친 칸」만 얹는다
+//   받은 줄은 두 컴퓨터에서 적은 것을 합친다. 창을 띄우지 않는다
+let TOUCH = {};   // 아동번호 -> { 칸 열쇠: 이 화면에서 직접 고친 값 } (받은 줄은 따로 셈)
+function touchMark(el) {
+  const box = el.closest && el.closest('.kid');
+  if (!box || el.closest('.pl') || el.classList.contains('nlDt')) return;
+  const kid = box.dataset.child;
+  typedEach(box, (x, key) => { if (x === el) (TOUCH[kid] = TOUCH[kid] || {})[key] = el.type === 'checkbox' ? el.checked : el.value; });
+}
+const lineKey = l => [l.paid_on || '', l.method || '카드', Number(l.amount) || 0, l.ref || ''].join('|');
+async function mergeServer(childId) {
+  const [a, b] = await Promise.all([
+    sb.from('nl_payments').select('child_id, support_type_id, amount, paid_on, memo, carry_over')
+      .eq('child_id', childId).eq('month_key', LOADED_MK),
+    sb.from('nl_pay_lines').select('child_id, seq, method, paid_on, ref, amount, memo')
+      .eq('child_id', childId).eq('month_key', LOADED_MK).order('seq')]);
+  if (a.error) throw a.error;
+  if (b.error) throw b.error;
+  const sigP = list => list.map(r => [Number(r.support_type_id), Number(r.amount) || 0, r.paid_on || '', r.memo || '', Number(r.carry_over) || 0].join('|')).sort().join('\n');
+  const sigL = list => list.map(l => [Number(l.seq), lineKey(l), l.memo || ''].join('|')).sort().join('\n');
+  const sv = SAVED[childId] || {};
+  if (sigP(a.data || []) === sigP(Object.keys(sv).map(k => sv[k]))
+      && sigL(b.data || []) === sigL(LINES[childId] || [])) return;
+  console.info('[나무링크] ' + childId + '번 ' + LOADED_MK + ' — 다른 화면에서 먼저 저장됨 · 합쳐서 저장');
+  const box = document.querySelector('.kid[data-child="' + childId + '"]');
+  // 이 화면에서 더한 줄 · 뺀 줄
+  const base = savedLines(childId, true), mine = readLines(box).filter(l => l.paid_on && l.amount > 0);
+  const bk = base.map(lineKey), mk = mine.map(lineKey);
+  const add = mine.filter(l => bk.indexOf(lineKey(l)) < 0), del = bk.filter(k => mk.indexOf(k) < 0);
+  // 서버 값으로 바꾼다
+  SAVED[childId] = {};
+  (a.data || []).forEach(r => { SAVED[childId][r.support_type_id] = r; });
+  if ((b.data || []).length) LINES[childId] = b.data; else delete LINES[childId];
+  delete TLINES[childId];
+  redrawKid(childId);
+  // 이 화면에서 직접 고친 칸을 다시 얹는다
+  const nb = document.querySelector('.kid[data-child="' + childId + '"]'), tc = TOUCH[childId] || {};
+  typedEach(nb, (el, key) => {
+    if (!(key in tc) || el.closest('.pl')) return;
+    if (el.type === 'checkbox') el.checked = tc[key]; else el.value = tc[key];
+  });
+  calcKid(childId);
+  // 받은 줄 합치기
+  const srv = savedLines(childId, true), sk = srv.map(lineKey);
+  const keep = srv.filter(l => del.indexOf(lineKey(l)) < 0);
+  const due = cardDueOf(nb, JSON.parse(nb.dataset.parts || '[]'));
+  let got = keep.filter(l => l.paid_on).reduce((x, l) => x + (Number(l.amount) || 0), 0);
+  const extra = [];
+  add.forEach(l => {
+    if (sk.indexOf(lineKey(l)) >= 0) return;                       // 똑같은 것을 두 사람이 적음
+    const left = due - got;
+    if (left <= 0) return;                                         // 서버에서 이미 다 받은 달
+    const amt = l.auto ? Math.min(l.amount, left) : l.amount;
+    if (!l.auto && amt > left && keep.some(x => x.paid_on === l.paid_on && Number(x.amount) === amt)) return;
+    extra.push(Object.assign({}, l, { amount: amt })); got += amt;
+  });
+  if (extra.length || keep.length !== srv.length) {
+    const all = keep.concat(extra).map((l, i) => Object.assign({}, l, { seq: i + 1, auto: false, amtTyped: true }));
+    (CHANGED[childId] = CHANGED[childId] || {}).card = true;
+    const old = Array.from(nb.querySelectorAll('.pay .pl')), at = old[0];
+    if (at && all.length) {
+      at.insertAdjacentHTML('beforebegin', all.map((l, i) => plRow(l, i === 0)).join(''));
+      old.forEach(x => x.remove());
+    } else if (at) {
+      at.insertAdjacentHTML('beforebegin', plRow({ method: '카드' }, true));
+      old.forEach(x => x.remove());
+    }
+    calcKid(childId);
+  }
+}
 async function saveKid(childId, btn, only) {
+  const pick = () => btn.isConnected ? btn
+    : document.querySelector('.kid[data-child="' + childId + '"] .ksave2[data-only="' + (only || 'card') + '"]') || btn;
+  const box0 = document.querySelector('.kid[data-child="' + childId + '"]');
+  // 날짜를 덜 적은 칸이 있으면 합치지 않는다 — 아래 저장이 그 칸을 알리고 멈춘다
+  const half = box0 && Array.from(box0.querySelectorAll('.nlDt')).some(t => {
+    const real = t.parentNode ? t.parentNode.querySelector('input[type=date]') : null;
+    return real && String(t.value).trim() && !real.value && (!only || (only === 'bank') === real.classList.contains('bday'));
+  });
+  if (!isPre() && !half) {
+    btn.disabled = true;
+    try { await mergeServer(childId); btn.disabled = false; }
+    catch (e) { btn.disabled = false; show($('msg2'), '❌ 저장하지 못했습니다.\n' + (e.message || e), false); return; }
+  }
+  const b = pick();
+  const r = await saveKidCore(childId, b, only);
+  if (b !== btn) btn.classList.toggle('done', b.classList.contains('done'));   // 부른 쪽은 옛 단추로 저장됐는지 본다
+  return r;
+}
+async function saveKidCore(childId, btn, only) {
   const box = document.querySelector('.kid[data-child="' + childId + '"]');
   const parts = JSON.parse(box.dataset.parts || '[]');
   const cEl = box.querySelector('input[type=date].pday');
@@ -3875,6 +3965,7 @@ async function saveKid(childId, btn, only) {
       + wkMsg + evMsg + nmMsg, true);
     if (/풀었습니다/.test(nmMsg)) setTimeout(() => load(), 900);   // 시간표 회수로 다시 그린다
     delete TYPED[String(childId)]; delete TLINES[childId];
+    if (!CHANGED[childId] || !only || !CHANGED[childId][only === 'card' ? 'bank' : 'card']) delete TOUCH[childId];
     if (CHANGED[childId]) {
       if (!only) delete CHANGED[childId];
       else { delete CHANGED[childId][only]; if (!Object.keys(CHANGED[childId]).length) delete CHANGED[childId]; }
@@ -4879,6 +4970,8 @@ function unDone(el){
     b.textContent = b.dataset.ttl || '저장 전';
   });
 }
+$('kids').addEventListener('input',  e => touchMark(e.target));
+$('kids').addEventListener('change', e => touchMark(e.target));
 $('kids').addEventListener('input',  e => unDone(e.target));
 $('kids').addEventListener('change', e => unDone(e.target));
 
@@ -4898,7 +4991,7 @@ document.querySelectorAll('.ptab').forEach(b => {
 $('mk').addEventListener('change', () => {
   // 저장 안 한 칸이 있으면 먼저 묻는다 (2026-09-15) — 취소하면 달을 되돌린다
   if (LOADED_MK && !askLeaveChanged('달을 바꾸면')) { $('mk').value = LOADED_MK; return; }
-  CHANGED = {}; TYPED = {}; TLINES = {};
+  CHANGED = {}; TYPED = {}; TLINES = {}; TOUCH = {};
   $('kids').innerHTML = ''; $('allsum').textContent = '';
   LOADED_MK = null; $('empty').style.display = 'block';
   show($('msg2'), '달이 바뀌었습니다. [불러오기] 를 눌러주세요.', true);
