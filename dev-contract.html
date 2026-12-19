@@ -115,6 +115,7 @@
     <div class="row"><span class="k">계약 기간</span>
       <input type="date" id="cFrom"> ~ <input type="date" id="cTo">
       <span class="note">처음 값 — 이번 달 1일(공휴일이면 2일) ~ 그해 12월 31일 · 늦게 쓰면 날짜를 고쳐 주세요</span></div>
+    <div class="row" id="conRow" style="display:none;"><span class="k">계약 기록</span><span id="conList" style="font-size:13px;"></span></div>
     <div class="row"><span class="k">서류</span>
       <span class="seg" id="seg"><button type="button" data-v="c" class="on">계약서</button><button type="button" data-v="p">개인정보 동의서</button><button type="button" data-v="h">인권존중 안내문</button><button type="button" data-v="all">세 가지 모두</button></span>
       <span id="leftN" class="left"></span>
@@ -266,6 +267,18 @@ function sync() {
   document.querySelectorAll('.optg').forEach(g => g.classList.toggle('hl', !D[g.dataset.og]));
   const n = leftN(); $('leftN').textContent = KID ? (n ? '형광펜 칸 ' + n + '곳 남음' : '✓ 빠진 칸 없음') : ''; $('leftN').style.color = n ? '#c62828' : '#27500A';
 }
+// 이용 계약서 점검(품질평가) 명단의 계약 기간을 그대로 불러온다 (2026-12-19 은정님) — 적은 날짜 먼저, 없으면 첫 결제 달 1일 ~ 12월 31일
+async function conLoad(id) {
+  $('conRow').style.display = 'none'; $('conList').innerHTML = '';
+  const r = await sb.from('nl_qe_ckids').select('*').eq('child_id', id).order('year');
+  if (!KID || Number(KID.id) !== Number(id)) return;      // 그사이 다른 아동을 고름
+  const L = (r.data || []).map(x => ({ y: x.year, ok: !!(x.con_from && x.con_to), f: String(x.con_from || (x.first_month ? x.first_month + '-01' : '')).slice(0, 10), t: String(x.con_to || (x.year + '-12-31')).slice(0, 10) })).filter(x => x.f);
+  if (!L.length) return;
+  $('conList').innerHTML = L.map((x, i) => '<span style="margin-right:14px;">' + x.y + '년 ' + dot(x.f) + ' ~ ' + dot(x.t) + (x.ok ? '' : ' <span class="note">(결제 기준)</span>') + ' <button type="button" data-con="' + i + '" style="width:auto;margin:0;padding:2px 9px;font-size:12px;">이 기간 넣기</button></span>').join('');
+  $('conRow').style.display = '';
+  $('conList').querySelectorAll('[data-con]').forEach(b => b.onclick = () => { const x = L[Number(b.dataset.con)];
+    $('cFrom').value = x.f; $('cFrom').dispatchEvent(new Event('change')); $('cTo').value = x.t; $('cTo').dispatchEvent(new Event('change')); });
+}
 async function pick(id) {
   const k = KIDS.find(x => Number(x.id) === Number(id)); if (!k) return;
   if (DIST) { DIST = false; $('distBtn').classList.remove('on'); document.querySelectorAll('#seg button').forEach(x => x.classList.toggle('on', x.dataset.v === SEL)); }
@@ -280,7 +293,7 @@ async function pick(id) {
   const ds = String(k.disability || '') + ' ' + String(k.diagnosis || '');
   DIS.forEach(x => { if (!D.dis && ds.indexOf(x) >= 0) D.dis = x; });
   if (/심하지\s*않/.test(ds)) D.lv = '심하지 않음'; else if (/심함|심한|중증/.test(ds)) D.lv = '심함';
-  draw();
+  draw(); conLoad(k.id);
   if (!STAMP) { try { const s = await sb.storage.from('nl-private').download('stamp.png'); if (s.data) { STAMP = URL.createObjectURL(s.data); document.querySelectorAll('.stimg').forEach(im => { im.src = STAMP; im.style.display = 'block'; }); } } catch (e) {} }
 }
 function drop() {
