@@ -2772,6 +2772,7 @@ async function drawCerts(){
 let CK = null, CK_LOG = [], CK_COV = null, CK_Q = Promise.resolve();
 const CK_COLS = [['c22', '계약서 (22호)'], ['c23', '개인정보 동의서 (23호)'], ['c20', '계획서 첨부 (20호)'], ['csign', '이름 · 보호자 서명']];
 async function loadCk(y){
+  await CK_Q;      // 적던 계약 기간이 다 저장된 뒤에 읽는다
   const r = await readAll(() => sb.from('nl_qe_ckids').select('*').eq('year', y).order('name'));
   if (r.error) { CK = { y: y, rows: [], err: r.error.message }; return; }
   CK = { y: y, rows: r.data || [], err: '' };
@@ -2904,14 +2905,15 @@ async function drawCk(keepMsg){
     const i = CK.rows.findIndex(r => r.id === data[0].id); if (i >= 0) CK.rows[i] = data[0]; return true; };
   document.querySelectorAll('.ckck').forEach(b => b.onchange = async () => { b.disabled = true; const v = {}; v[b.dataset.k] = b.checked ? TODAY : null; await upd(Number(b.dataset.id), v); drawCk(true); });
   // 저장은 차례대로 (날짜를 고쳐 치면 「비움 → 새 날짜」 두 번 나가므로 순서가 바뀌지 않게)
-  document.querySelectorAll('input[type=date].ckcon').forEach(el => el.onchange = () => { const v = el.value; CK_Q = CK_Q.then(async () => {
-    const r = CK.rows.find(x => x.id === Number(el.dataset.id)), k = el.dataset.k; if (!r) return;
+  document.querySelectorAll('input[type=date].ckcon').forEach(el => el.onchange = () => { const v = el.value, rows = CK.rows; CK_Q = CK_Q.then(async () => {      // rows = 적을 때의 명단 (바로 다른 연도를 눌러도 저장되게)
+    const r = rows.find(x => x.id === Number(el.dataset.id)), k = el.dataset.k; if (!r) return;
     const was = String(r[k] || '').slice(0, 10); if (v === was) return;
     const fr = String(r.con_from || '').slice(0, 10), to = String(r.con_to || '').slice(0, 10);
     if (k === 'con_to' && v && fr && v < fr) { alert('계약 종료일이 시작일보다 앞설 수 없습니다.'); el.value = was; return; }
     const o = {}; o[k] = v || null;
     const cut = k === 'con_from' && v && to && v > to; if (cut) o.con_to = null;
     if (!(await upd(r.id, o))) { el.value = was; return; }
+    Object.assign(r, o);
     if (cut) { const e2 = document.querySelector('input[type=date].ckcon[data-id="' + r.id + '"][data-k="con_to"]'); if (e2) e2.value = ''; alert('시작일이 적어 둔 종료일보다 뒤라서 종료일을 비웠습니다. 종료일을 다시 적어 주세요.'); }
   }).catch(e => alert('저장하지 못했습니다.\n' + (e.message || e))); });
   document.querySelectorAll('.ckmemo').forEach(el => el.onchange = async () => { el.disabled = true; await upd(Number(el.dataset.id), { memo: el.value.trim() || null }); el.disabled = false; });
