@@ -212,10 +212,10 @@ body.print-chg .plsheet .pl-tbl th, body.print-chg .plsheet .pl-tbl td { padding
 body.print-chg .plsheet .pl-lead { padding:5px; margin:0 0 3mm; font-size:11.5px; }
 body.print-chg .plsheet h2.title { margin:0 0 3mm; }
 body.print-chg .plsheet .pl-foot { line-height:1.55; margin-top:2mm; }
-#rpBox { margin:0 0 12px; padding:10px 14px; border-radius:8px; font-size:12.5px; line-height:1.7; }
-#rpBox.need { background:#FDECEA; border-left:3px solid #D8684A; color:#7A2E1E; }
+#rpBox, #esBox { margin:0 0 12px; padding:10px 14px; border-radius:8px; font-size:12.5px; line-height:1.7; }
+#rpBox.need, #esBox.need { background:#FDECEA; border-left:3px solid #D8684A; color:#7A2E1E; }
 #rpBox.ok   { background:#EAF4EC; border-left:3px solid #5E9A6E; color:#2E6B3E; }
-#rpBox button { width:auto !important; margin:0 0 0 6px !important; padding:3px 10px !important; font-size:12px !important;
+#rpBox button, #esBox button { width:auto !important; margin:0 0 0 6px !important; padding:3px 10px !important; font-size:12px !important;
                 border:1px solid #D9C3A7 !important; background:#fff !important; color:#7E5530 !important; border-radius:6px; cursor:pointer; }
 .rpsheet .rp-tbl { border-collapse:collapse; width:100%; font-size:12.5px; table-layout:fixed; }
 .rpsheet .rp-tbl th, .rpsheet .rp-tbl td { border:1px solid #333; padding:6px 8px; vertical-align:top; }
@@ -375,7 +375,7 @@ body.print-chg .plsheet .pl-foot { line-height:1.55; margin-top:2mm; }
 }
 @media print {
   .docwrap { display:none !important; }
-  #chgBox, #fcBox, #rcBox, #rpBox, #plBox { display:none !important; }
+  #chgBox, #fcBox, #rcBox, #rpBox, #esBox, #plBox { display:none !important; }
   .chgsheet .chg-iso { display:none !important; }
   body.print-chg .container:not(.docwrap) { display:none !important; }
   body.print-chg .docwrap { display:block !important; }
@@ -463,6 +463,7 @@ body.print-chg .plsheet .pl-foot { line-height:1.55; margin-top:2mm; }
   <div id="fcBox" class="no-print" style="display:none;"></div>
   <!-- 중간 · 종결 보고서 알림 [서식 11-1호] (2026-10-09) -->
   <div id="rpBox" class="no-print" style="display:none;"></div>
+  <div id="esBox" class="no-print need" style="display:none;"></div>
   <!-- 제공 계획서 알림 [서식 8호] (2026-10-09) -->
   <div id="plBox" class="no-print" style="display:none;"></div>
   <!-- 정서·사회성 사전 · 사후 검사 (품질평가 D4.1 · 2026-12-14) — 인쇄 안 됨 -->
@@ -2759,9 +2760,64 @@ window.addEventListener('beforeunload', e => { if (IC_DIRTY) { e.preventDefault(
 let ES_DOC = null, ES_REQ = 0, ES_DIRTY = false, ES_OPEN = false;
 // 품질평가 「서비스 종결 점검」의 [기록지 ↗] (주소 doc=es) — 그 아동을 불러오면 종결 안내문을 한 번 바로 연다
 let ES_AUTO = (() => { const q = new URLSearchParams(location.search); return q.get('doc') === 'es' ? q.get('c') : null; })();
+// ── 카드 결제 달 (2026-12-19 은정님) — 중간 · 종결 보고서 「서비스 제공기간」 · 종료(상담) 보고서 「서비스 기간」의 처음 값
+//   셈 창구 nl_dev_paid_months(아동) 한 곳 — 2025년 1월부터의 발달 바우처 결제 달 (담당 선생님 · 관리자)
+//   결제가 2개월 이상 끊기면 거기서 끝난 것 · 다시 결제하면 그 달부터 새 시작
+//   처음 값만 넣고, 선생님이 고쳐 저장하면 그 글이 앞선다
+let PAYM = { cid: null, q: null };
+function payMonths(cid) {
+  if (String(PAYM.cid) === String(cid) && PAYM.q) return PAYM.q;
+  const q = (async () => {
+    try {
+      const { data, error } = await sb.rpc('nl_dev_paid_months', { p_child: Number(cid) });
+      if (error) throw error;
+      const a = (data || []).map(x => x.mk).sort();
+      return a.length ? { ms: a, upto: data[0].upto, since: data[0].since } : null;
+    } catch (e) { console.warn('카드 결제 달을 읽지 못했습니다', e); if (PAYM.q === q) PAYM.q = null; return null; }
+  })();
+  PAYM = { cid, q };
+  return q;
+}
+function mkNum(mk) { return Number(mk.slice(0, 4)) * 12 + Number(mk.slice(5, 7)); }
+function mkLast(mk) { return rpIsoLast(Number(mk.slice(0, 4)), Number(mk.slice(5, 7))); }
+// 끝 달(포함)까지의 결제 가운데 마지막으로 이어진 묶음 {first, last}
+function payRun(ms, endMk) {
+  const a = ms.filter(m => m <= endMk); if (!a.length) return null;
+  let i = a.length - 1;
+  while (i > 0 && mkNum(a[i]) - mkNum(a[i - 1]) <= 2) i--;     // 사이에 빈 달이 1개까지는 이어진 것
+  return { first: a[i], last: a[a.length - 1] };
+}
+// 종료(상담) 보고서 기간 — 시작 = 결제 시작한 달 1일 / 끝 = 마지막 결제 달 말일 (계속 받는 아동은 그해 12월 31일)
+let ES_PAY = null;
+function esSpan(pm) {
+  const y = String(year), run = pm && payRun(pm.ms, y + '-12'); if (!run || run.last < y + '-01') return null;
+  const now = new Date(Date.now() + 9 * 3600e3); now.setUTCDate(0);
+  const prev = now.toISOString().slice(0, 7), full = [pm.upto, prev, y + '-12'].sort()[0];      // 결제가 다 올라온 마지막 달
+  const tl = TL || [], live = tl.some(x => !x.ended_on || String(x.ended_on).slice(0, 4) > y);
+  const endOn = tl.map(x => String(x.ended_on || '').slice(0, 7)).filter(m => m.slice(0, 4) === y).sort().pop() || '';
+  const gap = mkNum(full) - mkNum(run.last) >= 2, ended = gap || (tl.length > 0 && !live && !!endOn);
+  let last = run.last;
+  if (ended && !gap && endOn > last && endOn > full) last = endOn;      // 종결한 달 결제가 아직 안 올라옴
+  return { from: run.first + '-01', to: ended ? mkLast(last) : y + '-12-31', ended, last, word: last > run.last ? '수업 종결 ' : '마지막 결제 ', early: run.first === pm.since };
+}
+function esSpanHint() {
+  if (!ES_PAY) return '';
+  return '<div class="no-print" id="esHint" style="font-size:11.5px;color:#7E5530;margin-top:3px">카드 결제 기준 ' + esDot(ES_PAY.from) + ' ~ ' + esDot(ES_PAY.to)
+    + (ES_PAY.ended ? ' (' + ES_PAY.word + Number(ES_PAY.last.slice(5)) + '월)' : ' (계속 이용 중)')
+    + ' <button type="button" id="esHintB" style="width:auto;margin:0 0 0 4px;padding:2px 9px;font-size:11.5px">이 기간 넣기</button> 다르면 날짜를 직접 고쳐 주세요'
+    + (ES_PAY.early ? '<br>결제 기록은 ' + Number(ES_PAY.from.slice(0, 4)) + '년 ' + Number(ES_PAY.from.slice(5, 7)) + '월부터 있습니다 — 그 전부터 이용했으면 시작일을 고쳐 주세요' : '') + '</div>';
+}
+// 마지막 결제 달 = 종료 보고서를 쓰는 달 — 그 달 기록지 위에 알림
+function esBoxDraw() {
+  const b = $('esBox'); if (!b) return;
+  const mk = year + '-' + String(month).padStart(2, '0'), on = !!(ES_PAY && ES_PAY.ended && ES_PAY.last === mk && !(ES_DOC && ES_DOC.done));
+  b.style.display = on ? 'block' : 'none';
+  b.innerHTML = on ? '<b>종료(상담) 보고서를 작성해 주세요</b> · ' + ES_PAY.word + month + '월 <button type="button" onclick="esOpen()">종료 보고서 열기</button>' : '';
+}
 function esKey() { return String(year); }
 function esReset() {
-  ES_DOC = null; ES_REQ++; ES_DIRTY = false; ES_OPEN = false;
+  ES_DOC = null; ES_REQ++; ES_DIRTY = false; ES_OPEN = false; ES_PAY = null;
+  { const b = $('esBox'); if (b) b.style.display = 'none'; }
   const w = $('esWrap'); if (w) { w.style.display = 'none'; w.innerHTML = ''; }
 }
 async function esLoad(cid) {
@@ -2773,6 +2829,9 @@ async function esLoad(cid) {
     if (req !== ES_REQ) return;
     ES_DOC = (data && data[0]) || null;
   } catch (e) { console.warn('종결 안내문을 불러오지 못했습니다', e); }
+  const pm = await payMonths(cid);
+  if (req !== ES_REQ) return;
+  ES_PAY = esSpan(pm); esBoxDraw();
   dlDraw();
   if (ES_AUTO && String(cid) === String(ES_AUTO)) { ES_AUTO = null; setTimeout(() => { if (req === ES_REQ && !ES_OPEN) esOpen(); }, 700); }
 }
@@ -2789,7 +2848,8 @@ function esPostText() {
   if (!p) return '<span style="color:#B5402A">사후검사 없음 — 오른쪽 「사후평가」 라벨에서 적어 주세요</span>';
   return '정서·사회성 사전 ' + esc(p.pre || '—') + ' → 사후 ' + esc(p.post || '(날짜 없음)') + (p.verdict ? ' · 판정 「' + esc(p.verdict) + '」' : '');
 }
-function esEndDefault() {
+function esEndDefault() { return ES_PAY ? ES_PAY.to : esEndOld(); }
+function esEndOld() {        // 결제 기록이 없는 아동 — 수업 종결일
   const e = therapy && therapy.ended_on ? String(therapy.ended_on).slice(0, 10) : '';
   return e && e.slice(0, 4) === String(year) ? e : year + '-12-31';
 }
@@ -2879,14 +2939,17 @@ async function esOpen() {
   const pp = f => ' <label class="no-print" style="margin-left:12px;font-size:12px;color:#7E5530;white-space:nowrap"><input type="checkbox" data-c="' + f + '"' + (d[f] ? ' checked' : '') + ' style="width:auto;vertical-align:middle"> 종이 서류로 있음</label>';
   const rd = (f, opts) => opts.map(o => '<label style="margin-right:10px"><input type="radio" name="es_' + f + '" data-r="' + f + '" value="' + o + '"' + (d[f] === o ? ' checked' : '') + '>' + o + '</label>').join('') + esFromTag(f);
   const th = SCHED && SCHED[0] ? thrName(SCHED[0].therapist_id) : '';
-  const st = therapy && therapy.started_on ? String(therapy.started_on).slice(0, 10) : '';
+  const st0 = therapy && therapy.started_on ? String(therapy.started_on).slice(0, 10) : '', st = ES_PAY ? ES_PAY.from : st0;
+  // 전에 저절로 들어간 채 저장된 기간(수업 시작일 ~ 종결일)은 카드 결제 기준으로 바꿔 보여 줌 · 직접 고친 날짜와 끝난 보고서는 그대로
+  let spanNew = false;
+  if (ES_PAY && ES_DOC && !ES_DOC.done && (d.start_on || '') === st0 && (d.end_on || '') === esEndOld() && (d.start_on !== st || d.end_on !== ES_PAY.to)) { d.start_on = st; d.end_on = ES_PAY.to; spanNew = true; }
   const w = $('esWrap');
   w.innerHTML = '<div class="sheet chgsheet icsheet on" id="es_sheet">'
     + '<div class="ic-top"><div></div><div class="ic-title" style="letter-spacing:3px">서비스 종료(상담) 보고서</div>'
     +   '<table class="ic-pay"><tr><td>담당</td><td>센터장</td></tr><tr><td></td><td></td></tr></table></div>'
     + '<table class="ic-tbl"><colgroup><col style="width:16%"><col style="width:22%"><col style="width:14%"><col></colgroup>'
     + '<tr><th>서비스명</th><td class="auto">발달재활서비스</td><th>이용자명</th><td class="auto">' + esc(child.name || '') + ' (' + esc(icBirth(child.birth)) + ')</td></tr>'
-    + '<tr><th>서비스 기간</th><td colspan="3">' + dt('start_on', st, '190px') + ' &nbsp;~&nbsp; ' + dt('end_on', esEndDefault(), '190px') + '</td></tr>'
+    + '<tr><th>서비스 기간</th><td colspan="3">' + dt('start_on', st, '190px') + ' &nbsp;~&nbsp; ' + dt('end_on', esEndDefault(), '190px') + esSpanHint() + '</td></tr>'
     + '<tr><th>종결 사유</th><td colspan="3">' + rd('why', ['바우처 지원기간 만료', '재계약(연장)', '개인 사정', '목표 달성', '기타']) + ip('why_etc', '기타 사유', '160px') + '</td></tr>'
     + '<tr><th>제공인력</th><td class="auto">' + esc(th) + '</td><th>이용 등급</th><td class="auto">' + esc(GRADE && GRADE.grade ? GRADE.grade + '형' : '') + '</td></tr>'
     + '<tr><th>서비스 내용</th><td colspan="3">' + tx('content', '제공한 서비스 내용') + '</td></tr>'
@@ -2911,7 +2974,7 @@ async function esOpen() {
   chgStamp();
   ES_DIRTY = false; ES_OPEN = true;
   const sh = $('es_sheet');
-  if (filled) { ES_DIRTY = true; const b0 = $('esSave'); if (b0) { b0.classList.remove('done'); b0.textContent = '저장 전'; } }
+  if (filled || spanNew) { ES_DIRTY = true; const b0 = $('esSave'); if (b0) { b0.classList.remove('done'); b0.textContent = '저장 전'; } }
   const mark = e => { const f = e.target && e.target.dataset ? (e.target.dataset.f || e.target.dataset.r) : '';
     if (f) { const tg = sh.querySelector('.es-from[data-from="' + f + '"]'); if (tg) tg.remove(); }
     if (f && e.target.dataset.f) { const p = sh.querySelector('.ic-pr[data-p="' + f + '"]'); if (p) p.textContent = e.target.value; }
@@ -2919,6 +2982,8 @@ async function esOpen() {
   sh.addEventListener('input', mark); sh.addEventListener('change', mark);
   $('esSave').onclick = esSave; $('esPrint').onclick = () => esPrintSheet('es_sheet'); $('esPrintN').onclick = () => { esNoticeFill(); esPrintSheet('es_notice'); };
   $('esClose').onclick = esClose;
+  if ($('esHintB')) $('esHintB').onclick = () => [['start_on', ES_PAY.from], ['end_on', ES_PAY.to]].forEach(([f, x]) => {
+    const el = sh.querySelector('[data-f="' + f + '"]'); el.value = x; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); });
   w.style.display = 'block'; dlDraw();
   w.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
@@ -2943,7 +3008,7 @@ async function esSave() {
     const { data, error } = await sb.from('nl_dev_docs').upsert(row, { onConflict: 'child_id,doc_type,doc_key' }).select('id, doc_key, data, done, done_on, updated_at');
     if (error) throw error;
     if (!data || !data.length) throw new Error('저장된 줄을 돌려받지 못했습니다 (권한 확인)');
-    ES_DOC = data[0]; ES_DIRTY = false;
+    ES_DOC = data[0]; ES_DIRTY = false; esBoxDraw();
     if (b) { b.disabled = false; b.classList.add('done'); b.textContent = '✓ 저장됨'; }
     if (!done) alert('저장했습니다.\n① 종료 안내 · ② 사후검사 · ③ 종료 상담(날짜 · 내용) 가운데 빈 것이 있어 라벨은 「작성 중」입니다.');
     dlDraw();
@@ -3423,6 +3488,13 @@ async function rpLoad(cid, mk) {
                 [].concat(...(TL || []).map(t => (t.nl_therapy_schedules || []).map(sc => String(sc.from_date || '')))))
               .filter(d => /^\d{4}-\d{2}-\d{2}/.test(d) && d.slice(0, 10) <= to).sort()[0] || '';
   if (st0 && st0.slice(0, 10) > from) from = st0.slice(0, 10);
+  // 서비스 제공기간 = 그해 카드 결제 시작 달 1일 ~ 6월 30일 / 12월 31일 (2026-12-19 은정님) · 결제 기록이 없으면 전처럼
+  const perOld = rpDot(from) + ' ~ ' + rpDot(to);
+  const pm = await payMonths(cid);
+  if (req !== RP_REQ) return;
+  const run = pm && payRun(pm.ms, to.slice(0, 7)), hasPay = !!(run && run.last >= y + '-01');
+  if (hasPay) from = (run.first > y + '-01' ? run.first : y + '-01') + '-01';
+  const perNew = rpDot(from) + ' ~ ' + rpDot(to);
   try {
     // 장기 · 단기목표는 [서식 8호] 제공 계획서에서 그대로 가져온다 (2026-10-09 은정님)
     //   그 기간 끝 달까지 적은 계획서 중 가장 늦은 것 · 계획서가 없으면 비워 둔다
@@ -3443,10 +3515,14 @@ async function rpLoad(cid, mk) {
       const x = rcRowInfo(i);
       if (x && x.prov && x.prov.slice(0, 7) === mk && x.prov > ev) ev = x.prov;
     }
-    RP = { type, key, from, to, doc: dq.data || null, dirty: false,
+    // 전에 저절로 들어간 기간 그대로 저장된 보고서는 새 기간으로 · 직접 고친 글과 「작성 끝」 보고서는 그대로
+    const doc = dq.data || null;
+    const swap = !!(hasPay && doc && !doc.done && doc.data && doc.data.period === perOld && perOld !== perNew);
+    if (swap) doc.data = Object.assign({}, doc.data, { period: perNew });
+    RP = { type, key, from, to, doc, dirty: swap, pay: hasPay ? perNew : '',
       auto: {
         child: child ? child.name || '' : '', birth: child && child.birth ? String(child.birth).slice(0, 10).replace(/-/g, '.') : '',
-        writer: schedThNames(thrName), period: rpDot(from) + ' ~ ' + rpDot(to), eval_on: rpDot(ev || to),
+        writer: schedThNames(thrName), period: perNew, eval_on: rpDot(ev || to),
         area: ($('s1_area') && $('s1_area').value) || '',
         // 활동 · 변화 · 상담 · 의견 · 비고는 담당 선생님이 적는다 (비워 둠)
         goal_long: gl, goal_short: gs, act: '', change: '', talk: '',
@@ -3487,7 +3563,9 @@ function rpDraw() {
     // 목표 줄만 장기 1 : 단기 2 (2026-12-19 은정님) — 다른 줄 폭은 그대로
     + '<colgroup><col style="width:15%"><col style="width:28.4%"><col style="width:6.6%"><col style="width:22%"><col style="width:28%"></colgroup>'
     + '<tr><th>아동명</th><td colspan="2">' + inp('child') + '</td><th>생년월일</th><td>' + inp('birth') + '</td></tr>'
-    + '<tr><th>작성자</th><td colspan="2">' + inp('writer') + '</td><th>서비스 제공기간</th><td>' + inp('period') + '</td></tr>'
+    + '<tr><th>작성자</th><td colspan="2">' + inp('writer') + '</td><th>서비스 제공기간</th><td>' + inp('period')
+    +   (RP.pay ? '<div class="no-print" style="font-size:11px;color:#7E5530;margin-top:2px">' + (rpVal('period') === RP.pay ? '카드 결제 기준 · 다르면 직접 고쳐 주세요'
+          : '카드 결제 기준 ' + esc(RP.pay) + ' <button type="button" id="rpPayB" style="width:auto;margin:0;padding:1px 8px;font-size:11px">넣기</button>') + '</div>' : '') + '</td></tr>'
     + '<tr><th>' + (RP.type === '중간보고' ? '중간평가일' : '종결평가일') + '</th><td colspan="2">' + inp('eval_on') + '</td><th>발달재활서비스 제공영역</th><td>' + inp('area') + '</td></tr>'
     + '<tr><th colspan="5">서비스 진행내용</th></tr>'
     + '<tr><th rowspan="2">서비스 목표</th><th>장기목표</th><th colspan="3">단기목표</th></tr>'
@@ -3521,6 +3599,7 @@ function rpDraw() {
     const bt = sh.querySelector('.chg-save');
     if (bt) { bt.classList.remove('done'); bt.textContent = '저장 전'; bt.disabled = false; }
   });
+  if ($('rpPayB')) $('rpPayB').onclick = () => { const el = sh.querySelector('[data-f="period"]'); el.value = RP.pay; el.dispatchEvent(new Event('input', { bubbles: true })); };
   chgStamp();
   w.style.display = open ? 'block' : 'none';
   if (RP.doc) DL_HAS[RP.type] = true;
