@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>소득공제 발행 리스트 - 나무링크</title>
+<style>
+  :root {
+    --ink:#1c1f1a; --ink2:#5a6156; --ink3:#9aa294;
+    --line:#e8ebe4; --bg:#f7f8f5; --acc:#3c7a4a; --acc-bg:#eef3ec;
+  }
+  * { box-sizing:border-box; }
+  body { font-family:-apple-system, "Malgun Gothic", sans-serif; background:var(--bg);
+         margin:0; padding:28px 20px; color:var(--ink);
+         font-variant-numeric:tabular-nums; -webkit-font-smoothing:antialiased; }
+
+  .box  { max-width:400px; margin:56px auto; background:#fff; border-radius:14px;
+          padding:32px; border:1px solid var(--line); }
+  .wide { max-width:1000px; margin:0 auto; }
+
+  h1 { font-size:19px; font-weight:600; letter-spacing:-.01em; margin:0; }
+  .sub { font-size:13px; color:var(--ink3); margin:6px 0 24px; }
+  label { display:block; font-size:12px; color:var(--ink2); margin:16px 0 6px; }
+
+  input, select { font:inherit; font-size:14px; padding:9px 11px; color:var(--ink);
+                  border:1px solid var(--line); border-radius:8px; background:#fff; }
+  input:focus, select:focus { outline:2px solid var(--acc); outline-offset:-1px;
+                              border-color:transparent; }
+  .box input { width:100%; }
+
+  button { font:inherit; font-size:14px; font-weight:500; padding:10px 16px;
+           background:var(--acc); color:#fff; border:none; border-radius:8px; cursor:pointer; }
+  button:hover { filter:brightness(1.08); }
+  button:disabled { background:#c3c8c0; cursor:default; }
+  .box button { width:100%; padding:12px; margin-top:24px; }
+  .ghost { background:none; color:var(--ink2); border:1px solid var(--line); }
+
+  .out { margin-top:16px; padding:12px 14px; border-radius:8px; font-size:13.5px;
+         line-height:1.6; display:none; white-space:pre-wrap; }
+  .ok  { background:var(--acc-bg); color:#2c5c37; display:block; }
+  .err { background:#fdeeee; color:#9c2b2b; display:block; }
+
+  .top { display:flex; justify-content:space-between; align-items:flex-start;
+         gap:12px; margin-bottom:24px; }
+  .who { font-size:13px; color:var(--ink3); margin-top:4px; }
+  .btn-home { display:inline-block; padding:8px 16px; background:#2e7d32; color:#fff;
+              font-size:13px; border-radius:8px; text-decoration:none;
+              white-space:nowrap; margin-right:8px; }
+  .btn-home:hover { filter:brightness(1.08); }
+
+  .tools { display:flex; gap:10px; flex-wrap:wrap; align-items:center;
+           padding-bottom:18px; border-bottom:1px solid var(--line); margin-bottom:8px; }
+  .allsum { margin-left:auto; font-size:14px; color:var(--ink2); }
+
+  .note { font-size:12.5px; color:var(--ink3); line-height:1.9; margin:14px 0 22px; }
+  .note b { color:var(--ink2); font-weight:600; }
+
+  .kid { background:#fff; border:1px solid var(--line); border-radius:12px;
+         padding:16px 18px; margin-bottom:12px; }
+  .kid.done { border-color:#bcd6c0; background:#fbfdfa; }
+  .khead { display:flex; align-items:center; gap:10px; margin-bottom:4px; flex-wrap:wrap; }
+  .kname { font-size:15px; font-weight:600; }
+  .kno   { font-size:12px; color:var(--ink3); }
+  .kamt  { margin-left:auto; font-size:15px; font-weight:600; color:var(--acc); }
+  .kdone { font-size:12px; color:#2c5c37; background:var(--acc-bg);
+           padding:3px 9px; border-radius:99px; }
+
+  .kbody { font-size:12.5px; color:var(--ink2); line-height:1.8; margin:8px 0 0; }
+  .kbody .tag { display:inline-block; background:#f2f4f0; border-radius:6px;
+                padding:1px 7px; margin-right:5px; font-size:11.5px; }
+
+  table.mix { width:100%; border-collapse:collapse; margin-top:10px; }
+  table.mix th { font-size:11.5px; color:var(--ink3); font-weight:500;
+                 text-align:left; padding:0 6px 5px; white-space:nowrap; }
+  table.mix td { padding:3px 6px; border-top:1px solid var(--line);
+                 font-size:12.5px; vertical-align:middle; }
+  td.zc { width:92px; white-space:nowrap; }
+  td.zc label { display:inline-flex; align-items:center; gap:5px;
+                cursor:pointer; font-size:12px; color:var(--ink2); }
+  td.zc input { width:15px; height:15px; accent-color:var(--acc); cursor:pointer; }
+
+  .kfoot { display:flex; gap:8px; align-items:center; margin-top:12px; flex-wrap:wrap; }
+  .kfoot input { font-size:13px; padding:7px 10px; }
+  .w-id  { width:150px; }
+  .w-no  { width:150px; }
+  .w-day { width:140px; }
+
+  .empty { text-align:center; color:var(--ink3); font-size:13.5px; padding:40px 0; }
+  table.mix td.mm { color:var(--ink3); font-size:11.5px; }
+  table.mix.bank tr.sumrow td { font-weight:600; color:var(--acc);
+                                border-top:2px solid var(--line); }
+  .asktitle { font-size:12px; color:#8a6d1f; background:#fff3c4;
+              display:inline-block; padding:3px 9px; border-radius:6px;
+              margin-top:14px; }
+  .fold { font-size:12px; color:var(--acc); cursor:pointer; user-select:none;
+          margin-top:8px; display:inline-block; }
+
+  /* ── 꾸밈 B (2026-09-18) ── */
+  :root { --ink:#2F2926; --ink2:#5F5E5A; --ink3:#A39C95;
+          --line:#ECE8E3; --bg:#F5F4F2; --acc:#B07A4A; --acc-bg:#F8F1E8;
+          --camBg:#FBF5EE; }
+  body { padding:0; }
+  .hd { background:#fff; border-bottom:1px solid var(--line); display:flex;
+        align-items:center; gap:10px; flex-wrap:wrap; padding:10px 16px; }
+  .hd img.lg { height:22px; display:block; }
+  .hd .bar0 { width:1px; height:16px; background:var(--line); }
+  .hd h1 { font-size:15px; font-weight:600; margin:0; }
+  .hd .sp { flex:1 1 auto; }
+  .box { max-width:420px; margin:60px auto; border-radius:12px; padding:28px; }
+  .box img.lg { height:26px; display:block; margin:0 auto 14px; }
+  .wide { max-width:1000px; margin:0 auto; padding:16px; }
+  h1 { font-size:18px; font-weight:600; }
+  .who { font-size:12px; color:var(--ink3); }
+  button { background:#fff; color:var(--ink); border:1px solid var(--ink3);
+           border-radius:8px; font-weight:500; padding:7px 15px; }
+  button:hover { background:var(--acc-bg); filter:none; }
+  button:disabled { background:#f2f1ee; color:var(--ink3); border-color:var(--line); }
+  .ghost { background:#fff; color:var(--ink); border:1px solid var(--line); }
+  .btn-home { background:#fff; color:var(--acc); border:1px solid var(--line);
+              padding:5px 12px; border-radius:8px; margin-right:0; }
+  .btn-home:hover { background:var(--acc-bg); filter:none; }
+  input, select { border:1px solid var(--line); border-radius:8px; }
+  .out.ok  { background:#fff; border-left:3px solid #5E9A6E; color:var(--ink);
+             border-radius:0; }
+  .out.err { background:#fff; border-left:3px solid #D8684A; color:#993C1D;
+             border-radius:0; }
+  .kid { border:1px solid var(--line); border-radius:12px; }
+  .kid.done { border-radius:0; border-left:3px solid #5E9A6E;
+              border-color:var(--line); background:#fff; }
+  .kamt { color:var(--acc); font-weight:500; }
+  .kdone { background:#EAF3DE; color:#3B6D11; }
+  .kbody .tag { background:#F1EFE8; }
+  table.mix.bank tr.sumrow td { color:var(--acc); font-weight:500;
+                                border-top:2px solid var(--line); }
+  .asktitle { color:#854F0B; background:#FAEEDA; }
+  .fold { color:var(--acc); }
+  td.zc input { accent-color:var(--acc); }
+  /* 카드 · 계좌 · 현영 · 발행 리스트 (2026-12-15) */
+  .kseg { display:inline-flex; align-items:center; gap:0; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  .kseg button { width:auto; margin:0; padding:3px 9px; font-size:12px; border:none; border-radius:0; background:#fff; color:var(--ink2); }
+  .kseg button + button { border-left:1px solid var(--line); }
+  .kseg button.on { background:var(--acc); color:#fff; }
+  .kseg button.on.k-card { background:#8AA6C1; } .kseg button.on.k-done { background:#5E9A6E; }
+  .kask { margin-left:6px; font-size:11.5px; color:#854F0B; background:#FAEEDA; padding:1px 6px; border-radius:6px; }
+  .kseg-note { font-size:11.5px; color:var(--ink3); }
+  td.zc2 { white-space:nowrap; }
+  tr.rdone td, tr.rcard td { color:var(--ink3); }
+  .vseg { display:inline-flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  .vseg button { border:none; border-radius:0; padding:7px 12px; }
+  .vseg button.on { background:var(--acc); color:#fff; }
+  table.clist { width:100%; border-collapse:collapse; background:#fff; border:1px solid var(--line); font-size:13px; }
+  table.clist th { text-align:left; font-weight:500; color:var(--ink2); background:var(--acc-bg); padding:7px 8px; border-bottom:1px solid #C9A27E; white-space:nowrap; }
+  table.clist td { padding:6px 8px; border-top:1px solid var(--line); vertical-align:middle; }
+  table.clist tr.ldone td { background:#F6FAF2; }
+  .lmiss { color:#C2553A; }
+  tr.lsec td { background:#F5F4F2; font-weight:500; color:var(--ink2); padding:8px; border-top:2px solid var(--line); }
+  .klive { font-size:11.5px; color:#3B6D11; background:#EAF3DE; padding:1px 7px; border-radius:6px; white-space:nowrap; }
+  .kend { font-size:11.5px; color:#5F5E5A; background:#F1EFE8; padding:1px 7px; border-radius:6px; white-space:nowrap; }
+  .dbtn { padding:4px 12px; font-size:12.5px; color:var(--acc); border:1px solid #C9A27E; }
+  table.clist td .mm { color:var(--ink3); font-size:11.5px; }
+  .lchk { display:inline-flex; align-items:center; gap:6px; cursor:pointer; margin:0; font-size:12px; }
+  .lchk input { width:16px; height:16px; accent-color:#5E9A6E; }
+</style>
+</head>
+<body>
+
+<div class="box" id="loginBox">
+  <img src="img/nl-logo.png" alt="" class="lg" onerror="this.style.display='none'">
+  <h1 style="text-align:center">소득공제 발행 리스트</h1>
+  <div class="sub" style="text-align:center">나무링크</div>
+  <label for="em">이메일</label>
+  <input id="em" type="email" autocomplete="username" placeholder="you@example.com">
+  <label for="pw">비밀번호</label>
+  <input id="pw" type="password" autocomplete="current-password">
+  <button id="btn">로그인</button>
+  <div id="msg" class="out"></div>
+</div>
+
+<div id="mainBox" style="display:none;">
+  <div class="hd">
+    <img src="img/nl-logo.png" alt="" class="lg" onerror="this.style.display='none'">
+    <span class="bar0"></span>
+    <h1>소득공제 발행 리스트</h1>
+    <span class="who" id="who"></span>
+    <span class="sp"></span>
+    <button id="out" class="ghost">로그아웃</button>
+    <a href="index.html" class="btn-home">처음으로</a>
+  </div>
+  <div class="wide">
+
+  <div class="tools">
+    <select id="year"></select>
+    <select id="filt">
+      <option value="">전체</option>
+      <option value="todo">아직 발행 안 한 아동</option>
+      <option value="done">발행 끝난 아동</option>
+      <option value="end">종결 아동만</option>
+    </select>
+    <input id="q" type="search" placeholder="아동 이름 · 번호" style="width:150px;">
+    <button id="load">불러오기</button>
+    <span class="allsum" id="allsum"></span>
+  </div>
+
+  <div class="note">
+    아동 이름을 찾아 <b>증명서</b>를 누르면 1년치가 한 장으로 나옵니다. 종결한 달을 몰라도 됩니다.<br>
+    금액은 그해에 <b>실제로 낸 돈 전부 (카드 + 계좌)</b>이고, 정부 지원금은 들어 있지 않습니다.<br>
+    증명서를 드렸으면 <b>발행 완료</b>를 체크하세요. 오늘 날짜로 남습니다.
+  </div>
+
+  <div id="kids"></div>
+  <div class="empty" id="empty">연도를 고르고 불러오기를 누르세요.</div>
+  <div id="msg2" class="out"></div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="nl-login.js"></script>
+<script src="nl-deduct.js?v=1222"></script>
+<script>
+// 저장 결과 확인 (2026-11-21) — 표 잠금에 걸리면 오류 없이 0줄이 바뀌므로 돌려받은 줄 수를 본다
+async function rowsOk(q) {
+  const r = await q;
+  if (!r.error && !(r.data && r.data.length))
+    r.error = { message: '서버에서 바뀐 줄이 없습니다. 다른 곳에서 이미 바뀌었거나 로그인이 끊겼을 수 있습니다. 새로고침(F5) 뒤 다시 확인해 주세요.' };
+  return r;
+}
+const URL_ = 'https://mrezaqgfyvgdtukzkidb.supabase.co';
+const KEY_ = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1yZXphcWdmeXZnZHR1a3praWRiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE3MjMxNjEsImV4cCI6MjA5NzI5OTE2MX0.xNWlRG9XajOg4cE6SgeVne8kFiO8ZiQCatJHRymT6nc';
+
+const sb = window.supabase.createClient(URL_, KEY_, {
+  auth: { storage: nlStore, persistSession: true,
+          autoRefreshToken: true, detectSessionInUrl: false }
+});
+const $ = id => document.getElementById(id);
+
+let NAMES = {}, SUMS = null, RECS = {}, HASTB = true;
+
+function show(el, t, ok) { el.textContent = t; el.className = 'out ' + (ok ? 'ok' : 'err'); }
+function esc(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function won(n) { return (n || 0).toLocaleString() + '원'; }
+function bd6(b) { const d = String(b || '').replace(/[^0-9]/g, ''); return d.length >= 8 ? d.slice(2, 8) : ''; }
+function nmBd(id) { const c = NAMES[id] || {}; return (c.name || ('아동 ' + id)) + (bd6(c.birth) ? ' ' + bd6(c.birth) : ''); }
+function isEnded(id) { const st = (NAMES[id] || {}).status; return st === '종결' || st === '타기관이용'; }
+async function afterLogin(user) {
+  const { data: me, error: e1 } = await sb
+    .from('nl_therapists').select('id, name, role')
+    .eq('login_email', user.email.toLowerCase()).maybeSingle();
+  if (e1)  { show($('msg'), '❌ 직원 조회 실패\n' + e1.message, false); return; }
+  if (!me) {
+    // 직원이 아닌 계정은 로그인을 남기지 않는다 (2026-09-21)
+    try { await sb.auth.signOut({ scope: 'local' }); } catch (e) {}
+    show($('msg'), '⚠️ 직원 표에 이 이메일이 없습니다.', false); return;
+  }
+  // 관리자·행정(8·9번)만 — 표 잠금도 8·9번만 (2026-09-21)
+  if ([8, 19].indexOf(Number(me.id)) < 0) {
+    show($('msg'), '⚠️ 이 화면은 관리자·행정만 볼 수 있습니다.', false); return;
+  }
+  nlKeep(me.id);   // 대표(8번)만 로그인을 브라우저에 남긴다
+
+  const c = await sb.from('nl_children').select('id, name, manager_no, birth, status');
+  if (c.error)  { show($('msg'), '❌ 아동 조회 실패\n' + c.error.message, false); return; }
+  (c.data || []).forEach(x => NAMES[x.id] = x);
+
+  const now = new Date(), y0 = now.getFullYear();
+  $('year').innerHTML = [y0, y0 - 1].map(y => '<option value="' + y + '">' + y + '년</option>').join('');
+  // 연말정산은 1~3월에 지난해 것을 뽑는다
+  $('year').value = String(now.getMonth() < 3 ? y0 - 1 : y0);
+
+  $('who').textContent = me.name + ' (' + me.role + ') 님';
+  $('loginBox').style.display = 'none';
+  $('mainBox').style.display  = 'block';
+  load();     // 들어오면 올해를 바로 불러옴 (2026-12-15)
+}
+
+let LOADSEQ = 0;
+async function load() {
+  const y = $('year').value, seq = ++LOADSEQ;
+  $('load').disabled = true; $('load').textContent = '불러오는 중...';
+  $('msg2').className = 'out';
+  try {
+    const s = await NLDeduct.load(sb, y);
+    const r = await sb.from('nl_deduct_issues').select('id, child_id, year, amount, issued_on').eq('year', Number(y));
+    if (seq !== LOADSEQ) return;
+    HASTB = !r.error;      // 발행 표를 못 읽어도 증명서는 뽑을 수 있게
+    if (r.error) show($('msg2'), '발행 완료 기록을 읽지 못했습니다. 증명서 인쇄는 됩니다.\n' + r.error.message, false);
+    SUMS = s; RECS = {};
+    (r.data || []).forEach(x => RECS[x.child_id] = x);
+    render();
+  } catch (e) {
+    if (seq === LOADSEQ) show($('msg2'), '❌ 불러오기 실패\n' + (e.message || e), false);
+  } finally {
+    if (seq === LOADSEQ) { $('load').disabled = false; $('load').textContent = '불러오기'; }
+  }
+}
+// 1,2,3,5 → 「1~3 · 5월」
+function monTxt(mon) {
+  const a = Object.keys(mon).map(Number).filter(m => mon[m] > 0).sort((x, z) => x - z), out = [];
+  a.forEach(m => { const l = out[out.length - 1]; if (l && l[1] === m - 1) l[1] = m; else out.push([m, m]); });
+  return out.length ? out.map(r => r[0] === r[1] ? r[0] : r[0] + '~' + r[1]).join(' · ') + '월' : '';
+}
+function render() {
+  if (!SUMS) return;
+  const filt = $('filt').value, q = $('q').value.replace(/\s/g, '');
+  const isDone = id => !!(RECS[id] && RECS[id].issued_on);
+  let ids = Object.keys(SUMS).filter(id => SUMS[id].gross > 0);
+  if (q) ids = ids.filter(id => /^[0-9]+$/.test(q) ? String(id) === q : String((NAMES[id] || {}).name || '').replace(/\s/g, '').indexOf(q) >= 0);
+  if (filt === 'todo') ids = ids.filter(id => !isDone(id));
+  if (filt === 'done') ids = ids.filter(isDone);
+  if (filt === 'end')  ids = ids.filter(isEnded);
+  ids.sort((a, b) => String((NAMES[a] || {}).name || '').localeCompare(String((NAMES[b] || {}).name || ''), 'ko') || a - b);
+  const live = ids.filter(id => !isEnded(id)), ended = ids.filter(isEnded);
+  $('allsum').textContent = '아동 ' + ids.length + '명 (진행 ' + live.length + ' · 종결 ' + ended.length + ') · 발행 완료 ' + ids.filter(isDone).length;
+  $('empty').style.display = ids.length ? 'none' : 'block';
+  $('empty').textContent = '해당하는 아동이 없습니다.';
+  if (!ids.length) { $('kids').innerHTML = ''; return; }
+  const row = id => {
+    const g = SUMS[id], rec = RECS[id] || {}, end = isEnded(id), done = !!rec.issued_on;
+    const moved = done && Number(rec.amount) !== g.gross;
+    return '<tr data-child="' + id + '"' + (done ? ' class="ldone"' : '') + '>'
+      + '<td><span class="' + (end ? 'kend' : 'klive') + '">' + (end ? '종결' : '진행 중') + '</span></td>'
+      + '<td>' + id + '</td><td>' + esc(nmBd(id)) + '</td>'
+      + '<td>' + monTxt(g.mon) + '</td>'
+      + '<td style="text-align:right;">' + won(g.gross) + '</td>'
+      + '<td>' + (g.unpaid ? '<span class="lmiss">' + won(g.unpaid) + '</span>' : '') + '</td>'
+      + '<td><button type="button" class="dbtn">증명서</button></td>'
+      + '<td style="text-align:center;"><label class="lchk"><input type="checkbox" class="lis"' + (done ? ' checked' : '') + (HASTB ? '' : ' disabled') + '>'
+      + (done ? ' <span class="mm">' + esc(rec.issued_on) + '</span>' : '') + '</label>'
+      + (moved ? '<div class="lmiss" style="font-size:11.5px;">발행 뒤 금액 바뀜 (발행 ' + won(Number(rec.amount)) + ')</div>' : '') + '</td></tr>';
+  };
+  const sec = (ttl, list) => '<tr class="lsec"><td colspan="8">' + ttl + ' ' + list.length + '명</td></tr>'
+    + (list.length ? list.map(row).join('') : '<tr><td colspan="8" class="mm">없음</td></tr>');
+  $('kids').innerHTML = '<div style="overflow-x:auto;"><table class="clist"><thead><tr><th>구분</th><th>번호</th><th>아동</th><th>낸 달</th>'
+    + '<th style="text-align:right;">연간 금액</th><th>미납</th><th>소득공제</th><th style="text-align:center;">발행 완료</th></tr></thead><tbody>'
+    + sec('진행 중 아동', live) + sec('종결 아동', ended) + '</tbody></table></div>';
+  $('kids').querySelectorAll('.lis').forEach(b => b.onchange = () => setIssued(Number(b.closest('tr').dataset.child), b));
+  $('kids').querySelectorAll('.dbtn').forEach(b => b.onclick = () => {
+    const id = b.closest('tr').dataset.child;
+    NLDeduct.open(sb, NAMES[id], $('year').value);
+  });
+}
+async function setIssued(cid, box) {
+  const y = Number($('year').value), on = box.checked, g = SUMS[cid];
+  if (on && g.unpaid && !confirm('아직 안 낸 돈이 ' + won(g.unpaid) + ' 있습니다.\n나중에 내시면 증명서 금액이 달라집니다. 그래도 발행 완료로 표시할까요?')) { box.checked = false; return; }
+  box.disabled = true;
+  const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+  try {
+    const { data, error } = await rowsOk(sb.from('nl_deduct_issues')
+      .upsert({ child_id: cid, year: y, amount: g.gross, issued_on: on ? today : null, updated_at: new Date().toISOString() }, { onConflict: 'child_id,year' })
+      .select('id, child_id, year, amount, issued_on'));
+    if (error) throw error;
+    RECS[cid] = data[0];
+    render();
+  } catch (e) {
+    box.checked = !on; box.disabled = false;
+    alert('발행 완료 표시를 저장하지 못했습니다.\n' + (e.message || e));
+  }
+}
+
+$('load').onclick = load;
+$('year').onchange = load;
+$('filt').onchange = render;
+$('q').addEventListener('input', render);
+
+$('btn').onclick = async () => {
+  const email = $('em').value.trim().toLowerCase();
+  const pw    = $('pw').value;
+  if (!email || !pw) { show($('msg'), '이메일과 비밀번호를 모두 입력하세요.', false); return; }
+  $('btn').disabled = true; $('btn').textContent = '로그인 중...';
+  try {
+    const { data, error } = await sb.auth.signInWithPassword({ email, password: pw });
+    if (error) throw error;
+    await afterLogin(data.user);
+  } catch (e) {
+    show($('msg'), '❌ 로그인 실패\n' + e.message, false);
+  } finally {
+    $('btn').disabled = false; $('btn').textContent = '로그인';
+  }
+};
+$('out').onclick = async () => {
+  nlKeepOff();
+  try { await sb.auth.signOut(); } catch (e) {}
+  try { await sb.auth.signOut({ scope: 'local' }); } catch (e) {}
+  location.replace('index.html');
+};
+$('pw').addEventListener('keydown', e => { if (e.key === 'Enter') $('btn').click(); });
+
+(async () => {
+  const { data } = await sb.auth.getSession();
+  if (data && data.session) { await afterLogin(data.session.user); }
+  // 로그인이 없으면 첫 화면으로 보내지 않고 이 자리에서 로그인 칸을 보여준다
+})();
+</script>
+</body>
+</html>
