@@ -4999,15 +4999,39 @@ let calOpen = true;   // true = 달력, false = 그날 목록
 let THPICK = null;      // 켜둔 치료사 번호 (null 이면 전부)
 // 시간표에 그릴 치료사 — 왼쪽에서 켜둔 사람만
 //   ※ 수업 넣기·고치기 창의 목록은 THS 를 그대로 쓴다 (줄이면 안 되므로)
+// 퇴사한 선생님 (2026-12-23 은정님) — 퇴사 뒤에는 넘기지 못한 아동이 남아 있을 때만 시간표에 보인다
+//   보는 때(하루 보기는 그 날, 나머지는 그 달)가 퇴사일 뒤 → 퇴사일 뒤 수업 줄 · 회기가 있으면 보임
+//   보는 때가 퇴사일 앞(지난 기록)                         → 그 달 수업이 있으면 보임
+function thHere(t){
+  const left = String(t.left_on || '').slice(0, 10);
+  if (!left || MY_TH) return true;
+  const from = (VIEW === 'one' && String(oneDate).slice(0, 7) === mon) ? oneDate : mon + '-01';
+  const after = from > left;
+  if (!after && left >= todayKr()) return true;   // 아직 다니시는 중
+  const id = Number(t.id);
+  return ROWS.some(r => Number(r.therapist_id) === id
+                && (!after || !r.to_date || String(r.to_date).slice(0, 10) > left))
+      || SESS.some(x => Number(x.therapist_id) === id && x.status !== '취소' && x.plan_date
+                && String(x.plan_date).slice(0, 7) === mon
+                && (!after || (String(x.plan_date).slice(0, 10) > left && !thDoneAbs(x))));
+}
+// 넘긴 뒤에도 옛 선생님 이름으로 남는 결석 · 휴무 줄 — 보강이 잡혔거나 보강 없음이면 남은 일이 아니다
+//   (후임이 보강까지 잡았는데 결석 줄은 옛 선생님 것으로 남는 경우)
+function thDoneAbs(x){
+  if (x.status !== '결석' && x.status !== '휴무' && x.status !== '쉼') return false;
+  return !!x.no_makeup || SESS.some(m => m.makeup_for && Number(m.makeup_for) === Number(x.id)
+                                      && m.status !== '결석' && m.status !== '취소');
+}
 function thShown(){
-  if (!THPICK || !THPICK.size) return THS;
-  const p = THS.filter(x => THPICK.has(Number(x.id)));
-  return p.length ? p : THS;
+  const all = THS.filter(thHere);
+  if (!THPICK || !THPICK.size) return all;
+  const p = all.filter(x => THPICK.has(Number(x.id)));
+  return p.length ? p : all;
 }
 // 주간 보기 전용 — 체크한 치료사만. 아무도 안 골랐으면 빈 것
 function thPicked(){
   if (!THPICK || !THPICK.size) return [];
-  return THS.filter(x => THPICK.has(Number(x.id)));
+  return THS.filter(x => THPICK.has(Number(x.id)) && thHere(x));
 }
 function drawSideTh(){
   const box = $('sideTh');
@@ -5019,7 +5043,7 @@ function drawSideTh(){
     box.innerHTML = ''; box.style.display = 'none';
     return;
   }
-  const list = (THS_ALL && THS_ALL.length) ? THS_ALL : THS;
+  const list = ((THS_ALL && THS_ALL.length) ? THS_ALL : THS).filter(thHere);
   if (!list || !list.length) { box.innerHTML = ''; return; }
   // 첫 화면에서는 아무도 안 골라둔다 (비어 있으면 전체가 보인다)
   if (THPICK === null) THPICK = new Set();
@@ -11660,7 +11684,7 @@ async function afterLogin(user){
     try { await sb.rpc('nl_sess_backup_today'); } catch (e) {}
   }
 
-  const { data: ths } = await sb.from('nl_therapists').select('id, name').eq('role', '치료사').eq('active', true).order('id');
+  const { data: ths } = await sb.from('nl_therapists').select('id, name, left_on').eq('role', '치료사').eq('active', true).order('id');
   THS_ALL = ths || [];
   // 담당 표(RULE)에 위탁계약 「치료 영역」을 더한다 (2026-10-22 · 못 읽으면 고정 표 그대로)
   try {
@@ -12043,7 +12067,7 @@ let PAIR_TXT = '';
 async function pairFind(){
   if (PAIR_BUSY) return;
   const picked = (THPICK && THPICK.size)
-    ? THS.filter(x => THPICK.has(Number(x.id))) : [];
+    ? THS.filter(x => THPICK.has(Number(x.id)) && thHere(x)) : [];
   const body = $('pairBody');
   if (picked.length < 2) {
     body.innerHTML = '<div style="color:#a33">왼쪽 「치료사」에서 '
