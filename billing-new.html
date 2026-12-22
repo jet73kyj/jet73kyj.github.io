@@ -1644,23 +1644,57 @@ async function load() {
     });
     // 지난달 「○원 더 받음」 → 이번 달 「전월 이월」 (2026-12-22 은정님)
     //   전에는 더 받았다는 글만 보이고 다음 달로 넘기는 곳이 없었다
-    //   따로 담지 않고 열 때마다 지난달 저장값으로 센다 → 지난달을 고치면 저절로 따라옴
-    PREVOVER = {};
-    if (String(pmk) >= '2026-08') {
+    //   따로 담지 않고 열 때마다 2026-11 부터 달 차례로 이어 센다 → 지난달을 고치면 저절로 따라옴
+    //   가운데 달에 이월을 아직 저장하지 않았어도(이월 칸 0) 그 앞 달 몫을 함께 넘긴다
+    //     (11월 6만 + 12월 6만인데 12월을 다시 저장하기 전이라 1월에 6만만 보이던 것)
+    PREVOVER = {}; PREVWHY = {};
+    if (String(pmk) >= '2026-11') {
       try {
-        const got = {};
-        for (let from = 0; ; from += 1000) {
-          const { data: ol, error: eO } = await sb.from('nl_pay_lines')
-            .select('child_id, seq, amount, paid_on').eq('month_key', pmk)
-            .order('child_id').order('seq').range(from, from + 999);
-          if (eO) throw eO;
-          (ol || []).forEach(x => { if (x.paid_on) got[x.child_id] = (got[x.child_id] || 0) + (Number(x.amount) || 0); });
-          if (!ol || ol.length < 1000) break;
-        }
-        Object.keys(got).forEach(k => {
-          const pr = PREV[k] || {};
-          const due = Object.keys(pr).filter(st => Number(st) !== 2).reduce((a, st) => a + (Number(pr[st].amount) || 0), 0);
-          if (got[k] > due) PREVOVER[k] = got[k] - due;
+        const readAll = async (t, cols, k1, od) => {
+          let all = [];
+          for (let from = 0; ; from += 1000) {
+            let q = sb.from(t).select(cols).gte(k1, '2026-11').lte(k1, pmk);
+            od.forEach(o => { q = q.order(o); });
+            const { data: d, error: eO } = await q.range(from, from + 999);
+            if (eO) throw eO;
+            all = all.concat(d || []);
+            if (!d || d.length < 1000) return all;
+          }
+        };
+        const [op, ol, oc] = await Promise.all([
+          readAll('nl_payments', 'child_id, support_type_id, month_key, amount, paid_on, carry_over', 'month_key', ['month_key', 'child_id', 'support_type_id']),
+          readAll('nl_pay_lines', 'child_id, month_key, seq, amount, paid_on', 'month_key', ['month_key', 'child_id', 'seq']),
+          readAll('nl_carry', 'id, child_id, amount, to_month', 'to_month', ['id'])]);
+        const M = {};
+        const at = (m, c) => ((M[m] = M[m] || {})[c] = M[m][c] || { due: 0, rowPaid: 0, rows: 0, saved: 0, line: 0, lines: 0, cin: 0 });
+        op.forEach(r => {
+          if (Number(r.support_type_id) === 2) return;
+          const g = at(r.month_key, r.child_id), v = Number(r.amount) || 0;
+          g.rows++; g.due += v; if (r.paid_on) g.rowPaid += v;
+          g.saved = Math.max(g.saved, Number(r.carry_over) || 0);
+        });
+        ol.forEach(l => { const g = at(l.month_key, l.child_id); g.lines++; if (l.paid_on) g.line += Number(l.amount) || 0; });
+        oc.forEach(x => { at(x.to_month, x.child_id).cin += Number(x.amount) || 0; });
+        let run = {};
+        Object.keys(M).sort().forEach(m => {
+          const nx = {};
+          Object.keys(M[m]).forEach(c => {
+            const g = M[m][c];
+            if (!g.rows && !g.lines) return;              // 저장한 것이 없는 달 — 얼마를 썼는지 몰라 넘기지 않는다
+            const wait = g.saved > 0 ? 0 : Math.max((run[c] || {}).amt || 0, g.cin, 0);   // 아직 안 뺀 이월
+            const got = g.lines ? g.line : g.rowPaid;
+            const ov = got - Math.max(0, g.due - wait);
+            if (!(ov > 0)) return;
+            const before = Math.min(ov, g.saved || wait), own = ov - before, mn = Number(m.split('-')[1]);
+            const old = (run[c] && run[c].amt === before) ? run[c].why
+              : before > 0 ? ['전월 이월 ' + before.toLocaleString() + '원'] : [];
+            nx[c] = { amt: ov, why: own > 0 ? old.concat(mn + '월에 ' + own.toLocaleString() + '원 더 받음') : old, m: m };
+          });
+          run = nx;
+        });
+        Object.keys(run).forEach(k => {
+          if (run[k].m !== pmk) return;
+          PREVOVER[k] = run[k].amt; PREVWHY[k] = run[k].why.join(' + ');
         });
       } catch (e) {
         console.error('지난달 더 받은 돈 읽기 실패', e);
@@ -2086,7 +2120,9 @@ function syncPayLines(box, parts) {
     const zero = Object.keys(sv0).some(k => Number(k) !== 2 && Number(sv0[k].amount) > 0 && sv0[k].paid_on
       && !parts.some(p => Number(p.st) === Number(k) && Number(p.amt) > 0));
     const kept = zero || got0 - amt0 === -left;
+    const coI = box.querySelector('.corow .co'), pre = Math.min(-left, coI ? numOf(coI.value) : 0);
     u.textContent = (-left).toLocaleString() + '원 더 받음'
+      + (pre > 0 ? ' (전월 ' + pre.toLocaleString() + ' + 이 달 ' + (-left - pre).toLocaleString() + ')' : '')
       + (isPre() ? '' : zero ? ' · 다음 달 「전월 이월」에 적어 주세요' : kept ? ' · 다음 달 이월' : ' · 「카드 저장」을 누르면 다음 달 이월');
     u.className = 'punp over';
     const kb0 = box.querySelector('.ksave2[data-only="card"]');
@@ -2158,6 +2194,7 @@ function isUnpaid(childId) {
 let FIXED = {};   // 아동번호 -> true
 let CARRYOUT = {}; // 회기줄 -> 이 달 분 변경 차액이 다음 달로 넘어간 것 (nl_carry · 2026-10-03)
 let PREVOVER = {}; // 아동번호 -> 지난달 카드 상자에서 더 받은 돈 (받은 줄 합 − 받을 금액 합 · 2026-12-22)
+let PREVWHY  = {}; // 아동번호 -> 어느 달에 얼마를 더 받았는지 글
 let CARRYIN  = {}; // 아동번호 -> [{amount, reason}] 지난달에서 넘어온 분 변경 차액
 let PAYNOTE = {}; // 아동번호(글자) -> 카드 특이사항 · 지울 때까지 달마다 그대로 (nl_pay_notes · 2026-10-03)
 function isFixed(childId) {
@@ -2947,7 +2984,9 @@ function coHtml(st, sv, cid) {
     if (st || cardRows.length) CHANGED[cid] = Object.assign(CHANGED[cid] || {}, { card: true });
   }
   const why = cin.map(x => x.reason);
-  if (over > 0) why.push(Number(prevMonth(LOADED_MK).split('-')[1]) + '월에 ' + over.toLocaleString() + '원 더 받음');
+  if (over > 0) why.push(cinSum > 0 ? '그 밖에 더 받은 돈 ' + over.toLocaleString() + '원' : PREVWHY[cid]);
+  // 먼저 저장해 둔 이월이 넘어온 돈보다 적으면 알린다 — 적어 둔 값은 바꾸지 않는다
+  if (!auto && v > 0 && autoV > v) why.push('저장된 이월은 ' + v.toLocaleString() + '원 · 넘어온 돈은 ' + autoV.toLocaleString() + '원 — 맞으면 고쳐서 카드 저장');
   return '<div class="r sub2 corow' + (auto ? ' coauto' : '') + '" data-st="' + st + '">'
     + '<span class="nm"></span>'
     + '<span class="de">전월 이월' + (why.length ? '<small class="cowhy">'
