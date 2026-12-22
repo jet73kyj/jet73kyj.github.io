@@ -824,14 +824,8 @@ function noticeText(childId) {
 
 // ── 교육비 납입증명서 (소득공제) ─────────────
 // 그해 낸 돈을 달마다 모아 보여 준다.
-// 연간합계에서 지원유형별 제외액을 한 번에 뺀다.
-const DEDUCT = {          // 지원유형별 한 해 제외액
-  3: 120000,              // 치료지원(언어)
-  4: 120000,              // 치료지원(작업)
-  5: 120000,              // 방과후활동비
-  6: 240000,              // 방과후치료지원(언어)
-  7: 240000               // 방과후치료지원(작업)
-};
+// 연간합계 = 어머님이 실제로 내신 돈의 합.
+//   납부 금액은 달마다 정부 지원금(치료지원 · 방과후)을 이미 뺀 돈이라 여기서 또 빼지 않는다 (2026-12-22 은정님)
 const CENTER = {
   name: '자라는 나무',
   biz:  '314-82-75463',
@@ -863,48 +857,45 @@ async function openDeduct(childId) {
   let rows;
   try {
     const { data, error } = await sb.from('nl_payments')
-      .select('month_key, amount, support_type_id')
+      .select('month_key, amount, support_type_id, paid_on')
       .eq('child_id', childId)
-      .gte('month_key', yr + '-01').lte('month_key', yr + '-12')
+      .gte('month_key', (Number(yr) - 1) + '-01').lte('month_key', (Number(yr) + 1) + '-12')
       .not('paid_on', 'is', null);
     if (error) throw error;
     rows = data || [];
     // 받은 줄 합이 납부 줄 합보다 크면 그만큼 더한다 — 더 받은 돈(다음 달 이월) · 일부 받은 돈 (2026-12-22 · 현금영수증과 같은 셈)
     const { data: pl, error: eL } = await sb.from('nl_pay_lines').select('month_key, amount, paid_on')
-      .eq('child_id', childId).gte('month_key', yr + '-01').lte('month_key', yr + '-12');
+      .eq('child_id', childId).gte('month_key', (Number(yr) - 1) + '-01').lte('month_key', (Number(yr) + 1) + '-12');
     if (eL) throw eL;
-    const got = {};
-    (pl || []).forEach(l => { if (l.paid_on) got[l.month_key] = (got[l.month_key] || 0) + (Number(l.amount) || 0); });
+    const got = {}, gotOn = {};
+    (pl || []).forEach(l => {
+      if (!l.paid_on) return;
+      got[l.month_key] = (got[l.month_key] || 0) + (Number(l.amount) || 0);
+      if (!gotOn[l.month_key] || l.paid_on > gotOn[l.month_key]) gotOn[l.month_key] = l.paid_on;
+    });
     const base = rows.slice();
     Object.keys(got).forEach(m => {
       const d = got[m] - base.filter(r => r.month_key === m && Number(r.support_type_id) !== 2)
         .reduce((a, r) => a + (Number(r.amount) || 0), 0);
-      if (d > 0) rows.push({ month_key: m, amount: d, support_type_id: 0 });
+      if (d > 0) rows.push({ month_key: m, amount: d, support_type_id: 0, paid_on: gotOn[m] });
     });
+    // 그해에 「낸」 돈만 — 현금영수증 화면과 같은 기준 (2026-12-22 · 8/23 규칙)
+    //   지난해 12월에 미리 낸 1월분은 지난해 것, 올해 12월에 미리 낸 내년 1월분은 올해 것
+    rows = rows.filter(r => String(r.paid_on || '').slice(0, 4) === yr);
   } catch (e) {
     cover.querySelector('.dbody').textContent = '납부 기록을 읽지 못했습니다. ' + e.message;
     return;
   }
 
-  const mon = {}, used = {};
+  const mon = {};
   rows.forEach(r => {
-    const m = Number(String(r.month_key).slice(5, 7));
+    // 몫인 달이 다른 해이면 낸 달 칸에 적는다
+    const m = Number(String(String(r.month_key).slice(0, 4) === yr ? r.month_key : r.paid_on).slice(5, 7));
     mon[m] = (mon[m] || 0) + (Number(r.amount) || 0);
-    if (Number(r.amount) > 0) used[Number(r.support_type_id)] = true;
   });
 
   let gross = 0;
   for (let m = 1; m <= 12; m++) gross += (mon[m] || 0);
-
-  let cut = 0;
-  const cutList = [];
-  Object.keys(DEDUCT).forEach(k => {
-    if (used[Number(k)]) {
-      cut += DEDUCT[k];
-      cutList.push((TYPES[k] || ('유형' + k)) + ' ' + DEDUCT[k].toLocaleString() + '원');
-    }
-  });
-  const net = Math.max(0, gross - cut);
 
   const cell = m => (mon[m] ? mon[m].toLocaleString() : '');
   let payRows = '';
@@ -945,15 +936,11 @@ async function openDeduct(childId) {
     + '<tr><th>납부 월</th><th>납부금액</th><th>납부 월</th><th>납부금액</th></tr>'
     + payRows
     + '<tr class="sum"><th colspan="2" style="text-align:center;">연간합계액</th>'
-    +     '<td class="num">' + net.toLocaleString() + ' 원</td>'
+    +     '<td class="num">' + gross.toLocaleString() + ' 원</td>'
     +     '<td style="text-align:center;">용도: 제출용</td></tr>'
     + '</table>'
 
-    + (cut
-        ? '<div class="dnote">※ 납부액 합계 ' + gross.toLocaleString() + '원에서 '
-          + '교육비 공제 제외액 ' + cut.toLocaleString() + '원을 뺀 금액입니다.<br>'
-          + '&nbsp;&nbsp;&nbsp;제외 내역 — ' + cutList.join(' · ') + '</div>'
-        : '')
+    + '<div class="dnote">※ 정부 지원금을 뺀, 보호자가 실제로 납부한 금액입니다.</div>'
 
     + '<div class="dnote">소득세법 제52조 및 소득세법시행령 제113조 제1항의 규정에 의하여 '
     + '위와 같이 교육비를 납부하였음을 증명하여 주시기 바랍니다.</div>'
