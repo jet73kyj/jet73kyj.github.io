@@ -2937,19 +2937,17 @@ function coHtml(st, sv, cid) {
   const cin = (CARRYIN[cid] || []);
   const cinSum = cin.reduce((t, x) => t + Number(x.amount || 0), 0);
   // 지난달 더 받은 돈 (2026-12-22) — 차감 · 분 변경 이월과 같은 돈일 수 있어 그만큼은 빼고 센다
-  //   이 달 카드 쪽을 이미 받았으면 금액을 건드리지 않고 글로만 알린다
+  //   이 달을 이미 받았어도 채운다 → 이 달 받을 돈이 줄어 「더 받음」이 되고, 저장하면 그다음 달로 이어진다 (은정님)
   const cardRows = Object.keys(sv || {}).filter(k => Number(k) !== 2);
-  const paidAl = cardRows.some(k => sv[k].paid_on);
   const over = Math.max(0, (PREVOVER[cid] || 0) - Math.max(0, cinSum));
-  const autoV = cinSum + (paidAl ? 0 : over);
+  const autoV = cinSum + over;
   const auto = !v && autoV > 0;
   if (auto) {
     v = autoV;
     if (st || cardRows.length) CHANGED[cid] = Object.assign(CHANGED[cid] || {}, { card: true });
   }
   const why = cin.map(x => x.reason);
-  if (over > 0) why.push(Number(prevMonth(LOADED_MK).split('-')[1]) + '월에 ' + over.toLocaleString() + '원 더 받음'
-    + (paidAl && !v ? ' — 이 달은 이미 받아 빼지 않음 (빼려면 이 칸에 적고 카드 저장)' : ''));
+  if (over > 0) why.push(Number(prevMonth(LOADED_MK).split('-')[1]) + '월에 ' + over.toLocaleString() + '원 더 받음');
   return '<div class="r sub2 corow' + (auto ? ' coauto' : '') + '" data-st="' + st + '">'
     + '<span class="nm"></span>'
     + '<span class="de">전월 이월' + (why.length ? '<small class="cowhy">'
