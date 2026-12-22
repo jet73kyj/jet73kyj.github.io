@@ -1164,7 +1164,7 @@ async function load() {
         }
         return { data: all, error: null };
       })(),
-      sb.from('nl_payments').select('child_id, support_type_id, memo')
+      sb.from('nl_payments').select('child_id, support_type_id, memo, amount')
         .eq('month_key', pmk),
       // 1,000줄씩 나눠 끝까지 가져온다 (2026-09-21) — 한 번에는 1,000줄까지만 오고 뒤는 조용히 잘린다
       (async () => {
@@ -1642,6 +1642,31 @@ async function load() {
     (pv.data || []).forEach(p => {
       (PREV[p.child_id] = PREV[p.child_id] || {})[p.support_type_id] = p;
     });
+    // 지난달 「○원 더 받음」 → 이번 달 「전월 이월」 (2026-12-22 은정님)
+    //   전에는 더 받았다는 글만 보이고 다음 달로 넘기는 곳이 없었다
+    //   따로 담지 않고 열 때마다 지난달 저장값으로 센다 → 지난달을 고치면 저절로 따라옴
+    PREVOVER = {};
+    if (String(pmk) >= '2026-08') {
+      try {
+        const got = {};
+        for (let from = 0; ; from += 1000) {
+          const { data: ol, error: eO } = await sb.from('nl_pay_lines')
+            .select('child_id, seq, amount, paid_on').eq('month_key', pmk)
+            .order('child_id').order('seq').range(from, from + 999);
+          if (eO) throw eO;
+          (ol || []).forEach(x => { if (x.paid_on) got[x.child_id] = (got[x.child_id] || 0) + (Number(x.amount) || 0); });
+          if (!ol || ol.length < 1000) break;
+        }
+        Object.keys(got).forEach(k => {
+          const pr = PREV[k] || {};
+          const due = Object.keys(pr).filter(st => Number(st) !== 2).reduce((a, st) => a + (Number(pr[st].amount) || 0), 0);
+          if (got[k] > due) PREVOVER[k] = got[k] - due;
+        });
+      } catch (e) {
+        console.error('지난달 더 받은 돈 읽기 실패', e);
+        show($('msg2'), '⚠ 지난달 더 받은 돈을 읽지 못했습니다. 새로고침 해 주세요.', false);
+      }
+    }
 
     // 지난달 이전 기록에서 아동별 발추 담당 치료사를 찾아둔다 (가장 최근 것)
     LASTX = {};
@@ -2052,7 +2077,21 @@ function syncPayLines(box, parts) {
   if (due <= 0) { u.textContent = ''; u.className = 'punp'; return; }
   const left = due - paid;
   if (left > 0) { u.textContent = '미납 ' + left.toLocaleString() + '원'; u.className = 'punp red'; }
-  else if (left < 0) { u.textContent = (-left).toLocaleString() + '원 더 받음'; u.className = 'punp over'; }
+  else if (left < 0) {
+    // 저장해 두어야 다음 달 「전월 이월」로 넘어간다 (2026-12-22)
+    const cid0 = Number(box.dataset.child), sv0 = SAVED[cid0] || {};
+    const amt0 = Object.keys(sv0).filter(k => Number(k) !== 2).reduce((a, k) => a + (Number(sv0[k].amount) || 0), 0);
+    const got0 = (LINES[cid0] || []).filter(l => l.paid_on).reduce((a, l) => a + (Number(l.amount) || 0), 0);
+    // 이미 받은 사업이 통째로 0원이 된 달은 그 줄을 지우지 않고 남기므로(저장 때 알림) 직접 적어야 한다
+    const zero = Object.keys(sv0).some(k => Number(k) !== 2 && Number(sv0[k].amount) > 0 && sv0[k].paid_on
+      && !parts.some(p => Number(p.st) === Number(k) && Number(p.amt) > 0));
+    const kept = zero || got0 - amt0 === -left;
+    u.textContent = (-left).toLocaleString() + '원 더 받음'
+      + (isPre() ? '' : zero ? ' · 다음 달 「전월 이월」에 적어 주세요' : kept ? ' · 다음 달 이월' : ' · 「카드 저장」을 누르면 다음 달 이월');
+    u.className = 'punp over';
+    const kb0 = box.querySelector('.ksave2[data-only="card"]');
+    if (!isPre() && !kept && kb0 && kb0.classList.contains('done')) { kb0.classList.remove('done'); kb0.textContent = kb0.dataset.ttl || '카드 저장 전'; }
+  }
   else { u.textContent = '다 받음'; u.className = 'punp ok'; }
   // 받은 줄로는 다 냈는데 서버 줄은 아직 미납이면 알린다 — 저장해야 미납이 풀린다 (2026-12-18 · 49 · 199번)
   if (!isPre()) {
@@ -2118,6 +2157,7 @@ function isUnpaid(childId) {
 //   nl_pay_fix 표에 담긴다. 눌러서 예정 <-> 확정을 오갈 수 있다.
 let FIXED = {};   // 아동번호 -> true
 let CARRYOUT = {}; // 회기줄 -> 이 달 분 변경 차액이 다음 달로 넘어간 것 (nl_carry · 2026-10-03)
+let PREVOVER = {}; // 아동번호 -> 지난달 카드 상자에서 더 받은 돈 (받은 줄 합 − 받을 금액 합 · 2026-12-22)
 let CARRYIN  = {}; // 아동번호 -> [{amount, reason}] 지난달에서 넘어온 분 변경 차액
 let PAYNOTE = {}; // 아동번호(글자) -> 카드 특이사항 · 지울 때까지 달마다 그대로 (nl_pay_notes · 2026-10-03)
 function isFixed(childId) {
@@ -2729,6 +2769,9 @@ function drawKid(c) {
       CHANGED[c.id] = Object.assign(CHANGED[c.id] || {}, { card: true });
     }
   }
+  // 회기로 세는 수업이 없는 달이어도 이월이 있으면 줄을 그린다 (2026-12-22)
+  if (lastCalcIdx < 0 && (PREVOVER[c.id] || (CARRYIN[c.id] || []).length
+      || Object.keys(sv).some(k => Number(sv[k].carry_over) > 0))) b += coHtml(0, sv, c.id);
   // 확정한 아동에게도 단추를 둔다 — 누르면 예정으로 돌린 뒤 넣는다 (2026-10-29 은정님 · 62번)
   b += '<button type="button" class="xladd" data-xladd="' + c.id + '">＋ 1회 수업 추가</button>';
 
@@ -2893,12 +2936,24 @@ function coHtml(st, sv, cid) {
   // 저장한 이월이 없으면 지난달 분 변경 차액을 채운다 (2026-10-03)
   const cin = (CARRYIN[cid] || []);
   const cinSum = cin.reduce((t, x) => t + Number(x.amount || 0), 0);
-  const auto = !v && cinSum > 0;
-  if (auto) { v = cinSum; CHANGED[cid] = Object.assign(CHANGED[cid] || {}, { card: true }); }
+  // 지난달 더 받은 돈 (2026-12-22) — 차감 · 분 변경 이월과 같은 돈일 수 있어 그만큼은 빼고 센다
+  //   이 달 카드 쪽을 이미 받았으면 금액을 건드리지 않고 글로만 알린다
+  const cardRows = Object.keys(sv || {}).filter(k => Number(k) !== 2);
+  const paidAl = cardRows.some(k => sv[k].paid_on);
+  const over = Math.max(0, (PREVOVER[cid] || 0) - Math.max(0, cinSum));
+  const autoV = cinSum + (paidAl ? 0 : over);
+  const auto = !v && autoV > 0;
+  if (auto) {
+    v = autoV;
+    if (st || cardRows.length) CHANGED[cid] = Object.assign(CHANGED[cid] || {}, { card: true });
+  }
+  const why = cin.map(x => x.reason);
+  if (over > 0) why.push(Number(prevMonth(LOADED_MK).split('-')[1]) + '월에 ' + over.toLocaleString() + '원 더 받음'
+    + (paidAl && !v ? ' — 이 달은 이미 받아 빼지 않음 (빼려면 이 칸에 적고 카드 저장)' : ''));
   return '<div class="r sub2 corow' + (auto ? ' coauto' : '') + '" data-st="' + st + '">'
     + '<span class="nm"></span>'
-    + '<span class="de">전월 이월' + (cin.length ? '<small class="cowhy">'
-        + esc(cin.map(x => x.reason).join(' · ')) + '</small>' : '') + '</span>'
+    + '<span class="de">전월 이월' + (why.length ? '<small class="cowhy">'
+        + esc(why.join(' · ')) + '</small>' : '') + '<small class="cowhy coleft"></small></span>'
     + '<span class="ap"></span>'
     + '<span class="ct"><input class="cnt co" data-won type="text" inputmode="numeric" value="'
     + (v ? v.toLocaleString() : '') + '" placeholder="0"></span>'
@@ -3245,6 +3300,9 @@ function calcKid(childId) {
       const take = Math.min(p.amt, cv);
       p.amt -= take; cv -= take; p.co = take;
     });
+    // 이월이 이 달 금액보다 크면 남은 돈을 알린다 (2026-12-22)
+    const lf = box.querySelector('.corow .coleft');
+    if (lf) lf.textContent = cv > 0 ? '이 달 금액보다 커서 ' + cv.toLocaleString() + '원이 남음 — 그다음 달 「전월 이월」에 적어 주세요' : '';
   }
 
   // 3) 리뷰 차감 — 발달재활(2번) 빼고 나머지에서 순서대로 뺀다
@@ -3850,6 +3908,12 @@ async function saveKidCore(childId, btn, only) {
       memo: memo2
     };
   });
+  // 이월 줄이 붙은 사업이 0원이 되어 저장에서 빠지면 이월 금액도 함께 사라졌다 → 남은 카드 줄에 담는다 (2026-12-22)
+  {
+    const coA = box.querySelector('.corow .co'), coV = coA ? numOf(coA.value) : 0;
+    const r0 = rows.find(r => Number(r.support_type_id) !== 2);
+    if (coV > 0 && r0 && !rows.some(r => Number(r.carry_over) > 0)) r0.carry_over = coV;
+  }
 
   // 화면에 있는데 0원이 되어 저장에서 빠진 항목은, 옛 줄을 지운다
   //   (안 지우면 고친 것이 반영되지 않고 옛 금액이 그대로 남는다)
