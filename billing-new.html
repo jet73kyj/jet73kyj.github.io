@@ -869,6 +869,18 @@ async function openDeduct(childId) {
       .not('paid_on', 'is', null);
     if (error) throw error;
     rows = data || [];
+    // 받은 줄 합이 납부 줄 합보다 크면 그만큼 더한다 — 더 받은 돈(다음 달 이월) · 일부 받은 돈 (2026-12-22 · 현금영수증과 같은 셈)
+    const { data: pl, error: eL } = await sb.from('nl_pay_lines').select('month_key, amount, paid_on')
+      .eq('child_id', childId).gte('month_key', yr + '-01').lte('month_key', yr + '-12');
+    if (eL) throw eL;
+    const got = {};
+    (pl || []).forEach(l => { if (l.paid_on) got[l.month_key] = (got[l.month_key] || 0) + (Number(l.amount) || 0); });
+    const base = rows.slice();
+    Object.keys(got).forEach(m => {
+      const d = got[m] - base.filter(r => r.month_key === m && Number(r.support_type_id) !== 2)
+        .reduce((a, r) => a + (Number(r.amount) || 0), 0);
+      if (d > 0) rows.push({ month_key: m, amount: d, support_type_id: 0 });
+    });
   } catch (e) {
     cover.querySelector('.dbody').textContent = '납부 기록을 읽지 못했습니다. ' + e.message;
     return;

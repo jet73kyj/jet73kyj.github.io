@@ -260,6 +260,7 @@ function splitOf(p) {
 }
 function bankAmt(p) { const s = splitOf(p); return s ? s.bank : (p.amount || 0); }
 function kindOf(p) {
+  if (p.extra) return p.extra;     // 납부 줄에 안 담긴 받은 돈 (extraRows)
   const m = String(p.memo || '');
   // 직원이 [카드] [계좌] [현영] 단추로 고른 표시가 먼저 (2026-12-15 은정님)
   if (m.indexOf('[현영확인]') >= 0) return 'done';
@@ -372,7 +373,7 @@ async function load() {
     const r = await sb.from('nl_cash_receipts').select('*').eq('year', Number(y));
     if (r.error) throw r.error;
 
-    PAYS = rows;
+    PAYS = rows.concat(await extraRows(y));
     RECS = {};
     DRAFT = {};
     (r.data || []).forEach(x => RECS[x.child_id] = x);
@@ -384,6 +385,60 @@ async function load() {
   }
 }
 
+// 실제로 받았는데 납부 줄 금액에는 없는 돈 (2026-12-22)
+//   납부 줄에는 「그 달 받을 금액」만 담긴다 → 더 받은 돈(다음 달 이월) · 일부만 받은 돈이 합계에서 빠졌다
+//   받은 줄(nl_pay_lines) 합 − 낸 날이 있는 납부 줄 합 = 빠진 돈. 받은 방법(카드 · 계좌) · 받은 날 그대로 한 줄로 더한다
+async function extraRows(y) {
+  const all = async mk => {
+    const out = [];
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await mk().range(from, from + 999);
+      if (error) throw error;
+      out.push.apply(out, data || []);
+      if (!data || data.length < 1000) return out;
+    }
+  };
+  // 받은 날과 몫인 달의 해가 다를 수 있어 앞뒤 한 해까지 읽고, 받은 날이 그해인 것만 더한다
+  const a = (Number(y) - 1) + '-01', b = (Number(y) + 1) + '-12';
+  const lines = await all(() => sb.from('nl_pay_lines').select('child_id, month_key, seq, method, paid_on, amount')
+    .gte('month_key', a).lte('month_key', b).order('month_key').order('child_id').order('seq'));
+  const by = {};
+  lines.forEach(l => {
+    if (!l.paid_on || !(Number(l.amount) > 0)) return;
+    const k = l.child_id + '|' + l.month_key;
+    (by[k] = by[k] || { card: [], bank: [], pc: 0, pb: 0, un: 0 })[l.method === '계좌' ? 'bank' : 'card'].push(l);
+  });
+  if (!Object.keys(by).length) return [];
+  const mks = Object.keys(by).map(k => k.split('|')[1]).sort();
+  const pays = await all(() => sb.from('nl_payments').select('id, child_id, support_type_id, month_key, amount, paid_on, memo')
+    .gte('month_key', mks[0]).lte('month_key', mks[mks.length - 1]).gt('amount', 0).order('id'));
+  pays.forEach(p => {
+    const g = by[p.child_id + '|' + p.month_key];
+    if (!g || Number(p.support_type_id) === 2) return;
+    if (!p.paid_on) { g.un++; return; }
+    const k = kindOf(p), bk = k === 'card' ? 0 : bankAmt(p);
+    g.pb += bk; g.pc += Number(p.amount) - bk;
+  });
+  const out = [], sum = ls => ls.reduce((t, l) => t + Number(l.amount), 0);
+  Object.keys(by).forEach(key => {
+    const g = by[key], [cid, mk] = key.split('|');
+    const diff = sum(g.card) + sum(g.bank) - g.pc - g.pb;
+    if (!(diff > 0)) return;
+    const bank = Math.min(diff, Math.max(0, sum(g.bank) - g.pb));
+    [['bank', bank], ['card', diff - bank]].forEach(([k, amt]) => {
+      // 늦게 받은 줄부터 채운다 — 줄마다 받은 날이 다르면 그 날짜로 나눈다
+      const ls = (g[k].length ? g[k] : g.bank.concat(g.card)).slice().sort((x, z) => String(z.paid_on).localeCompare(String(x.paid_on)));
+      for (const l of ls) {
+        if (amt <= 0) break;
+        const t = Math.min(amt, Number(l.amount)); amt -= t;
+        if (String(l.paid_on).slice(0, 4) !== String(y)) continue;
+        out.push({ id: 0, child_id: Number(cid), support_type_id: 0, month_key: mk, amount: t, paid_on: l.paid_on,
+          extra: k, label: g.un ? '일부 받은 돈' : '더 받은 돈', memo: g.un ? '그 달 미납이 남아 있음' : '다음 달 이월' });
+      }
+    });
+  });
+  return out;
+}
 function render() {
   const filt = $('filt').value;
   const q = $('q').value.trim();
@@ -459,7 +514,7 @@ function render() {
       .sort((a,b) => String(a.paid_on).localeCompare(String(b.paid_on)) || a.id - b.id)
       .map(p => {
         const k = kindOf(p), st2 = Number(p.support_type_id) === 2;
-        const seg = k === 'split'
+        const seg = p.extra ? '<span class="kseg-note">' + KTXT[k] + ' (납부 계산에서 고침)</span>' : k === 'split'
           ? '<span class="kseg-note">나눠 받음 · 계좌 ' + won(splitOf(p).bank) + ' (납부 계산에서 고침)</span>'
           : '<span class="kseg">' + (st2 ? ['bank', 'done'] : ['card', 'bank', 'done']).map(x =>
               '<button type="button" class="kbtn' + (k === x ? ' on k-' + x : '') + '" data-pid="' + p.id + '" data-k="' + x + '">' + KTXT[x] + '</button>').join('')
@@ -467,7 +522,7 @@ function render() {
         return '<tr class="' + (k === 'done' ? 'rdone' : k === 'card' ? 'rcard' : '') + '">'
           + '<td>' + esc(p.paid_on || '') + '</td>'
           + '<td>' + esc(p.month_key || '') + '</td>'
-          + '<td>' + esc(tName(p.support_type_id)) + '</td>'
+          + '<td>' + esc(p.label || tName(p.support_type_id)) + '</td>'
           + '<td style="text-align:right;">' + won(p.amount) + '</td>'
           + '<td class="mm">' + esc(cleanMemo(String(p.memo || '').replace(/\s*\[(계좌확인|카드확인|현영확인|카드로바꿈)\]/g, ''))) + '</td>'
           + '<td class="zc2">' + seg + '</td></tr>';
