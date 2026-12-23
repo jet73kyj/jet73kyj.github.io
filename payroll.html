@@ -2298,7 +2298,7 @@ async function loadCard(){
     if (!TTYPES.length) { const { data: tt } = await sb.from('nl_therapy_types').select('id, name').order('id'); TTYPES = tt || []; }
     const [a, b, c, d, e, f] = await Promise.all([
       sb.from('nl_therapists').select('id, name, phone, hired_on, left_on, login_id, login_email, gender').eq('id', thId).maybeSingle(),
-      sb.from('nl_th_private').select('rrn, bank, account_no').eq('therapist_id', thId).maybeSingle(),
+      sb.from('nl_th_private').select('rrn_has, bank, account_no').eq('therapist_id', thId).maybeSingle(),
       sb.from('nl_th_contract').select('contract_type, provider_no, memo').eq('therapist_id', thId).maybeSingle(),
       sb.from('nl_th_licenses').select('id, lic_name, lic_no').eq('therapist_id', thId).order('id'),
       sb.from('nl_th_areas').select('therapy_type_id').eq('therapist_id', thId),
@@ -2329,8 +2329,8 @@ function drawCard(){
       + ' · 계정 아이디 ' + esc(t.login_id || t.login_email || '—') + '</div>'
     + '<div class="ctl">발달 제공인력번호 ' + esc(ct.provider_no || '—') + ' · 치료 영역 '
       + esc(CT.areas.map(tn).join(' · ') || '—') + ' · 계약 형태 <b>' + esc(ct.contract_type || '—') + '</b></div>'
-    + '<div class="ctl">주민번호 <span id="ctRrn">' + (pv.rrn ? '******-*******' : '—') + '</span>'
-      + (pv.rrn ? ' <button type="button" class="ctsm" data-show="rrn">보기</button>' : '')
+    + '<div class="ctl">주민번호 <span id="ctRrn">' + (pv.rrn_has ? '******-*******' : '—') + '</span>'
+      + (pv.rrn_has ? ' <button type="button" class="ctsm" data-show="rrn">보기</button>' : '')
       + ' · 계좌 ' + esc(pv.bank || '') + ' <span id="ctAcc">' + esc(maskAcc(pv.account_no) || '—') + '</span>'
       + (pv.account_no ? ' <button type="button" class="ctsm" data-show="acc">보기</button>' : '') + '</div>'
     + '<div class="ctl">면허 ' + (CT.lic.length ? CT.lic.map(l => esc(l.lic_name) + (l.lic_no ? ' ' + esc(l.lic_no) : '')).join(' · ') : '—') + '</div>'
@@ -2341,8 +2341,15 @@ function drawCard(){
   $('ctCard').onclick = ev => {
     const sb2 = ev.target.closest('[data-show]');
     if (sb2) {
-      if (sb2.dataset.show === 'rrn') $('ctRrn').textContent = CT.pv.rrn || '';
-      else $('ctAcc').textContent = CT.pv.account_no || '';
+      if (sb2.dataset.show === 'rrn') {   // 서버에 암호로 있음 — 누를 때만 풀어 받는다 (2026-12-23)
+        sb2.disabled = true;
+        sb.rpc('nl_th_rrn', { p_th: CT.th.id }).then(({ data, error }) => {
+          if (error || !data) { sb2.disabled = false; alert('주민번호를 읽지 못했습니다. 새로고침(F5) 뒤 다시 눌러 주세요.'); return; }
+          if (sb2.isConnected && $('ctRrn')) { $('ctRrn').textContent = data; sb2.remove(); }
+        });
+        return;
+      }
+      $('ctAcc').textContent = CT.pv.account_no || '';
       sb2.remove(); return;
     }
     const gb = ev.target.closest('[data-gtt]');
@@ -2438,13 +2445,24 @@ function addLicRow(nm, no){
   d.querySelector('.lx').onclick = () => d.remove();
   $('ct_lics').appendChild(d);
 }
+// 고치기 창 주민번호 — 풀어 받은 값이 RRN0. 못 받았으면 null 이라, 비워 둔 채 저장해도 지워지지 않는다
+let RRN0 = '';
+async function loadRrnEdit(card){
+  const el = $('ct_rrn'); el.value = ''; el.placeholder = '000000-0000000'; el.disabled = false; RRN0 = '';
+  if (!card.pv.rrn_has) return;
+  RRN0 = null; el.disabled = true; el.placeholder = '읽는 중…';
+  const { data, error } = await sb.rpc('nl_th_rrn', { p_th: card.th.id });
+  if (CT !== card) return;
+  el.disabled = false; el.placeholder = '저장됨 · 바꿀 때만 적기';
+  if (!error && data) { RRN0 = data; el.value = data; }
+}
 function openCardEdit(){
   const t = CT.th, pv = CT.pv, ct = CT.ct;
   $('ct_hired').value = t.hired_on || ''; $('ct_left').value = t.left_on || ''; $('ct_phone').value = t.phone || '';
   $('ct_gender').value = t.gender || '';   // 성별 — 치료지원 시간표 「치료사 정보」에 들어감 (2026-10-09)
   $('ct_login').value = t.login_id || t.login_email || '';
   $('ct_type').value = ct.contract_type || ''; $('ct_prov').value = ct.provider_no || '';
-  $('ct_rrn').value = pv.rrn || ''; $('ct_bank').value = pv.bank || ''; $('ct_acc').value = pv.account_no || '';
+  loadRrnEdit(CT); $('ct_bank').value = pv.bank || ''; $('ct_acc').value = pv.account_no || '';
   $('ct_memo').value = ct.memo || '';
   $('ct_areas').innerHTML = TTYPES.map(x => '<label class="ctchk"><input type="checkbox" value="' + x.id + '"'
     + (CT.areas.indexOf(x.id) >= 0 ? ' checked' : '') + '> ' + esc(x.name) + '</label>').join('');
@@ -2490,9 +2508,15 @@ async function saveCard(){
     const r1 = await sb.from('nl_therapists').update({ hired_on: v('ct_hired') || null, left_on: v('ct_left') || null, phone: v('ct_phone') || null, gender: v('ct_gender') || null }).eq('id', thId).select('id');
     if (r1.error) throw r1.error;
     if (!r1.data || !r1.data.length) throw new Error('입사일 · 연락처가 저장되지 않았습니다 (직원 표 권한).');
-    const pvRow = { therapist_id: thId, rrn: rrn || null, bank: v('ct_bank') || null, account_no: acc || null, updated_at: new Date().toISOString() };
+    const pvRow = { therapist_id: thId, bank: v('ct_bank') || null, account_no: acc || null, updated_at: new Date().toISOString() };
     const r2 = await sb.from('nl_th_private').upsert(pvRow, { onConflict: 'therapist_id' }).select('therapist_id');
     if (r2.error) throw r2.error;
+    // 주민번호는 바뀌었을 때만 따로 (서버가 암호로 바꿔 담음)
+    if (RRN0 === null ? !!rrn : rrn !== RRN0) {
+      const rr = await sb.rpc('nl_th_rrn_set', { p_th: Number(thId), p_rrn: rrn || '' });
+      if (rr.error) throw rr.error;
+      RRN0 = rrn;
+    }
     const r3 = await sb.from('nl_th_contract').upsert({ therapist_id: thId, contract_type: v('ct_type') || null, provider_no: v('ct_prov') || null,
       memo: v('ct_memo') || null, updated_at: new Date().toISOString() }, { onConflict: 'therapist_id' }).select('therapist_id');
     if (r3.error) throw r3.error;
