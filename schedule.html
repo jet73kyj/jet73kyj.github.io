@@ -1176,6 +1176,7 @@
   th.thoff { background:#ECEAE7 !important; color:#9A948E !important; }
   th.thoff .thname, th.thoff .thkind { color:#9A948E !important; }
   .thoffl { font-size:10.5px; color:#8A847E; font-weight:normal; margin-top:2px; }
+  .thgone { color:#B4553C; font-weight:600; }
   td.thoffc { background:repeating-linear-gradient(135deg,#F3F2F0,#F3F2F0 6px,#ECEAE7 6px,#ECEAE7 12px) !important; }
 </style>
 </head>
@@ -2636,7 +2637,9 @@ function gsubHtml(x){
     + '<span class="gs">' + stWord(x) + '</span></div>';
 }
 function waitHtml(wd, no, thId, day){
-  const list = (WAITL[wd + '#' + no] || []).filter(v => waitOkFor(v, wd, thId));
+  // 퇴사일 뒤 칸에는 자리 대기 아동을 안 붙인다 (2026-12-23) — 이미 잡힌 뒤 달 「예약」은 넘길 아동이라 남긴다
+  const gone = day ? thGoneOn(thId, day) : thGoneAll(thId, wdDates(mon, wd));
+  const list = gone ? [] : (WAITL[wd + '#' + no] || []).filter(v => waitOkFor(v, wd, thId));
   const fut = futList(wd, no, thId, day);
   if (!list.length && !fut.length) return '';
   return '<template class="wtmp">' + list.map(v => '<div class="wtin" title="자리 대기 명단 (신규 아동 관리)">대기 '
@@ -4253,13 +4256,14 @@ function drawWeek(){
         + '<div class="thkind">' + dayNo(dates[i2]) + '일</div></th>').join('')
     + '</tr><tr>'
     + DAYS.map((d, i2) => ths.map(x => {
-        const off = thOffWd(x.id, d, dates[i2]);
+        const gone = thGoneOn(x.id, dates[i2]);
+        const off = gone || thOffWd(x.id, d, dates[i2]);
         return '<th class="wkth' + (off ? ' thoff' : '') + '"><div class="thkind">' + x.id + '. '
-          + esc(String(x.name || '').slice(0,3)) + '</div>' + (off ? '<div class="thoffl">출근 안 함</div>' : '') + '</th>';
+          + esc(String(x.name || '').slice(0,3)) + '</div>' + (gone ? thGoneTag(x.id) : off ? '<div class="thoffl">출근 안 함</div>' : '') + '</th>';
       }).join('')).join('')
     + '</tr>';
   const _offCols = [];
-  DAYS.forEach((d, i2) => ths.forEach((x, j) => { if (thOffWd(x.id, d, dates[i2])) _offCols.push(1 + i2 * ths.length + j); }));
+  DAYS.forEach((d, i2) => ths.forEach((x, j) => { if (thGoneOn(x.id, dates[i2]) || thOffWd(x.id, d, dates[i2])) _offCols.push(1 + i2 * ths.length + j); }));
 
   $('gbody').innerHTML = SLOTS.map(s => {
     const sat = satOf(s.no);
@@ -4274,7 +4278,8 @@ function drawWeek(){
           return ths.map(th3 => {
           const list = dropHoliDup(cell[s.no + '_' + d + '_' + th3.id] || []);
           // ＋ 단추 — 그 치료사 자리에 바로 넣는다 (누른 날짜도 함께 — 시작일 처음 값 · 2026-11-09)
-          const plus = CAN_EDIT
+          const gone3 = thGoneOn(th3.id, ds2);
+          const plus = (CAN_EDIT && !gone3)
             ? '<button class="addbtn" data-add2="' + s.no + '_' + th3.id + '_' + ds2 + '">'
               + '＋</button>'
               + (canOpenAdd()
@@ -4283,6 +4288,7 @@ function drawWeek(){
                     + '" title="보강 넣기">＋보강</button>'
                   : '')
             : '';
+          if (!list.length && gone3) return '<td class="cell">' + waitHtml(d, s.no, th3.id, ds2) + '</td>';
           if (!list.length) {
             const lunch = (d !== '토' && s.no === LUNCH_NO);
             return '<td class="cell">'
@@ -4331,7 +4337,7 @@ function drawWeek(){
               + '</div>';
           })
             // 결석·쪼개기로 채운 날 — 다른 보강이 없으면 빈 자리로 (2026-09-17)
-            + ((list.some(absLike) && !list.some(x => !absLike(x) && x.status !== '휴무' && x.status !== '쉼'))
+            + ((!gone3 && list.some(absLike) && !list.some(x => !absLike(x) && x.status !== '휴무' && x.status !== '쉼'))
                 ? '<div class="ln ln-open"><span class="d">' + dayNo(ds2) + '일</span>'
                   + '<span class="n">빈 자리</span></div>' : '')
             + waitHtml(d, s.no, th3.id, ds2) + '</td>';
@@ -4836,8 +4842,9 @@ function drawOne(){
     + ths.length + '명';
 
   $('ghead').innerHTML = '<tr><th class="hcol">교시</th>'
-    + ths.map(x => '<th><div class="thname">' + esc(x.name || '') + '</div>'
-        + '<div class="thkind thno">' + x.id + '번</div></th>').join('') + '</tr>';
+    + ths.map(x => '<th' + (thGoneOn(x.id, oneDate) ? ' class="thoff"' : '') + '><div class="thname">' + esc(x.name || '') + '</div>'
+        + '<div class="thkind thno">' + x.id + '번</div>'
+        + (thGoneOn(x.id, oneDate) ? thGoneTag(x.id) : '') + '</th>').join('') + '</tr>';
 
   $('gbody').innerHTML = SLOTS.map(s => {
     if (!slotOnWd(s, wd)) return '';
@@ -4848,7 +4855,8 @@ function drawOne(){
         + (lunch ? '<div class="thkind">점심</div>' : '') + '</td>'
       + ths.map(th3 => {
           const list = dropHoliDup(cell[s.no + '_' + th3.id] || []);
-          const plus = CAN_EDIT
+          const gone1 = thGoneOn(th3.id, oneDate);
+          const plus = (CAN_EDIT && !gone1)
             ? '<button class="addbtn" data-add2="' + s.no + '_' + th3.id + (oneDate ? '_' + oneDate : '') + '">'
               + '＋ 수업 넣기</button>'
               + (canOpenAdd()
@@ -4864,6 +4872,7 @@ function drawOne(){
               + '<span class="n">' + esc(OFFTXT[oneDate] || '공휴일')
               + '</span></div></td>';
           }
+          if (!list.length && gone1) return '<td class="cell">' + waitHtml(wd, s.no, th3.id, oneDate) + '</td>';
           if (!list.length) {
             const blk = isBlocked(oneDate, th3.id, slotHm(s, th3.id, wd));
             const cns = consAt(oneDate, th3.id, slotHm(s, th3.id, wd));
@@ -4924,13 +4933,14 @@ function drawOne(){
               + '</div>';
           })
             // 결석·쪼개기로 채운 날 — 다른 보강이 없으면 빈 자리로 (2026-09-17)
-            + ((list.some(absLike) && !list.some(x => !absLike(x) && x.status !== '휴무' && x.status !== '쉼'))
+            + ((!gone1 && list.some(absLike) && !list.some(x => !absLike(x) && x.status !== '휴무' && x.status !== '쉼'))
                 ? '<div class="ln ln-open"><span class="d">' + dayNo(oneDate) + '일</span>'
                   + '<span class="n">빈 자리</span></div>' : '')
             + waitHtml(wd, s.no, th3.id, oneDate) + '</td>';
         }).join('')
       + '</tr>';
   }).join('');
+  shadeOffCols(ths.map((x, j) => thGoneOn(x.id, oneDate) ? j + 1 : 0).filter(Boolean));
 }
 
 function drawOneOld(){
@@ -5021,6 +5031,25 @@ function thDoneAbs(x){
   if (x.status !== '결석' && x.status !== '휴무' && x.status !== '쉼') return false;
   return !!x.no_makeup || SESS.some(m => m.makeup_for && Number(m.makeup_for) === Number(x.id)
                                       && m.status !== '결석' && m.status !== '취소');
+}
+// 그 날이 퇴사일 뒤인가 — 뒤면 빈칸에 ＋ · 대기 · 빈 자리를 안 내고 회색으로 둔다 (2026-12-23 은정님)
+//   넘기지 못한 아동 줄은 그대로 보인다 (후임께 넘길 때까지)
+function thGoneOn(thId, dd){
+  const t = THS.find(x => Number(x.id) === Number(thId));
+  const left = String((t && t.left_on) || '').slice(0, 10);
+  return !!left && String(dd || '').slice(0, 10) > left;
+}
+function thGoneAll(thId, days){ return days.length > 0 && days.every(d => thGoneOn(thId, d)); }
+// 이름 아래 글 — 「퇴사 · 넘길 아동 ○명」 (퇴사일 뒤에도 이 달 수업이 살아 있는 아동)
+function thGoneTag(thId){
+  const t = THS.find(x => Number(x.id) === Number(thId));
+  const left = String(t.left_on).slice(0, 10), kids = new Set();
+  ROWS.forEach(r => { if (Number(r.therapist_id) === Number(thId)
+    && (!r.to_date || String(r.to_date).slice(0, 10) > left)) kids.add(Number(r._cid)); });
+  SESS.forEach(x => { if (Number(x.therapist_id) === Number(thId) && x.child_id && x.status !== '취소'
+    && String(x.plan_date || '').slice(0, 7) === mon
+    && String(x.plan_date).slice(0, 10) > left && !thDoneAbs(x)) kids.add(Number(x.child_id)); });
+  return '<div class="thoffl thgone">퇴사' + (kids.size ? ' · 넘길 아동 ' + kids.size + '명' : '') + '</div>';
 }
 function thShown(){
   const all = THS.filter(thHere);
@@ -5337,15 +5366,16 @@ function drawHead(){
   const w = (88 / Math.max(ths.length, 1)).toFixed(3) + '%';
   $('ghead').innerHTML = '<tr><th class="hcol" style="width:12%">교시</th>'
     + ths.map(t=>{
-        const off = thOffWd(t.id, wd, null);
+        const gone = thGoneAll(t.id, wdDates(mon, wd));
+        const off = gone || thOffWd(t.id, wd, null);
         return '<th style="width:' + w + '"' + (off ? ' class="thoff"' : '') + '><div class="thname">'+esc(t.name)+'</div>'
           + '<div class="thkind thno">'+t.id+'번</div>'
-          + (off ? '<div class="thoffl">출근 안 함' + (thXOnWd(t.id, wd) ? ' · 나오는 날 있음' : '') + '</div>' : '') + '</th>';
+          + (gone ? thGoneTag(t.id) : off ? '<div class="thoffl">출근 안 함' + (thXOnWd(t.id, wd) ? ' · 나오는 날 있음' : '') + '</div>' : '') + '</th>';
       }).join('') + '</tr>';
 }
 function shadeDayOff(){
   const ths = thShown(), cols = [];
-  ths.forEach((t, j) => { if (thOffWd(t.id, wd, null)) cols.push(j + 1); });
+  ths.forEach((t, j) => { if (thGoneAll(t.id, wdDates(mon, wd)) || thOffWd(t.id, wd, null)) cols.push(j + 1); });
   shadeOffCols(cols);
 }
 
@@ -5525,6 +5555,7 @@ function drawDay(){
         + (lunch ? '<div class="thkind">점심</div>' : '') + '</td>'
       + thShown().map(t => {
           const key  = s.no+'_'+t.id;
+          const goneW = thGoneAll(t.id, wdDates(mon, wd));   // 이 요일 남은 날이 모두 퇴사일 뒤
           const list = cell[key] || [];
           const mks  = mkCell[key] || [];
           const mns  = mnCell[key] || [];
@@ -5533,12 +5564,13 @@ function drawDay(){
           if (!list.length && !mks.length && !mns.length && !abs.length && !fars.length) {
             // 아무 수업도 없는 칸 — 그 요일의 날짜를 하나씩 빈 자리로 내놓는다
             let eh = '';
+            if (goneW) return '<td class="cell free" style="' + colW + '">' + waitHtml(wd, s.no, t.id) + '</td>';
             if (lunch) eh += '<span class="lunchtxt">점심 / 보강</span>';
             if (CAN_EDIT) {
               eh += wdDates(mon, wd)
                 // 공휴일·센터휴무·치료사 휴가인 날은 자리가 빈 것이 아니다 (2026-09-09)
                 //   선생님이 안 나오시므로 다른 아동 보강도 못 잡는다
-                .filter(function(dd){ return !isOffFor(dd, t.id); })
+                .filter(function(dd){ return !isOffFor(dd, t.id) && !thGoneOn(t.id, dd); })
                 // 수업은 40분짜리다. 앞뒤 40분 안에 다른 수업이 있으면 빈 자리가 아니다 (2026-09-10)
                 .filter(function(dd){ return !slotBusy(dd, t.id, slotHm(s, t.id, wd)); })
                 .map(function(dd){
@@ -5732,7 +5764,7 @@ function drawDay(){
             if (L2.kind === 'open') {
               // 공휴일·센터휴무·치료사 휴가인 날은 자리가 빈 것이 아니다 (2026-09-09)
               //   고정 아동이 못 받는 날에 다른 아동 보강을 내주면 안 된다
-              if (isOffFor(L2.d, t.id)) return;
+              if (isOffFor(L2.d, t.id) || thGoneOn(t.id, L2.d)) return;
               const blk2 = isBlocked(L2.d, t.id, slotHm(s, t.id, wd));
               const cns2 = consAt(L2.d, t.id, slotHm(s, t.id, wd));
               html += '<div class="ln ln-open'
