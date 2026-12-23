@@ -312,6 +312,14 @@
     <div id="alertRows"></div>
   </div>
 
+  <!-- 예약금을 받고 아직 돌려주지 않은 평가 (2026-12)
+       화면 갈래와 상관없이 늘 보인다 — 빠뜨리면 돈이 샌다 -->
+  <div id="depWait" style="display:none;margin:0 0 12px;padding:10px 12px;
+       border:1px solid #ffcc80;border-radius:8px;background:#fff8e1;">
+    <div style="font-weight:bold;margin-bottom:6px;">⏳ 선별검사 예약금 환불 대기 <span id="depWaitN"></span></div>
+    <div id="depWaitRows" style="font-size:13px;"></div>
+  </div>
+
   <div class="tools">
     <!-- 화면 갈래 넷 (2026-10-08) — 단추 하나 = 그 명단만 보이는 화면 하나 -->
     <button id="newBtn" class="tab on" data-mode="new">신규 아동</button>
@@ -641,8 +649,47 @@
       </div>
       <div style="grid-column:1 / -1;">
         <label for="e_memo">메모</label>
-        <input id="e_memo" type="text" placeholder="예: 타기관 보고서 제출">
+        <input id="e_memo" type="text" placeholder="예: 타기관 보고서 제출 · 입금자 이름">
       </div>
+    </div>
+
+    <!-- 이벤트 선별검사 예약금 — 평가 종류가 이벤트일 때만 보인다 (2026-12) -->
+    <div id="depBox" style="display:none;margin-top:12px;padding:12px;border:1px solid #c5cae9;border-radius:8px;background:#f5f6fb;">
+      <div style="font-weight:bold;margin-bottom:8px;">🎟️ 선별검사 예약금
+        <span id="depState" style="margin-left:8px;font-weight:normal;"></span></div>
+      <div style="color:#666;font-size:12px;margin-bottom:10px;">
+        먼저 「저장」을 눌러 평가를 만든 뒤에 아래 단추를 쓰실 수 있습니다.
+        입금자 이름은 위 메모칸에 적어 주세요.</div>
+
+      <div class="grid">
+        <div>
+          <label for="e_rmethod">환불 방법</label>
+          <select id="e_rmethod">
+            <option value="">-- 고르세요 --</option>
+            <option value="account">계좌이체</option>
+            <option value="cash">현금</option>
+          </select>
+        </div>
+        <div id="depAcctWrap" style="display:none;">
+          <label for="e_racct">환불 계좌번호 <span style="font-weight:normal;color:#888;">— 보낸 뒤 지워집니다</span></label>
+          <input id="e_racct" type="text" inputmode="numeric" placeholder="숫자만">
+        </div>
+        <div id="depBankWrap" style="display:none;">
+          <label for="e_rbank">은행</label>
+          <input id="e_rbank" type="text" placeholder="예: 국민">
+        </div>
+        <div id="depHolderWrap" style="display:none;">
+          <label for="e_rholder">예금주</label>
+          <input id="e_rholder" type="text" placeholder="예: 홍길동">
+        </div>
+      </div>
+
+      <div class="btns" style="margin-top:10px;">
+        <button id="depPay"    class="tab" style="background:#2e7d32;color:#fff;font-weight:bold;">입금확인</button>
+        <button id="depRefund" class="tab" style="background:#1565c0;color:#fff;font-weight:bold;">환불완료</button>
+        <button id="depNoshow" class="tab" style="background:#c62828;color:#fff;font-weight:bold;">노쇼</button>
+      </div>
+      <div id="msgDep" class="out"></div>
     </div>
 
     <div class="btns">
@@ -660,6 +707,7 @@
         <button class="evtab" data-ev="예정">예정</button>
         <button class="evtab" data-ev="완료">완료</button>
         <button class="evtab" data-ev="unpaid">미납만</button>
+        <button class="evtab" data-ev="dep">예약금</button>
         <button class="evtab" data-ev="kid">고른 아동만</button>
         <span class="evsum" id="evSum"></span>
       </div>
@@ -1184,10 +1232,14 @@ function drawAlert() {
     return da < db ? -1 : (da > db ? 1 : 0);
   });
 
-  if (!list.length) { $('alertBox').style.display = 'none'; return; }
+  // 환불을 아직 안 한 예약금 건수도 함께 알린다 (2026-12)
+  const depN = (typeof depWaitList === 'function') ? depWaitList().length : 0;
+
+  if (!list.length && !depN) { $('alertBox').style.display = 'none'; return; }
 
   $('alertBox').style.display = 'block';
-  $('alertTitle').textContent = '⏰ 오늘까지 확인할 문의 ' + list.length + '건';
+  $('alertTitle').textContent = '⏰ 오늘까지 확인할 문의 ' + list.length + '건'
+    + (depN ? ' · 예약금 환불 대기 ' + depN + '건' : '');
   $('alertRows').innerHTML = list.map(r => {
     const late = r.next_check_date && r.next_check_date < td;
     const days = late ? Math.round((new Date(td) - new Date(r.next_check_date)) / 86400000) : 0;
@@ -2369,6 +2421,13 @@ $('saveDet').onclick = async () => {
         paid_on:      b.querySelector('.dv_paid').value || null,
         card_no:      b.querySelector('.dv_card').value.trim() || null
       };
+      // 이벤트 선별검사 — 1만원 고정 · 치료사 평가 수당 붙이지 않음 (2026-12)
+      if (Number(row.eval_type_id) === EVENT_EVAL_TYPE) {
+        row.fee = EVENT_EVAL_FEE;
+        row.pay_amount = 0;
+      } else if (b.dataset.id && isEventEval(EVALS.find(x => x.id === Number(b.dataset.id)))) {
+        row.pay_amount = null;   // 이벤트에서 다른 평가로 바꾸면 수당 0원을 푼다 (2026-12-23)
+      }
       const eid = b.dataset.id;
       let res;
       res = await evTry(row, () => eid
@@ -2383,8 +2442,15 @@ $('saveDet').onclick = async () => {
         EVALS.push(res.data);
         b.dataset.id = res.data.id;
       }
+      // 저장되면 평가 번호가 생기므로 예약금 단추를 다시 그린다 (2026-12)
+      if (Number(row.eval_type_id) === EVENT_EVAL_TYPE && b.querySelector('.dv_dep')) {
+        b.querySelector('.dv_dep').style.display = 'block';
+        depRowDraw(b);
+      }
     }
 
+    drawDepWait();
+    drawAlert();
     drawNextEv(cid);
     if (openId) await loadLogs(openId);
     draw();
@@ -2521,7 +2587,8 @@ function psyLabel(e) {
 const DEV_OPTS = [['1', '1개'], ['2', '2개'], ['3', '3개'], ['1b', '베일리']];
 function isDev(tid) {
   const t = EVTYPES.find(x => x.id === Number(tid));
-  return !!(t && String(t.name).indexOf('발달') >= 0);
+  // 「이벤트 발달선별검사」는 이름에 발달이 들어가도 발달평가가 아니다 — 베일리 칸이 나오면 안 된다 (2026-12-23)
+  return !!(t && String(t.name).indexOf('발달') >= 0 && String(t.name).indexOf('이벤트') !== 0);
 }
 function bayleyFee() {
   const f = EVFEES.find(x => String(x.name).indexOf('베일리') >= 0);
@@ -2645,20 +2712,57 @@ function dvAddRow(e) {
     // 평가보고서는 아래 회색 상자 「📎 평가보고서」 하나로 (2026-10-30) — 줄 단추는 숨김
     + '<button type="button" class="tab dv_rep" style="display:none;padding:6px 12px;background:#e3f0fb;'
     +   'border:1px solid #85b7eb;color:#0c447c;">📎 평가보고서 <span class="dv_repn"></span></button>'
-    + '</div></div>';
+    + '</div>'
+    // 이벤트 선별검사 예약금 — 입금·환불·노쇼를 이 줄에서 바로 (2026-12)
+    + '<div class="dv_dep" style="display:none;margin-top:8px;padding-top:8px;'
+    +   'border-top:1px dashed #cfd8dc;">'
+    +   '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">'
+    +     '<b style="font-size:13px;">🎟️ 예약금 10,000원</b>'
+    +     '<span class="dv_depst" style="font-size:13px;color:#555;"></span>'
+    +     '<span style="flex:1 1 auto;"></span>'
+    +     '<button type="button" class="tab dv_depPay" style="padding:5px 10px;'
+    +       'background:#2e7d32;color:#fff;font-weight:bold;">입금확인</button>'
+    +     '<button type="button" class="tab dv_depRef" style="padding:5px 10px;'
+    +       'background:#1565c0;color:#fff;font-weight:bold;">환불완료</button>'
+    +     '<button type="button" class="tab dv_depNo" style="padding:5px 10px;'
+    +       'background:#c62828;color:#fff;font-weight:bold;">노쇼</button>'
+    +   '</div>'
+    +   '<div class="dv_dacct" style="display:none;gap:6px;flex-wrap:wrap;margin-top:6px;">'
+    +     '<select class="dv_rmethod" style="width:110px;">'
+    +       '<option value="계좌이체">계좌이체</option><option value="현금">현금</option></select>'
+    +     '<input class="dv_rbank" type="text" placeholder="은행" style="width:90px;">'
+    +     '<input class="dv_rholder" type="text" placeholder="예금주" style="width:90px;">'
+    +     '<input class="dv_racct" type="text" inputmode="numeric" placeholder="계좌번호"'
+    +       ' style="width:170px;">'
+    +   '</div>'
+    +   '<div class="dv_dmsg" style="font-size:12px;margin-top:4px;"></div>'
+    + '</div>'
+    + '</div>';
   $('dvRows').insertAdjacentHTML('beforeend', html);
   const box = $('dvRows').lastElementChild;
   setCntOpts(box.querySelector('.dv_cnt'), box.querySelector('.dv_type').value,
              e ? evKey(e) : null);
   const upd = () => {
     setCntOpts(box.querySelector('.dv_cnt'), box.querySelector('.dv_type').value);
-    box.querySelector('.dv_fee').value =
-      feeOf(box.querySelector('.dv_type').value, box.querySelector('.dv_cnt').value);
+    // 이벤트 선별검사는 1만원 고정 · 손으로 못 고치게 한다 (2026-12)
+    const ev = Number(box.querySelector('.dv_type').value) === EVENT_EVAL_TYPE;
+    const fb = box.querySelector('.dv_fee');
+    fb.readOnly = ev;
+    fb.style.background = ev ? '#f1f1f1' : '';
+    fb.value = ev ? EVENT_EVAL_FEE.toLocaleString()
+                  : feeOf(box.querySelector('.dv_type').value, box.querySelector('.dv_cnt').value);
+    box.querySelector('.dv_dep').style.display = ev ? 'block' : 'none';
+    if (ev) depRowDraw(box);
   };
   box.querySelector('.dv_type').onchange = upd;
   box.querySelector('.dv_cnt').onchange  = upd;
   box.querySelector('.dv_type').oninput  = upd;
   box.querySelector('.dv_cnt').oninput   = upd;
+  depRowWire(box);
+  if (Number(box.querySelector('.dv_type').value) === EVENT_EVAL_TYPE) {
+    box.querySelector('.dv_dep').style.display = 'block';
+    depRowDraw(box);
+  }
   wireSt(box, 'dv', true);   // 저장된 평가는 누르면 바로 저장
   // 평가보고서 — 저장된 평가에만 붙일 수 있다 (평가 번호가 있어야 하므로)
   box.querySelector('.dv_rep').onclick = () => {
@@ -2728,6 +2832,7 @@ function wireSt(box, pre, live) {
     box.classList.toggle('evoff', v === '취소');
   };
   paint(hid.value);
+  box._paintSt = v => { hid.value = v; paint(v); };
   box.querySelectorAll('.stb').forEach(b => {
     b.onclick = async () => {
       const v = b.dataset.v, old = hid.value;
@@ -2786,8 +2891,13 @@ function nvAddRow() {
   const box = $('nvRows').lastElementChild;
   const upd = () => {
     setCntOpts(box.querySelector('.nv_cnt'), box.querySelector('.nv_type').value);
-    box.querySelector('.nv_fee').value =
-      feeOf(box.querySelector('.nv_type').value, box.querySelector('.nv_cnt').value);
+    // 이벤트 선별검사는 1만원 고정 · 손으로 못 고치게 한다 (2026-12)
+    const ev = Number(box.querySelector('.nv_type').value) === EVENT_EVAL_TYPE;
+    const fb = box.querySelector('.nv_fee');
+    fb.readOnly = ev;
+    fb.style.background = ev ? '#f1f1f1' : '';
+    fb.value = ev ? EVENT_EVAL_FEE.toLocaleString()
+                  : feeOf(box.querySelector('.nv_type').value, box.querySelector('.nv_cnt').value);
   };
   box.querySelector('.nv_type').onchange = upd;
   box.querySelector('.nv_cnt').onchange  = upd;
@@ -2806,6 +2916,249 @@ $('e_type').addEventListener('change', autoFee);
 $('e_time').innerHTML = evTimeOpts('');
 $('e_cnt').addEventListener('change', autoFee);
 
+// ===== 이벤트 선별검사 예약금 (2026-12) =====
+//   평가 종류 「이벤트 발달선별검사」(nl_eval_types 4번)만 해당한다.
+//   돈은 모두 nl_evaluations 에 담는다. nl_payments 는 건드리지 않는다
+//   (치료비 납부 판정이 SAVED 의 모든 지원유형을 훑기 때문).
+const EVENT_EVAL_TYPE = 4;
+const EVENT_EVAL_FEE  = 10000;
+
+function isEventEval(e) {
+  return e && Number(e.eval_type_id) === EVENT_EVAL_TYPE;
+}
+// 지금 칸에 고른 평가 종류가 이벤트인가
+function evTypeIsEvent() {
+  return Number($('e_type').value) === EVENT_EVAL_TYPE;
+}
+// 숫자만 남기고 뒤 4자리
+function last4(v) {
+  const s = String(v || '').replace(/[^0-9]/g, '');
+  return s.length >= 4 ? s.slice(-4) : s;
+}
+// 예약금 칸 보이기 · 숨기기
+function depSync() {
+  const on = evTypeIsEvent();
+  $('depBox').style.display = on ? 'block' : 'none';
+  // 이벤트면 평가비는 1만원 고정, 손으로 못 고치게 한다
+  $('e_fee').readOnly = on;
+  if (on) {
+    $('e_fee').value = EVENT_EVAL_FEE.toLocaleString();
+    $('e_fee').style.background = '#f1f1f1';
+  } else {
+    $('e_fee').style.background = '';
+  }
+  if (!on) return;
+
+  const e  = evEditId ? EVALS.find(x => x.id === evEditId) : null;
+  const m  = $('e_rmethod').value;
+  $('depAcctWrap').style.display   = m === 'account' ? '' : 'none';
+  $('depBankWrap').style.display   = m === 'account' ? '' : 'none';
+  $('depHolderWrap').style.display = m === 'account' ? '' : 'none';
+
+  let st = '아직 저장하지 않았습니다';
+  if (e) {
+    if (e.no_show)          st = '노쇼 · 환불하지 않음';
+    else if (e.refunded_on) st = '환불 완료 ' + e.refunded_on + (e.refund_memo ? ' · ' + e.refund_memo : '');
+    else if (e.paid_on)     st = '입금 ' + e.paid_on + ' · 환불 대기';
+    else                    st = '입금 전';
+  }
+  $('depState').textContent = st;
+  const saved = !!e;
+  $('depPay').disabled    = !saved || !!(e && e.paid_on);
+  $('depRefund').disabled = !saved || !(e && e.paid_on) || !!(e && (e.refunded_on || e.no_show));
+  $('depNoshow').disabled = !saved || !!(e && (e.refunded_on || e.no_show));
+}
+$('e_type').addEventListener('change', depSync);
+$('e_rmethod').addEventListener('change', depSync);
+
+// 저장한 평가 한 줄을 고치고 화면을 다시 그린다 (서버 답을 받은 뒤에만 바꾼다)
+async function depUpdate(patch, okMsg) {
+  if (!evEditId) { depMsg('먼저 「저장」을 눌러 평가를 만들어 주세요.', false); return false; }
+  const { data, error } = await sb.from('nl_evaluations')
+    .update(patch).eq('id', evEditId).select().single();
+  if (error || !data) {
+    depMsg('❌ 저장하지 못했습니다.\n' + (error ? error.message : '돌려받은 값이 없습니다.'), false);
+    return false;
+  }
+  const k = EVALS.findIndex(x => x.id === evEditId);
+  if (k >= 0) EVALS[k] = data; else EVALS.push(data);
+  depSync(); drawEvalList(); drawDepWait();
+  depMsg(okMsg, true);
+  return true;
+}
+function depMsg(t, ok) {
+  $('msgDep').textContent = t;
+  $('msgDep').className = 'out ' + (ok ? 'ok' : 'err');
+}
+
+$('depPay').onclick = async () => {
+  if (!confirm('예약금 ' + EVENT_EVAL_FEE.toLocaleString() + '원 입금을 확인하셨나요?\n\n입금자 이름은 메모칸에 적어 주세요.')) return;
+  await depUpdate({ paid_on: today() }, '✅ 입금으로 표시했습니다.');
+};
+
+$('depRefund').onclick = async () => {
+  const m = $('e_rmethod').value;
+  if (!m) { depMsg('환불 방법을 먼저 고르세요.', false); return; }
+  let memo = '현금';
+  if (m === 'account') {
+    const acct = $('e_racct').value.trim();
+    const bank = $('e_rbank').value.trim();
+    const hold = $('e_rholder').value.trim();
+    if (!acct || !bank || !hold) { depMsg('은행 · 예금주 · 계좌번호를 모두 넣어 주세요.', false); return; }
+    memo = bank + ' ' + hold + ' *' + last4(acct);
+  }
+  if (!confirm('환불을 마치셨나요?\n\n' + memo + '\n\n「확인」을 누르면 계좌번호 전체는 지워지고\n은행 · 예금주 · 끝 4자리만 남습니다.')) return;
+  const ok = await depUpdate({
+    refunded_on: today(), refund_method: m,
+    refund_acct: null, refund_memo: memo
+  }, '✅ 환불 완료로 표시했습니다. 계좌번호는 지웠습니다.');
+  if (ok) { $('e_racct').value = ''; }
+};
+
+$('depNoshow').onclick = async () => {
+  if (!confirm('연락 없이 오지 않으신 것이 맞나요?\n\n「확인」을 누르면 상태가 취소로 바뀌고\n예약금은 환불하지 않은 것으로 남습니다.')) return;
+  await depUpdate({ no_show: true, status: '취소' }, '✅ 노쇼로 표시했습니다. 예약금은 환불하지 않습니다.');
+  $('e_status').value = '취소';
+};
+
+// 환불 대기 — 입금은 받았는데 아직 환불도 노쇼도 아닌 것
+function depWaitList() {
+  return EVALS.filter(e => isEventEval(e) && e.paid_on && !e.refunded_on && !e.no_show)
+              .sort((a, b) => String(a.eval_date).localeCompare(String(b.eval_date)));
+}
+function daysSince(d) {
+  if (!d) return 0;
+  const t = new Date(String(d) + 'T00:00:00');
+  if (isNaN(t)) return 0;
+  return Math.floor((new Date(today() + 'T00:00:00') - t) / 86400000);
+}
+function drawDepWait() {
+  const list = depWaitList();
+  if (!list.length) { $('depWait').style.display = 'none'; return; }
+  $('depWait').style.display = 'block';
+  $('depWaitN').textContent = list.length + '건';
+  $('depWaitRows').innerHTML = list.map(e => {
+    const n  = daysSince(e.eval_date);
+    const hot = n > 3;
+    const th = THRS.find(x => x.id === e.therapist_id);
+    return '<div style="padding:3px 0;' + (hot ? 'color:#c62828;font-weight:bold;' : '') + '">'
+      + esc(e.eval_date) + ' · ' + esc(kidName(e.child_id))
+      + ' · ' + esc(th ? th.name : '담당 미정')
+      + ' · ' + (Number(e.fee) || 0).toLocaleString() + '원'
+      + ' · ' + (n > 0 ? n + '일 지남' : '오늘')
+      + '</div>';
+  }).join('');
+}
+
+// ===== 아동 상세의 평가 줄에 붙는 예약금 칸 (2026-12) =====
+//   평가 관리 창(evBox)은 여는 길이 없어 쓰지 않는다. 실제로 쓰는 곳은 이 줄이다.
+//   저장된 평가에만 쓸 수 있다 — 평가 번호가 있어야 그 줄을 고칠 수 있기 때문
+function depRowEval(box) {
+  const id = Number(box.dataset.id || 0);
+  return id ? EVALS.find(x => x.id === id) : null;
+}
+function depRowMsg(box, t, ok) {
+  const m = box.querySelector('.dv_dmsg');
+  m.textContent = t || '';
+  m.style.color = ok === false ? '#c62828' : '#2e7d32';
+}
+function depRowDraw(box) {
+  const e  = depRowEval(box);
+  const st = box.querySelector('.dv_depst');
+  const bp = box.querySelector('.dv_depPay');
+  const br = box.querySelector('.dv_depRef');
+  const bn = box.querySelector('.dv_depNo');
+  const ac = box.querySelector('.dv_dacct');
+
+  if (!e) {
+    st.textContent = '— 아래 「저장」을 눌러 평가를 저장한 뒤에 쓸 수 있습니다';
+    bp.disabled = br.disabled = bn.disabled = true;
+    ac.style.display = 'none';
+    return;
+  }
+  if (e.no_show) {
+    st.textContent = '노쇼 · 환불하지 않음 (예약금은 수입)';
+    st.style.color = '#c62828';
+    bp.disabled = br.disabled = bn.disabled = true;
+    ac.style.display = 'none';
+    return;
+  }
+  if (e.refunded_on) {
+    st.textContent = '환불 완료 ' + e.refunded_on
+                   + (e.refund_memo ? ' · ' + e.refund_memo : '');
+    st.style.color = '#1565c0';
+    bp.disabled = br.disabled = bn.disabled = true;
+    ac.style.display = 'none';
+    return;
+  }
+  if (e.paid_on) {
+    const n = daysSince(e.paid_on);
+    st.textContent = '입금 ' + e.paid_on + ' · 환불 대기 '
+                   + (n > 0 ? n + '일째' : '오늘');
+    st.style.color = n > 3 ? '#c62828' : '#555';
+    bp.disabled = true; br.disabled = false; bn.disabled = false;
+    ac.style.display = 'flex';
+    return;
+  }
+  st.textContent = '입금 전';
+  st.style.color = '#888';
+  bp.disabled = false; br.disabled = true; bn.disabled = false;
+  ac.style.display = 'none';
+}
+async function depRowPatch(box, patch, okMsg) {
+  const e = depRowEval(box);
+  if (!e) return;
+  // evTry 로 저장 — 노쇼(취소)면 저절로 열어 둔 「나오는 날」도 함께 닫힌다 (2026-12-23)
+  const { data, error } = await evTry(Object.assign({}, e, patch), () => sb.from('nl_evaluations')
+    .update(patch).eq('id', e.id).select().single(), Object.assign({}, e));
+  if (error) { depRowMsg(box, '❌ 저장하지 못했습니다. ' + error.message, false); return; }
+  const k = EVALS.findIndex(x => x.id === e.id);
+  if (k >= 0) EVALS[k] = data;          // 서버가 돌려준 값으로만 바꾼다
+  // 같은 줄의 숨은 칸도 맞춘다 — 안 맞추면 뒤에 「저장」을 누를 때 입금일이 빈칸으로 덮인다 (2026-12-23)
+  box.querySelector('.dv_paid').value = data.paid_on || '';
+  if (box._paintSt && data.status) box._paintSt(data.status);
+  depRowDraw(box);
+  drawDepWait();
+  drawAlert();
+  depRowMsg(box, okMsg, true);
+}
+function depRowWire(box) {
+  box.querySelector('.dv_depPay').onclick = async () => {
+    if (!depRowEval(box)) return;
+    await depRowPatch(box, { paid_on: today() }, '✅ 입금으로 기록했습니다.');
+  };
+  box.querySelector('.dv_depNo').onclick = async () => {
+    const e = depRowEval(box);
+    if (!e) return;
+    if (!confirm('노쇼로 기록합니다.\n\n예약금 10,000원은 환불하지 않고 센터 수입으로 남습니다.\n평가 상태도 「취소」가 됩니다.\n\n진행할까요?')) return;
+    await depRowPatch(box, { no_show: true, status: '취소' }, '✅ 노쇼로 기록했습니다.');
+    const hid = box.querySelector('.dv_st');
+    if (hid) { hid.value = '취소'; }
+  };
+  box.querySelector('.dv_depRef').onclick = async () => {
+    const e = depRowEval(box);
+    if (!e) return;
+    const m    = box.querySelector('.dv_rmethod').value;
+    const bank = box.querySelector('.dv_rbank').value.trim();
+    const hold = box.querySelector('.dv_rholder').value.trim();
+    const acct = box.querySelector('.dv_racct').value.trim();
+    let memo = '현금으로 돌려드림';
+    if (m === '계좌이체') {
+      if (!bank || !hold || !acct) {
+        depRowMsg(box, '은행 · 예금주 · 계좌번호를 모두 넣어 주세요.', false); return;
+      }
+      // 계좌번호는 통째로 저장하지 않는다 — 뒤 네 자리만 남긴다
+      memo = bank + ' ' + hold + ' *' + last4(acct);
+    }
+    if (!confirm('환불 완료로 기록합니다.\n\n' + memo + '\n\n맞습니까?')) return;
+    await depRowPatch(box, {
+      refunded_on: today(), refund_method: m,
+      refund_acct: null, refund_memo: memo
+    }, '✅ 환불 완료로 기록했습니다.');
+    box.querySelector('.dv_racct').value = '';
+  };
+}
+
 // 평가 목록 그리기
 function drawEvalList() {
   const mk  = $('e_mon').value;
@@ -2823,15 +3176,24 @@ function drawEvalList() {
   } else {
     if (mk) list = list.filter(e => String(e.eval_date || '').slice(0, 7) === mk);
     if (fil === '예정' || fil === '완료') list = list.filter(e => e.status === fil);
-    else if (fil === 'unpaid') list = list.filter(e => !e.paid_on && e.status !== '취소');
+    else if (fil === 'unpaid') list = list.filter(e => !e.paid_on && e.status !== '취소' && !isEventEval(e));
+    else if (fil === 'dep')    list = list.filter(e => isEventEval(e));
   }
 
   list.sort((a, b) => String(b.eval_date).localeCompare(String(a.eval_date)));
 
-  const total = list.reduce((s, e) => s + Number(e.fee || 0), 0);
-  const nUnpaid = list.filter(e => !e.paid_on && e.status !== '취소').length;
-  $('evSum').textContent = list.length + '건 · ' + total.toLocaleString() + '원'
-    + (nUnpaid ? ' · 미납 ' + nUnpaid + '건' : '');
+  // 평가비 셈 — 이벤트 선별검사(1만원)는 평가비가 아니라 예약금이라 따로 센다 (2026-12)
+  //   평가비 가장 싼 것이 8만원이라 함께 더하면 평균 단가와 평가 수입이 흐려진다
+  const paid    = list.filter(e => !isEventEval(e));
+  const deps    = list.filter(e =>  isEventEval(e));
+  const total   = paid.reduce((s, e) => s + Number(e.fee || 0), 0);
+  const nUnpaid = paid.filter(e => !e.paid_on && e.status !== '취소').length;
+  const depIn   = deps.filter(e => e.paid_on).reduce((s, e) => s + Number(e.fee || 0), 0);
+  const depWaitN = deps.filter(e => e.paid_on && !e.refunded_on && !e.no_show).length;
+  $('evSum').textContent = paid.length + '건 · ' + total.toLocaleString() + '원'
+    + (nUnpaid ? ' · 미납 ' + nUnpaid + '건' : '')
+    + (deps.length ? ' | 예약금 ' + deps.length + '건 · 입금 ' + depIn.toLocaleString() + '원'
+                     + (depWaitN ? ' · 환불대기 ' + depWaitN + '건' : '') : '');
 
   if (!list.length) {
     $('evRows').innerHTML = '<div class="kidnone">해당하는 평가 기록이 없습니다.</div>';
@@ -2841,16 +3203,24 @@ function drawEvalList() {
   $('evRows').innerHTML = list.map(e => {
     const t  = EVTYPES.find(x => x.id === e.eval_type_id);
     const th = THRS.find(x => x.id === e.therapist_id);
-    const pay = e.paid_on
-      ? '납부 ' + e.paid_on
-      : (e.status === '취소' ? '—' : '<span class="unpaid">미납</span>');
+    const dep = isEventEval(e);
+    // 예약금은 「미납」이 아니라 받았는지 · 돌려줬는지를 보여준다 (2026-12)
+    const pay = dep
+      ? (e.no_show      ? '예약금 환불 안 함'
+        : e.refunded_on ? '환불 ' + e.refunded_on
+        : e.paid_on     ? '입금 ' + e.paid_on + ' · <span class="unpaid">환불 대기</span>'
+        :                 '예약금 미입금')
+      : (e.paid_on
+        ? '납부 ' + e.paid_on
+        : (e.status === '취소' ? '—' : '<span class="unpaid">미납</span>'));
+    const stTxt = dep && e.no_show ? '노쇼' : (e.status || '');
     return '<div class="evrow">'
       + '<span class="d">' + esc(e.eval_date)
         + (e.eval_time ? ' ' + String(e.eval_time).slice(0,5) : '') + '</span>'
       + '<span class="kn">' + esc(kidName(e.child_id)) + '</span>'
       + '<span>' + esc(evItemText(e)) + '</span>'
       + '<span class="d">' + esc(th ? th.name : '') + '</span>'
-      + '<span class="d">' + esc(e.status) + ' · ' + pay + '</span>'
+      + '<span class="d">' + esc(stTxt) + ' · ' + pay + '</span>'
       + '<span class="amt">' + Number(e.fee || 0).toLocaleString() + '원</span>'
       + '<button class="evedit" data-ev="' + e.id + '">고치기</button>'
       + '</div>';
@@ -2877,6 +3247,13 @@ function loadEval(id) {
   $('e_paid').value   = e.paid_on || '';
   $('e_card').value   = e.card_no || '';
   $('e_memo').value   = e.memo || '';
+  // 예약금 칸 (2026-12)
+  $('e_rmethod').value = e.refund_method || '';
+  $('e_racct').value   = e.refund_acct || '';
+  $('e_rbank').value   = '';
+  $('e_rholder').value = '';
+  depMsg('', true);
+  depSync();
   evMsg('고치는 중입니다. 저장하면 이 기록이 바뀝니다.', true);
 }
 
@@ -2890,7 +3267,13 @@ function clearEvalForm() {
   $('e_paid').value = '';
   $('e_card').value = '';
   $('e_memo').value = '';
+  $('e_rmethod').value = '';
+  $('e_racct').value   = '';
+  $('e_rbank').value   = '';
+  $('e_rholder').value = '';
   autoFee();
+  depMsg('', true);
+  depSync();
   evMsg('', true);
 }
 
@@ -4002,7 +4385,7 @@ $('gbNewSave').onclick = () => {
 // 달을 바꾸면 다시 그린다
 $('e_mon').addEventListener('change', () => { drawEvalList(); });
 
-// 전체 / 예정 / 완료 / 미납만 / 고른 아동만
+// 전체 / 예정 / 완료 / 미납만 / 예약금 / 고른 아동만
 document.querySelectorAll('.evtab').forEach(b => {
   b.onclick = () => {
     document.querySelectorAll('.evtab').forEach(x => x.classList.remove('on'));
@@ -4033,6 +4416,12 @@ $('evSave').onclick = async () => {
     card_no:      $('e_card').value.trim() || null,
     memo:         $('e_memo').value.trim() || null
   };
+  // 이벤트 선별검사는 평가비 1만원 고정 · 치료사 평가 수당은 붙이지 않는다 (2026-12)
+  //   pay_amount 가 비어 있으면(null) 지금까지 하던 대로 치료사 단가가 적용된다
+  if (evTypeIsEvent()) {
+    row.fee = EVENT_EVAL_FEE;
+    row.pay_amount = 0;
+  }
 
   $('evSave').disabled = true;
   try {
@@ -4045,6 +4434,7 @@ $('evSave').onclick = async () => {
     const { data } = await sb.from('nl_evaluations').select('*');
     EVALS = data || [];
     drawEvalList();
+    drawDepWait();
     clearEvalForm();
     evMsg('✅ 저장했습니다.', true);
   } catch (e) {
@@ -4501,7 +4891,7 @@ $('saveNew').onclick = async () => {
       const evList = nvRows.map(b => {
         const fee = parseInt(String(b.querySelector('.nv_fee').value)
                       .replace(/[^0-9]/g, ''), 10);
-        return {
+        const o = {
           child_id:     cid,
           eval_type_id: Number(b.querySelector('.nv_type').value) || null,
           eval_date:    b.querySelector('.nv_date').value,
@@ -4513,6 +4903,12 @@ $('saveNew').onclick = async () => {
           paid_on:      b.querySelector('.nv_paid').value || null,
           card_no:      b.querySelector('.nv_card').value.trim() || null
         };
+        // 이벤트 선별검사 — 1만원 고정 · 치료사 평가 수당 붙이지 않음 (2026-12)
+        if (Number(o.eval_type_id) === EVENT_EVAL_TYPE) {
+          o.fee = EVENT_EVAL_FEE;
+          o.pay_amount = 0;
+        }
+        return o;
       });
       for (const er of evList) {   // 한 줄씩 — 막힌 줄만 까닭을 묻는다 (2026-12-18)
         const ev = await evTry(er, () => sb.from('nl_evaluations').insert(er).select());
@@ -4636,6 +5032,9 @@ async function afterLogin(user) {
   $('who').textContent = me.name + ' (' + me.role + ') 님으로 로그인됨';
   $('loginBox').style.display = 'none';
   $('listBox').style.display  = 'block';
+
+  // 환불을 아직 안 한 예약금이 있으면 평가 화면 맨 위에 띄운다 (2026-12)
+  drawDepWait();
 
   // 화면을 열면 「새 문의 등록」 창을 바로 펼쳐 둔다
   resetAddBox();

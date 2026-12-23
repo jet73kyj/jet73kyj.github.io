@@ -664,6 +664,9 @@ let EVALFEES = EVAL_FALLBACK.slice();
 //   EVMON  아동 번호 -> 그 달 평가 줄 (취소 뺌)
 //   ETYPES 평가 종류 번호 -> 이름 / THNAME 치료사 번호 -> 이름 (그만둔 분 포함)
 let EVMON  = {};
+// 이벤트 발달선별검사 평가 종류 번호 (nl_eval_types) — 예약금 1만원짜리 (2026-12)
+const EVENT_EVAL_TYPE = 4;
+let EVDEP  = {};   // 아동 번호 -> 그 달 이벤트 선별검사 (예약금) · 보기 전용
 let TRMON  = {};   // 아동 번호 -> 그 달 체험 수업 (취소 뺌) (2026-09-16)
 let XLMON  = {};   // 아동 번호 -> 그 달 추가 수업 (취소 뺌) · 체험 표 갈래 「추가」 (2026-09-30)
 let ETYPES = {};
@@ -1069,14 +1072,22 @@ async function load() {
       (_off || []).forEach(o => { if (!o.therapist_id) HOLDAY[o.off_date] = o.reason || o.kind || '공휴일'; });
     } catch (e) { console.warn('공휴일 못 가져옴', e); }
     // 그 달 평가 (신규 상담에서 적은 것). 취소는 뺀다 (2026-09-16)
-    EVMON = {};
+    //   이벤트 발달선별검사(EVENT_EVAL_TYPE)는 예약금을 미리 받는 것이라
+    //   달 청구서에 또 올리면 두 번 받는 것처럼 보인다. 그래서 여기서 뺀다.
+    //   대신 아동 칸 아래 「선별검사 예약금」 줄로 따로 보여준다 (2026-12)
+    EVMON = {}; EVDEP = {};
     try {
       const { data: _ev, error: _ee } = await sb.from('nl_evaluations')
-        .select('id, child_id, eval_type_id, eval_date, eval_time, therapist_id, fee, item_cnt, status, paid_on, card_no')
+        .select('id, child_id, eval_type_id, eval_date, eval_time, therapist_id, fee, item_cnt, status, paid_on, card_no, no_show, refunded_on, refund_method')
         .gte('eval_date', mk + '-01').lte('eval_date', monEndDay(mk))
         .order('eval_date');
       if (_ee) console.warn('평가 못 가져옴', _ee);
-      (_ev || []).filter(v => v.status !== '취소').forEach(v => {
+      (_ev || []).forEach(v => {
+        if (Number(v.eval_type_id) === EVENT_EVAL_TYPE) {
+          (EVDEP[v.child_id] = EVDEP[v.child_id] || []).push(v);   // 예약금 — 보기만
+          return;
+        }
+        if (v.status === '취소') return;
         (EVMON[v.child_id] = EVMON[v.child_id] || []).push(v);
       });
     } catch (e) { console.warn('평가 못 가져옴', e); }
@@ -2625,7 +2636,8 @@ function drawKid(c) {
     + '<span class="ap"></span><span class="ct"></span><span class="up"></span>'
     + '<span class="am"><input class="mn evamt" data-won type="text" inputmode="numeric" value="'
     + (evAmt ? evAmt.toLocaleString() : '') + '" placeholder="0"></span></div>'
-    + evalInfoHtml(evRows);
+    + evalInfoHtml(evRows)
+    + depositInfoHtml(EVDEP[c.id] || []);
   if (!evSep) b += evHtml;
 
   // 체험 수업 — 저장한 줄이 없으면 그 달 체험 금액(합계)을 채운다 (2026-09-16)
@@ -3030,6 +3042,36 @@ function evItemName(v, tn) {
   }
   return tn + ' ' + (Number(v.item_cnt) || 1) + '개';
 }
+// 이벤트 선별검사 예약금 — 평가비 줄 아래 보기만 하는 줄 (2026-12)
+//   돈은 평가 관리 화면에서 넣고 뺀다. 여기서는 어떻게 됐는지만 보여준다.
+//   ※ SAVED · CALC · CHANGED 에 넣지 않는다. 치료비 셈과 섞이면 안 된다.
+function depositInfoHtml(rows) {
+  if (!rows || !rows.length) return '';
+  const WD = ['일','월','화','수','목','금','토'];
+  const dstr = s => {
+    if (!s) return '';
+    const d = new Date(String(s) + 'T00:00:00');
+    return isNaN(d) ? String(s) : (d.getMonth() + 1) + '/' + d.getDate() + '(' + WD[d.getDay()] + ')';
+  };
+  return rows.map(v => {
+    const won10 = (Number(v.fee) || 0).toLocaleString();
+    let st, cls = '';
+    if (v.no_show)            { st = '노쇼 · 환불 안 함'; }
+    else if (v.refunded_on)   { st = '환불 완료 ' + dstr(v.refunded_on); cls = 'ok'; }
+    else if (v.paid_on)       { st = '환불 대기'; }
+    else                      { st = '입금 전'; }
+    const th = v.therapist_id ? (THNAME[v.therapist_id] || (v.therapist_id + '번')) + ' 선생님' : '담당 미정';
+    return '<div class="evinfo">'
+      + '<span>🎟️ 선별검사 예약금</span>'
+      + '<span>' + esc(dstr(v.eval_date)) + '</span>'
+      + '<span>담당 ' + esc(th) + '</span>'
+      + '<span>' + esc(won10) + '원'
+        + (v.paid_on ? ' · 입금 ' + esc(dstr(v.paid_on)) : '') + '</span>'
+      + '<span class="evst ' + cls + '">' + esc(st) + '</span>'
+      + '<span style="color:#888;font-size:11px;">신규 상담 화면에서 처리</span>'
+      + '</div>';
+  }).join('');
+}
 // 체험 수업 — 그 달 금액 합계 (취소 뺌) (2026-09-16)
 function trialSumOf(childId) {
   return (TRMON[childId] || []).reduce((a, v) => a + (Number(v.fee) || 0), 0);
@@ -3102,6 +3144,10 @@ function trialInfoHtml(rows) {
 function evalOptions(sel) {
   let o = '<option value="">선택 안 함</option>';
   EVALFEES.forEach(f => {
+    // 이벤트 선별검사 예약금은 미리 받는 돈이라 달 청구서에서 고를 수 없게 한다 (2026-12)
+    //   잘못 골라 저장하면 이미 받은 1만원을 또 청구하게 된다.
+    //   예약금은 평가 관리 화면에서 넣고 뺀다.
+    if (String(f.name || '').indexOf('이벤트') === 0 && Number(sel) !== Number(f.id)) return;
     o += '<option value="' + f.id + '" data-amt="' + f.amount + '"'
        + (Number(sel) === Number(f.id) ? ' selected' : '') + '>'
        + esc(f.name) + ' · ' + Number(f.amount).toLocaleString() + '</option>';
@@ -4024,7 +4070,7 @@ async function markEvalPaid(childId, rows){
   if (!ev || !ev.amount || Number(ev.amount) <= 0) return '';
   try {
     const { data, error } = await sb.from('nl_evaluations')
-      .select('id, status, eval_date, paid_on')
+      .select('id, status, eval_date, paid_on, eval_type_id')
       .eq('child_id', childId)
       .gte('eval_date', LOADED_MK + '-01')
       .lte('eval_date', monEndDay(LOADED_MK));
@@ -4035,6 +4081,8 @@ async function markEvalPaid(childId, rows){
     let nDone = 0;
     for (const v of (data || [])) {
       if (v.status === '취소') continue;
+      // 이벤트 선별검사 예약금은 평가비와 따로 — 여기서 입금 · 완료로 바꾸지 않는다 (2026-12-23)
+      if (Number(v.eval_type_id) === EVENT_EVAL_TYPE) continue;
       const upd = {};
       if (ev.paid_on && !v.paid_on) upd.paid_on = ev.paid_on;
       if (v.status !== '완료' && String(v.eval_date) <= td) { upd.status = '완료'; nDone++; }
