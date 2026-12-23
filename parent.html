@@ -600,7 +600,6 @@ const sb = window.supabase.createClient(URL_, KEY_, {
 });
 const $ = id => document.getElementById(id);
 
-const MAIL_TAIL = '@parent.namu';
 const PW_TAIL   = 'nl26';   // 4자리를 6자 이상으로 채우는 표시
 const DAYS = ['일','월','화','수','목','금','토'];
 
@@ -669,21 +668,15 @@ async function parentLogin(login, pin) {
     return error ? { bad: LATER } : {};
   }
   if (r.status === 400 || r.status === 401) return { bad: j.message || LATER };
-  // 서버 함수에 탈이 났을 때만 옛 길로 (새 길이 확인되면 옛 길을 닫으면서 이 줄부터 지운다)
   console.warn('parent-login', r.status);
-  return await parentLoginOld(login, pin);
+  return { bad: LATER };
 }
-async function parentLoginOld(phone, pw) {
-  let mail = phone + MAIL_TAIL;
-  try {
-    const { data: em } = await sb.rpc('nl_parent_email', { p_login: phone });
-    if (em) mail = String(em);
-  } catch (e) {}
-  let { error } = await sb.auth.signInWithPassword({ email: mail, password: pw + PW_TAIL });
-  if (error) error = (await sb.auth.signInWithPassword({ email: mail, password: pw })).error;
-  if (!error) return {};
-  try { await sb.rpc('nl_parent_fail', { p_phone: phone }); } catch (e) {}
-  return { bad: '아이디나 비밀번호가 맞지 않습니다.\n5번 틀리면 10분 동안 잠깁니다.' };
+// 로그인 메일이 바뀌기 전에 받아 둔 로그인이면 새것으로 한 번 바꿔 받는다 (2026-12-23)
+//   안 바꾸면 자동 로그인으로 들어온 집이 한동안 자녀가 안 보인다
+async function freshLogin(ses) {
+  const em = String((ses && ses.user && ses.user.email) || '');
+  if (!/@parent\.namu$/i.test(em) || /^r[0-9a-f]{32}@/i.test(em)) return;
+  try { await sb.auth.refreshSession(); } catch (e) {}
 }
 
 // ── 로그인 ─────────────────────────────────────────────
@@ -3039,6 +3032,7 @@ async function drawFixNote() {
 (async () => {
   const { data } = await sb.auth.getSession();
   if (data.session) {
+    await freshLogin(data.session);
     // 첫 비밀번호를 아직 안 정했으면 그 화면부터 (창을 닫았다 다시 열어도) (2026-09-26)
     let mc = false;
     const em0 = String((data.session.user && data.session.user.email) || '');
