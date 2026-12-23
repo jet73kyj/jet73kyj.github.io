@@ -649,6 +649,43 @@ try {
     setTimeout(function(){ try { $('pw').focus(); } catch (e) {} }, 0);
   }
 } catch (e) {}
+// 서버에 로그인을 물어보고, 맞으면 받은 로그인을 이 기기에 담는다 (2026-12-23)
+//   돌려주는 bad 가 있으면 그 글을 보여 준다
+async function parentLogin(login, pin) {
+  const LATER = '로그인하지 못했습니다.\n잠시 뒤에 다시 해 주세요.';
+  let r = null, j = {};
+  try {
+    r = await fetch(URL_ + '/functions/v1/rapid-endpoint', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: KEY_ },
+      body: JSON.stringify({ login: login, pin: pin })
+    });
+    j = await r.json().catch(() => ({}));
+  } catch (e) { return { bad: LATER }; }
+  if (r.ok && j.access_token && j.refresh_token) {
+    const { error } = await sb.auth.setSession({
+      access_token: j.access_token, refresh_token: j.refresh_token
+    });
+    return error ? { bad: LATER } : {};
+  }
+  if (r.status === 400 || r.status === 401) return { bad: j.message || LATER };
+  // 서버 함수에 탈이 났을 때만 옛 길로 (새 길이 확인되면 옛 길을 닫으면서 이 줄부터 지운다)
+  console.warn('parent-login', r.status);
+  return await parentLoginOld(login, pin);
+}
+async function parentLoginOld(phone, pw) {
+  let mail = phone + MAIL_TAIL;
+  try {
+    const { data: em } = await sb.rpc('nl_parent_email', { p_login: phone });
+    if (em) mail = String(em);
+  } catch (e) {}
+  let { error } = await sb.auth.signInWithPassword({ email: mail, password: pw + PW_TAIL });
+  if (error) error = (await sb.auth.signInWithPassword({ email: mail, password: pw })).error;
+  if (!error) return {};
+  try { await sb.rpc('nl_parent_fail', { p_phone: phone }); } catch (e) {}
+  return { bad: '아이디나 비밀번호가 맞지 않습니다.\n5번 틀리면 10분 동안 잠깁니다.' };
+}
+
 // ── 로그인 ─────────────────────────────────────────────
 $('btn').onclick = async () => {
   // 아이디 — p + 숫자 네 자리는 그대로, 아니면 숫자만 (2026-09-26)
@@ -664,40 +701,10 @@ $('btn').onclick = async () => {
   if (!phone || !pw) { show($('msg'), '휴대폰 번호(아이디)와 비밀번호를 모두 넣어 주세요.', false); return; }
   $('btn').disabled = true; $('btn').textContent = '로그인 중...';
   try {
-    // 잠겨 있는지 먼저 본다
-    const { data: g } = await sb.rpc('nl_parent_gate', { p_phone: phone });
-    const gate = Array.isArray(g) ? g[0] : g;
-    if (gate && gate.locked) {
-      const m = Math.ceil((gate.wait_sec || 0) / 60);
-      show($('msg'), '비밀번호를 여러 번 잘못 넣어 잠겼습니다.\n'
-        + m + '분 뒤에 다시 해 주세요.', false);
-      return;
-    }
-
-    // 번호가 바뀌어도 되도록, 그 집의 로그인 메일을 표에서 찾아 쓴다 (2026-09-09)
-    let mail = phone + MAIL_TAIL;
-    try {
-      const { data: em } = await sb.rpc('nl_parent_email', { p_login: phone });
-      if (em) mail = String(em);
-    } catch (e) {}
-
-    // 임시 비번은 4자리 그대로, 학부모가 바꾼 뒤에는 뒤에 표시가 붙는다
-    let { error } = await sb.auth.signInWithPassword({
-      email: mail, password: pw
-    });
-    if (error) {
-      const r2 = await sb.auth.signInWithPassword({
-        email: mail, password: pw + PW_TAIL
-      });
-      error = r2.error;
-    }
-    if (error) {
-      // 가입한 번호든 아니든 같은 글만 띄운다 — 번호만 넣어 보고 다니는 집인지 알 수 없게 (2026-11-21)
-      //   틀린 횟수는 서버가 세고, 5번이면 10분 잠금 (가입하지 않은 번호도 똑같이)
-      try { await sb.rpc('nl_parent_fail', { p_phone: phone }); } catch (e2) {}
-      show($('msg'), '아이디나 비밀번호가 맞지 않습니다.\n5번 틀리면 10분 동안 잠깁니다.', false);
-      return;
-    }
+    // 비밀번호 확인 · 틀린 횟수 · 잠금은 모두 서버 함수가 한다 (2026-12-23)
+    //   보이는 이름은 parent-login, 주소는 rapid-endpoint (주소는 못 바꿈)
+    const lg = await parentLogin(phone, pw);
+    if (lg.bad) { show($('msg'), lg.bad, false); return; }
 
     try { localStorage.setItem('nl_parent_phone', phone); } catch (e) {}
 
