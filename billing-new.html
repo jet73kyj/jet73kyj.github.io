@@ -3058,7 +3058,7 @@ function depositInfoHtml(rows) {
     let st, cls = '';
     if (v.no_show)            { st = '노쇼 · 환불 안 함'; }
     else if (v.refunded_on)   { st = '환불 완료 ' + dstr(v.refunded_on); cls = 'ok'; }
-    else if (v.paid_on)       { st = '환불 대기'; }
+    else if (v.paid_on)       { st = (v.status === '취소' || String(v.eval_date) <= new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10)) ? '환불 대기' : '입금 · 검사 전'; }
     else                      { st = '입금 전'; }
     const th = v.therapist_id ? (THNAME[v.therapist_id] || (v.therapist_id + '번')) + ' 선생님' : '담당 미정';
     return '<div class="evinfo">'

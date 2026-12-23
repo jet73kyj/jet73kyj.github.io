@@ -212,6 +212,7 @@
   .tab.detsave:disabled { background:#bbb; color:#fff; border-color:#bbb; }
   .ok { background:#F8F1E8; color:#7E5530; }
   /* 「＋ 평가 줄 추가」 — 노란 면 대신 흰 테두리 (등록 창 · 열기 창) */
+  .dv_dep button:disabled { opacity:.3; cursor:default; }   /* 지금 누를 수 없는 예약금 단추 (2026-12-23) */
   #nvAdd, #dvAdd { background:#fff !important; border:1px solid #E4E0DA !important;
     color:#4A433F !important; font-weight:500 !important; }
   #nvAdd:hover, #dvAdd:hover { background:#F7F6F4 !important; }
@@ -2962,7 +2963,7 @@ function depSync() {
   if (e) {
     if (e.no_show)          st = '노쇼 · 환불하지 않음';
     else if (e.refunded_on) st = '환불 완료 ' + e.refunded_on + (e.refund_memo ? ' · ' + e.refund_memo : '');
-    else if (e.paid_on)     st = '입금 ' + e.paid_on + ' · 환불 대기';
+    else if (e.paid_on)     st = '입금 ' + e.paid_on + (depDue(e) ? ' · 환불 대기' : ' · 검사 전');
     else                    st = '입금 전';
   }
   $('depState').textContent = st;
@@ -3024,9 +3025,14 @@ $('depNoshow').onclick = async () => {
   $('e_status').value = '취소';
 };
 
-// 환불 대기 — 입금은 받았는데 아직 환불도 노쇼도 아닌 것
+// 지금 돌려드려야 하는 예약금인가 — 입금은 받았고, 검사 날이 됐거나 취소된 것 (2026-12-23)
+//   검사 날이 아직 안 된 예약까지 「환불 대기」로 세면 예약을 받을 때마다 헛알림이 뜬다
+function depDue(e) {
+  return !!(isEventEval(e) && e.paid_on && !e.refunded_on && !e.no_show
+    && (e.status === '취소' || !e.eval_date || String(e.eval_date).slice(0, 10) <= today()));
+}
 function depWaitList() {
-  return EVALS.filter(e => isEventEval(e) && e.paid_on && !e.refunded_on && !e.no_show)
+  return EVALS.filter(depDue)
               .sort((a, b) => String(a.eval_date).localeCompare(String(b.eval_date)));
 }
 function daysSince(d) {
@@ -3048,7 +3054,7 @@ function drawDepWait() {
       + esc(e.eval_date) + ' · ' + esc(kidName(e.child_id))
       + ' · ' + esc(th ? th.name : '담당 미정')
       + ' · ' + (Number(e.fee) || 0).toLocaleString() + '원'
-      + ' · ' + (n > 0 ? n + '일 지남' : '오늘')
+      + ' · ' + (e.status === '취소' ? '취소됨' : n > 0 ? n + '일 지남' : '오늘')
       + '</div>';
   }).join('');
 }
@@ -3096,9 +3102,9 @@ function depRowDraw(box) {
     return;
   }
   if (e.paid_on) {
-    const n = daysSince(e.paid_on);
-    st.textContent = '입금 ' + e.paid_on + ' · 환불 대기 '
-                   + (n > 0 ? n + '일째' : '오늘');
+    const due = depDue(e), n = due ? daysSince(e.eval_date) : 0;
+    st.textContent = '입금 ' + e.paid_on
+                   + (due ? ' · 환불 대기' + (n > 0 ? ' ' + n + '일째' : '') : ' · 검사 전');
     st.style.color = n > 3 ? '#c62828' : '#555';
     bp.disabled = true; br.disabled = false; bn.disabled = false;
     ac.style.display = 'flex';
@@ -3204,7 +3210,7 @@ function drawEvalList() {
   const total   = paid.reduce((s, e) => s + Number(e.fee || 0), 0);
   const nUnpaid = paid.filter(e => !e.paid_on && e.status !== '취소').length;
   const depIn   = deps.filter(e => e.paid_on).reduce((s, e) => s + Number(e.fee || 0), 0);
-  const depWaitN = deps.filter(e => e.paid_on && !e.refunded_on && !e.no_show).length;
+  const depWaitN = deps.filter(depDue).length;
   $('evSum').textContent = paid.length + '건 · ' + total.toLocaleString() + '원'
     + (nUnpaid ? ' · 미납 ' + nUnpaid + '건' : '')
     + (deps.length ? ' | 예약금 ' + deps.length + '건 · 입금 ' + depIn.toLocaleString() + '원'
@@ -3223,7 +3229,7 @@ function drawEvalList() {
     const pay = dep
       ? (e.no_show      ? '예약금 환불 안 함'
         : e.refunded_on ? '환불 ' + e.refunded_on
-        : e.paid_on     ? '입금 ' + e.paid_on + ' · <span class="unpaid">환불 대기</span>'
+        : e.paid_on     ? '입금 ' + e.paid_on + (depDue(e) ? ' · <span class="unpaid">환불 대기</span>' : ' · 검사 전')
         :                 '예약금 미입금')
       : (e.paid_on
         ? '납부 ' + e.paid_on
