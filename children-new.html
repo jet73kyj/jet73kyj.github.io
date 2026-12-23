@@ -1547,8 +1547,9 @@ async function drawNextEval(cid) {
   $('esNext').textContent = '';
   try {
     const { data } = await sb.from('nl_evaluations')
-      .select('eval_date, status').eq('child_id', cid);
-    const ds = (data || []).filter(e => e.eval_date && e.status !== '취소')
+      .select('eval_date, status, eval_type_id').eq('child_id', cid);
+    // 이벤트 선별검사(4)는 재평가 기준이 아니다 (2026-12-23)
+    const ds = (data || []).filter(e => e.eval_date && e.status !== '취소' && Number(e.eval_type_id) !== 4)
                  .map(e => String(e.eval_date)).sort();
     if (!ds.length) return;
     const last = ds[ds.length - 1];
@@ -2206,7 +2207,7 @@ async function drawDocs(cid) {
        +   'border-bottom:1px solid #e3ecf5;' + (e.status === '취소' ? 'color:#9a9a9a;' : '') + '">'
        + '<span style="flex:1;">' + esc(e.eval_date || '날짜 없음') + ' · ' + esc(nm)
        +   ' · ' + esc(e.status || '예정') + '</span>'
-       + (e.status === '취소' ? '' : n
+       + (e.status === '취소' || (Number(e.eval_type_id) === 4 && !n) ? '' : n
            ? '<span style="color:#2e7d32;font-weight:600;">보고서 ✓ ' + n + '개</span>'
            : '<span style="color:#999;">보고서 없음</span>') + '</div>';
   });

@@ -1716,7 +1716,8 @@ function gmBindRefer() {
     if (k) {
       try {
         const { data } = await sb.from('nl_evaluations').select('eval_date, eval_type_id, therapist_id, status')
-          .eq('child_id', k.id).neq('status', '취소').order('eval_date', { ascending: false }).limit(1);
+          .eq('child_id', k.id).neq('status', '취소').or('eval_type_id.is.null,eval_type_id.neq.4')   // 이벤트 선별검사(4)는 공문의 평가가 아니다
+          .order('eval_date', { ascending: false }).limit(1);
         const e = data && data[0];
         if (e) {
           if (e.eval_date) d.when = gmKor(String(e.eval_date).slice(0, 10));

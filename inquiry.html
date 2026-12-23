@@ -1165,6 +1165,7 @@ function liveEvals(cid) {
 // 보고서를 올려야 하는데 안 올린 평가 (평가일이 오늘이거나 지남)
 function repMissing(e) {
   if (EVDOCN === null) return false;
+  if (isEventEval(e)) return false;   // 이벤트 선별검사는 평가보고서가 없다 (2026-12-23)
   return !!e.eval_date && e.eval_date <= today() && !EVDOCN[e.id];
 }
 function kidRepMissN(cid) { return liveEvals(cid).filter(repMissing).length; }
@@ -1175,7 +1176,8 @@ function evalCell(cid) {
     const tp = (EVTYPES.find(t => t.id === e.eval_type_id) || {}).name || '평가';
     const th = THRS.find(t => t.id === e.therapist_id);
     let rep;
-    if (EVDOCN === null) rep = '<span style="color:#999;">—</span>';
+    if (isEventEval(e)) rep = '<span style="color:#999;">보고서 없는 검사</span>';
+    else if (EVDOCN === null) rep = '<span style="color:#999;">—</span>';
     else if (EVDOCN[e.id]) rep = '<span style="color:#2e7d32;font-weight:bold;">보고서 ✓ ' + EVDOCN[e.id] + '장</span>';
     else if (repMissing(e)) rep = '<span style="color:#c62828;font-weight:bold;">보고서 없음</span>';
     else rep = '<span style="color:#999;">평가 전</span>';
@@ -2190,7 +2192,7 @@ function reList(y, m) {
   const out = [];
   KIDS.forEach(k => {
     if (k.status === '종결' || k.status === '타기관이용') return;
-    const ds = EVALS.filter(e => e.child_id === k.id && e.eval_date && e.status !== '취소')
+    const ds = EVALS.filter(e => e.child_id === k.id && e.eval_date && e.status !== '취소' && !isEventEval(e))
                     .map(e => String(e.eval_date)).sort();
     if (!ds.length) return;
     const last = ds[ds.length - 1];
@@ -2268,7 +2270,7 @@ $('reThis').onclick = () => {
 function drawNextEv(cid) {
   const el = $('dnextEv');
   if (!REON) { el.style.display = 'none'; return; }
-  const ds = EVALS.filter(e => e.child_id === cid && e.eval_date && e.status !== '취소')
+  const ds = EVALS.filter(e => e.child_id === cid && e.eval_date && e.status !== '취소' && !isEventEval(e))
                   .map(e => String(e.eval_date)).sort();
   if (!ds.length) { el.style.display = 'none'; return; }
   const last = ds[ds.length - 1];
@@ -2726,6 +2728,7 @@ function dvAddRow(e) {
     +       'background:#1565c0;color:#fff;font-weight:bold;">환불완료</button>'
     +     '<button type="button" class="tab dv_depNo" style="padding:5px 10px;'
     +       'background:#c62828;color:#fff;font-weight:bold;">노쇼</button>'
+    +     '<button type="button" class="tab dv_depUndo" style="display:none;padding:5px 10px;">되돌리기</button>'
     +   '</div>'
     +   '<div class="dv_dacct" style="display:none;gap:6px;flex-wrap:wrap;margin-top:6px;">'
     +     '<select class="dv_rmethod" style="width:110px;">'
@@ -3069,6 +3072,7 @@ function depRowDraw(box) {
   const br = box.querySelector('.dv_depRef');
   const bn = box.querySelector('.dv_depNo');
   const ac = box.querySelector('.dv_dacct');
+  box.querySelector('.dv_depUndo').style.display = (e && (e.paid_on || e.refunded_on || e.no_show)) ? '' : 'none';
 
   if (!e) {
     st.textContent = '— 아래 「저장」을 눌러 평가를 저장한 뒤에 쓸 수 있습니다';
@@ -3102,7 +3106,8 @@ function depRowDraw(box) {
   }
   st.textContent = '입금 전';
   st.style.color = '#888';
-  bp.disabled = false; br.disabled = true; bn.disabled = false;
+  // 입금 전에는 노쇼를 막는다 — 안 받은 돈이 「센터 수입」으로 적히지 않게. 안 오시면 「취소」 (2026-12-23)
+  bp.disabled = false; br.disabled = true; bn.disabled = true;
   ac.style.display = 'none';
 }
 async function depRowPatch(box, patch, okMsg) {
@@ -3123,6 +3128,16 @@ async function depRowPatch(box, patch, okMsg) {
   depRowMsg(box, okMsg, true);
 }
 function depRowWire(box) {
+  // 잘못 눌렀을 때 바로 앞 단계로 (2026-12-23)
+  box.querySelector('.dv_depUndo').onclick = async () => {
+    const e = depRowEval(box);
+    if (!e) return;
+    const [what, patch] = e.no_show ? ['노쇼', { no_show: false, status: '예정' }]
+      : e.refunded_on ? ['환불 완료', { refunded_on: null, refund_method: null, refund_memo: null }]
+      : ['입금 확인', { paid_on: null }];
+    if (!confirm('「' + what + '」 기록을 지우고 바로 앞 단계로 되돌립니다.\n\n진행할까요?')) return;
+    await depRowPatch(box, patch, '✅ 「' + what + '」 기록을 되돌렸습니다.');
+  };
   box.querySelector('.dv_depPay').onclick = async () => {
     if (!depRowEval(box)) return;
     await depRowPatch(box, { paid_on: today() }, '✅ 입금으로 기록했습니다.');
