@@ -1403,6 +1403,7 @@ function openEdit(id) {
   if (!c) return;
   if (!cardLeaveOk()) return;
   edId = id;
+  if (window.NLDocs && NLDocs.seen) NLDocs.seen(id, '아동 상세 창');   // 열어 본 기록 (2026-12-23)
   try { sessionStorage.setItem('nl_cl_open', String(id)); } catch (e) {}   // 새로고침해도 이 아동 창 (2026-10-30)
   $('addBox').style.display = 'none';
   $('edTitle').textContent = '아동 ' + c.id + '번 고치기';

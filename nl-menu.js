@@ -31,6 +31,10 @@ window.NL_MENU = [
       roles:['관리자'] },
     { boss:true, f:'consent.html', nm:'알림 동의 기록',
       de:'학부모 · 직원 알림 동의 · 거절 · 철회 기록<br>엑셀로 저장',
+      roles:['관리자'] },
+    // 열어 본 기록 (2026-12-23) — 상담 내용 · 평가보고서 · 주민번호를 누가 언제 열었는지
+    { boss:true, f:'view-log.html', nm:'열어 본 기록',
+      de:'상담 내용 · 평가보고서를<br>누가 언제 열어 봤는지',
       roles:['관리자'] }
   ]},
   { grp:'아동', items:[

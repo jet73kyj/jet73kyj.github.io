@@ -122,6 +122,7 @@
   async function open(o) {
     ensureStyle();
     close();
+    seen(o.cid, '평가보고서 목록');
     // o.view 가 참이면 누구든 보기만 (기록지 화면에서 부를 때)
     const ED = canUse() && !o.view;
     // 2026-10-30 — 센터 · 타기관 단추를 하나로 (o.source 가 없으면 「전체」)
@@ -231,6 +232,7 @@
       if (a === 'one') {
         const r = ROWS.find(x => x.id === Number(b.dataset.id));
         if (!r) return;
+        seen(o.cid, '평가보고서 파일');
         if (isDoc(r)) {                                 // 한글·워드는 내려받는다
           const sg = await SB.storage.from(BUCKET).createSignedUrl(r.file_path, 600, { download: r.file_name });
           if (sg.error || !sg.data) { say('❌ 파일을 내려받지 못했습니다.\n' + (sg.error ? sg.error.message : ''), false); return; }
@@ -247,6 +249,7 @@
       }
       if (a === 'all') {
         const L = box._groups[Number(b.dataset.g)] || [];
+        seen(o.cid, '평가보고서 파일');
         const w = window.open('', '_blank');
         const { data, error } = await SB.storage.from(BUCKET)
           .createSignedUrls(L.map(r => r.file_path), 1800);
@@ -466,6 +469,7 @@
     closeIntake();
     cid = Number(cid);
     if (!SB || !cid) { alert('아동을 먼저 고르세요.'); return; }
+    seen(cid, '상담 · 보고서 창');
     const wrap = document.createElement('div');
     wrap.id = 'nlIntakeWrap';
     wrap.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9000;'
@@ -676,11 +680,17 @@
   }
 
   function canUse() { return MEID === 8 || MEID === 19; }
+  // 열어 본 기록 (2026-12-23 은정님) — 누가 · 언제 · 어느 아동. 화면에는 아무것도 안 나오고, 못 적어도 하던 일은 그대로
+  //   같은 것을 30분 안에 다시 열면 한 줄 (서버 nl_view_log) · 보는 곳은 view-log.html (원장님만)
+  function seen(cid, what) {
+    try { if (SB && Number(cid)) SB.rpc('nl_view_log', { p_child: Number(cid), p_what: what }).then(() => {}, () => {}); } catch (e) {}
+  }
 
   window.NLDocs = {
     init: function (sb, meId) { SB = sb; MEID = Number(meId) || null; },
     canUse: canUse,
     count: count,
+    seen: seen,
     open: open,
     openIntake: openIntake,
     closeIntake: closeIntake,

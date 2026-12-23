@@ -1332,6 +1332,7 @@ async function openDetail(id) {
   if (!r) return;
   if (!detLeaveOk()) return;
   openId = id;
+  if (window.NLDocs && NLDocs.seen) NLDocs.seen(r.child_id, '문의 상세 창');   // 열어 본 기록 (2026-12-23)
 
   $('addBox').style.display = 'none';
   $('detBox').style.display = 'block';
