@@ -4100,7 +4100,7 @@ function resetAddBox() {
   $('k_age').textContent = '';
   $('k_gender').value = '';
   $('k_status').value = '대기중';
-  ADD_KID = null; DUP_NEW = ''; addLock(false);
+  ADD_KID = null; DUP_NEW = ''; SIB_TEL = ''; ADD_BEFORE = null; addLock(false);
   $('dupWarn').style.display = 'none';
   $('pastQ').value = '';
   $('pastBox').style.display = 'none';
@@ -4185,7 +4185,7 @@ function sameBirthTel(nm, bd, ph) {
   return KIDS.filter(k => normName(k.name) !== t
     && String(k.birth || '').slice(0, 10) === bd && telDigits(k.phone || '') === d);
 }
-function dupCands(nm, bd, ph) { return sameNamed(nm).concat(sameBirthTel(nm, bd, ph)); }
+function dupCands(nm, bd, ph) { return sameNamed(nm).concat(isSib() ? [] : sameBirthTel(nm, bd, ph)); }   // 형제 · 자매로 고른 쌍둥이는 묻지 않음
 // 아동 목록 — 1,000명씩 나눠 서버에서 다시 읽는다
 async function loadKids() {
   const out = [];
@@ -4290,6 +4290,11 @@ $('k_birth').addEventListener('change', drawAge);
 //   ADD_KID — 고른 기존 아동 번호. 있으면 「등록하기」가 아동을 새로 만들지 않는다
 let ADD_KID = null;
 let DUP_NEW = '';   // 「동명이인 — 새 아동으로」를 누른 이름 (그 이름이면 다시 묻지 않음)
+// 형제 · 자매 (2026-12-24 은정님) — 큰아이가 다니는데 둘째를 새로 넣을 때
+//   SIB_TEL — 「형제 · 자매」를 누른 연락처 (그 번호인 동안만 새 아동으로 봄 · 번호를 바꾸면 저절로 풀림)
+//   ADD_BEFORE — 「이 아동 정보 넣기」로 덮이기 전에 적어 둔 칸 (되돌리기용)
+let SIB_TEL = '', ADD_BEFORE = null;
+const isSib = () => !!SIB_TEL && SIB_TEL === telDigits($('k_phone').value);
 const ADD_LOCK = ['k_name', 'k_birth', 'k_gender', 'k_guardian', 'k_phone', 'k_status'];
 function addLock(on) {
   ADD_LOCK.forEach(id => {
@@ -4302,7 +4307,8 @@ function addLock(on) {
 }
 function addUseKid(cid) {
   const k = KIDS.find(x => x.id === cid); if (!k) return;
-  ADD_KID = cid; DUP_NEW = '';
+  if (!ADD_KID) { ADD_BEFORE = {}; ADD_LOCK.forEach(id => ADD_BEFORE[id] = $(id).value); }
+  ADD_KID = cid; DUP_NEW = ''; SIB_TEL = '';
   $('k_name').value     = k.name || '';
   $('k_birth').value    = k.birth ? String(k.birth).slice(0, 10) : '';
   $('k_gender').value   = k.gender || '';
@@ -4311,9 +4317,29 @@ function addUseKid(cid) {
   if (STATUS && $('k_status').querySelector('option[value="' + k.status + '"]')) $('k_status').value = k.status;
   drawAge(); addLock(true); drawDupWarn();
 }
+// 형제 · 자매를 새 아동으로 — 연락처 · 보호자는 같이 쓰고, 이름 · 생년월일 · 성별은 새 아동 것
+function addSibling(cid) {
+  const k = KIDS.find(x => x.id === cid); if (!k) return;
+  if (ADD_KID) {   // 큰아이로 바뀐 뒤에 눌렀으면 적어 둔 칸을 되돌린다
+    const b = ADD_BEFORE || {};
+    ADD_KID = null;
+    addLock(false);
+    ADD_LOCK.forEach(id => $(id).value = b[id] || '');
+    if (!$('k_status').value) $('k_status').value = '대기중';
+    if (normName($('k_name').value) === normName(k.name)) {   // 큰아이 이름으로 찾았던 때
+      ['k_name', 'k_birth', 'k_gender'].forEach(id => $(id).value = '');
+    }
+  }
+  if (telDigits($('k_phone').value).length < 9) $('k_phone').value = k.phone || '';
+  if (!$('k_guardian').value.trim()) $('k_guardian').value = k.guardian || '';
+  SIB_TEL = telDigits($('k_phone').value); DUP_NEW = ''; ADD_BEFORE = null;
+  drawAge(); drawDupWarn();
+  if (!$('k_name').value.trim()) $('k_name').focus();
+  else if (!$('k_birth').value) $('k_birth').focus();
+}
 // 고른 아동 풀기 — asNew 면 「동명이인 새 아동」으로 진행
 function addNewKid(asNew) {
-  ADD_KID = null;
+  ADD_KID = null; SIB_TEL = ''; ADD_BEFORE = null;
   DUP_NEW = asNew === true ? normName($('k_name').value) : '';
   ['k_birth', 'k_guardian', 'k_phone'].forEach(id => $(id).value = '');
   $('k_gender').value = ''; $('k_status').value = '대기중';
@@ -4331,10 +4357,12 @@ function drawDupWarn() {
       + '「등록하기」를 누르면 <b>아동을 새로 만들지 않고 이 아동에게 문의만</b> 붙습니다.'
       + ' (아동 정보 · 초기 상담은 바뀌지 않고, 이 창에 적은 상담 내용 · 평가 요약은 문의 메모로 남습니다)'
       + '<br><button type="button" class="tab" id="addOtherBtn" style="margin-top:6px;padding:4px 10px;font-size:12.5px;">다른 아동으로 바꾸기</button>'
-      + ' <button type="button" class="tab" id="addNewBtn" style="margin-top:6px;padding:4px 10px;font-size:12.5px;">동명이인 — 새 아동으로 등록</button>';
+      + ' <button type="button" class="tab" id="addNewBtn" style="margin-top:6px;padding:4px 10px;font-size:12.5px;">동명이인 — 새 아동으로 등록</button>'
+      + ' <button type="button" class="tab" id="addSibBtn" style="margin-top:6px;padding:4px 10px;font-size:12.5px;">형제 · 자매 — 새 아동으로 등록</button>';
     box.style.display = 'block';
     $('addOtherBtn').onclick = () => addNewKid(false);
     $('addNewBtn').onclick   = () => addNewKid(true);
+    $('addSibBtn').onclick   = () => addSibling(k.id);
     return;
   }
   let pre = null; try { pre = PRE_KID; } catch (e) {}
@@ -4353,18 +4381,34 @@ function drawDupWarn() {
           : '⚠️ <b>같은 이름의 아동이 이미 있습니다.</b> 같은 아동이면 「이 아동 정보 넣기」를 누르세요.<br>')
       + named.map(row).join('<br>');
   }
-  if (other.length) {
+  if (other.length && !isSib()) {
     h += (h ? '<br>' : '') + '⚠️ <b>이름은 다르지만 생년월일 · 연락처가 같은 아동이 있습니다.</b> 이름을 잘못 적지 않았는지 확인하세요.<br>'
       + other.map(row).join('<br>');
   }
-  if (telSame.length) {
-    h += (h ? '<br>' : '') + '⚠️ <b>같은 연락처로 등록된 아동이 있습니다.</b> 전에 문의한 같은 아동이면 「이 아동 정보 넣기」를 누르세요. (형제 · 자매일 수도 있습니다)<br>'
-      + telSame.map(row).join('<br>');
+  const fam = telSame.concat(other);   // 연락처가 같은 아동 (쌍둥이는 생년월일도 같음)
+  if (fam.length && isSib()) {
+    h += (h ? '<br>' : '') + '✓ <b>형제 · 자매로 새 아동을 등록합니다.</b> 이름 · 생년월일 · 성별은 새로 오는 아동 것으로 적어 주세요.<br>'
+      + fam.map(k => '　· 같은 연락처: ' + k.id + '번 ' + esc(k.name) + ' · ' + wlBirth(k) + ' · ' + esc(k.status)).join('<br>');
+  } else if (telSame.length) {
+    // 연락처는 집 것 — 같은 아동으로 단정하지 않고 고르게 한다. 안 고르면 적은 그대로 새 아동 (2026-12-24 은정님)
+    h += (h ? '<br>' : '') + 'ⓘ <b>같은 연락처를 쓰는 아동이 있습니다. 골라 주세요.</b><br>'
+      + telSame.map(k => '　· ' + k.id + '번 ' + esc(k.name) + ' · ' + wlBirth(k) + ' · ' + esc(k.status)
+          + ' <button type="button" class="tab" data-adduse="' + k.id + '" data-ask="1"'
+          + ' style="padding:3px 10px;font-size:12.5px;margin:3px 0 0 6px;">이 아동 본인</button>').join('<br>');
   }
-  if (!(DUP_NEW && DUP_NEW === normName(nm))) h += '<br>다른 아동이 맞으면 그대로 적어 진행하세요.';
+  if (!isSib() && fam.length) h += '<br><button type="button" class="tab" data-addsib="' + fam[0].id + '"'
+    + ' style="padding:6px 16px;font-size:13.5px;margin:8px 0 0;font-weight:700;border:1.5px solid #B07A4A;color:#B07A4A;">형제 · 자매 (새 아동으로 등록)</button>';
+  if (!isSib() && (named.length || other.length) && !(DUP_NEW && DUP_NEW === normName(nm))) h += '<br>다른 아동이 맞으면 그대로 적어 진행하세요.';
   box.innerHTML = h;
   box.style.display = 'block';
-  box.querySelectorAll('[data-adduse]').forEach(b => b.onclick = () => addUseKid(Number(b.dataset.adduse)));
+  box.querySelectorAll('[data-addsib]').forEach(b => b.onclick = () => addSibling(Number(b.dataset.addsib)));
+  box.querySelectorAll('[data-adduse]').forEach(b => b.onclick = ev => {
+    ev.preventDefault();
+    const id = Number(b.dataset.adduse), k = KIDS.find(x => x.id === id);
+    if (b.dataset.ask && k && $('k_name').value.trim() && !confirm('적어 둔 「' + $('k_name').value.trim() + '」 대신 ' + k.id + '번 ' + k.name
+      + ' 아동에게 문의를 붙입니다.\n\n형제 · 자매면 「취소」를 누르세요.')) return;
+    addUseKid(id);
+  });
 }
 $('k_name').addEventListener('input', drawDupWarn);
 $('k_birth').addEventListener('change', drawDupWarn);
@@ -4548,7 +4592,7 @@ $('saveNew').onclick = async () => {
     nctDraw();
     $('k_gender').value = '';
     $('k_status').value = '대기중';
-    ADD_KID = null; DUP_NEW = '';
+    ADD_KID = null; DUP_NEW = ''; SIB_TEL = ''; ADD_BEFORE = null;
     ikPreClear(); addLock(false);
     $('dupWarn').style.display = 'none';
   } catch (e) {
