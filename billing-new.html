@@ -2985,6 +2985,11 @@ function evalPreset(childId) {
                       || (w === '심리' && String(f.name).indexOf('지능') >= 0)
                       || (w === '발달' && String(f.name).indexOf('베일리') >= 0)));
     if (hit.length === 1) type = hit[0].id;
+    // 이벤트 선별검사는 금액을 직접 적으므로 이름으로 고른다 (2026-12-24)
+    if (String(ETYPES[rows[0].eval_type_id] || '').indexOf('이벤트') === 0) {
+      const ev = EVALFEES.find(f => String(f.name).indexOf('이벤트') === 0);
+      type = ev ? ev.id : null;
+    }
   }
   return { amt: amt, type: type };
 }
@@ -3017,6 +3022,7 @@ function evalInfoHtml(rows) {
 // 평가 안내 줄 글 — 심리평가는 구성 이름 (신규 상담 화면과 같은 규칙 · 2026-10-15)
 //   개수 2 → 심리 + 지능 / 금액이 기준표 「지능평가」와 같으면 지능평가 / 그 밖 심리평가
 function evItemName(v, tn) {
+  if (String(tn).indexOf('이벤트') === 0) return tn;
   if (String(tn).indexOf('심리') >= 0) {
     if (Number(v.item_cnt) >= 2) return '심리 + 지능';
     const iq = EVALFEES.find(f => String(f.name).trim() === '지능평가');

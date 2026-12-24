@@ -2283,9 +2283,11 @@ function evRowGaps(rows, pre){
     if (!t || !t.value) miss.push('시각');
     if (!h || !Number(h.value)) miss.push('담당 선생님');
     else { const th = THRS.find(x => x.id === Number(h.value)); if (th && th.role !== '치료사') miss.push('담당이 치료사가 아님'); }
+    const ty = b.querySelector('.' + pre + '_type'), fe = b.querySelector('.' + pre + '_fee');
+    if (ty && fe && isEvt(ty.value) && !String(fe.value).trim()) miss.push('이벤트 검사 금액 (무료면 0)');
     if (miss.length) bad.push((i + 1) + '번째 평가 줄 (' + d.value + ') — ' + miss.join(' · '));
   });
-  return bad.length ? '평가 일정에 빠진 칸이 있어 저장하지 않았습니다.\n\n' + bad.join('\n') + '\n\n시각과 담당 선생님이 있어야 시간표에 그려집니다.' : '';
+  return bad.length ? '평가 일정에 빠진 칸이 있어 저장하지 않았습니다.\n\n' + bad.join('\n') + '\n\n빠진 칸을 채운 뒤 다시 저장해 주세요. (시각과 담당 선생님이 있어야 시간표에 그려집니다)' : '';
 }
 $('saveDet').onclick = async () => {
   if (!openId) return;
@@ -2518,10 +2520,26 @@ function psyLabel(e) {
 }
 // 발달평가는 「1개 · 2개 · 3개 · 베일리」 중에서 고른다 (2026-10-17 은정님)
 //   베일리는 개수가 없어 개수 1로 저장 — 다시 열 때는 금액(기준표 「베일리평가」)으로 가린다
+// 이벤트 선별검사 — 금액이 그때그때 달라 직접 적는다 (2026-12-24 은정님)
+//   ★ 기준표 금액(10,000원)을 저절로 채우거나 고정하지 말 것. 비우면 저장을 막고, 무료는 0으로 적는다
+function isEvt(tid) {
+  const t = EVTYPES.find(x => x.id === Number(tid));
+  return !!(t && String(t.name).indexOf('이벤트') === 0);
+}
+// 평가비 칸 모양 — 이벤트면 「직접 입력」으로 보이게
+function evtFeeMark(sel, tid) {
+  const row = sel.closest('.nvrow, .dvrow');
+  const fee = row ? row.querySelector('.nv_fee, .dv_fee') : (sel.id === 'e_cnt' ? $('e_fee') : null);
+  if (!fee) return;
+  const on = isEvt(tid);
+  fee.placeholder = on ? '직접 입력' : (fee.id === 'e_fee' ? '0' : '');
+  fee.style.borderColor = on ? '#B07A4A' : '';
+  fee.style.background  = on ? '#FFFBF5' : '';
+}
 const DEV_OPTS = [['1', '1개'], ['2', '2개'], ['3', '3개'], ['1b', '베일리']];
 function isDev(tid) {
   const t = EVTYPES.find(x => x.id === Number(tid));
-  return !!(t && String(t.name).indexOf('발달') >= 0);
+  return !!(t && String(t.name).indexOf('발달') >= 0 && !isEvt(tid));
 }
 function bayleyFee() {
   const f = EVFEES.find(x => String(x.name).indexOf('베일리') >= 0);
@@ -2544,6 +2562,7 @@ function evKey(e) {
 // 목록 · 기록 줄에 쓰는 글 — 심리평가는 구성 이름, 그 밖은 「언어평가 2개」
 function evItemText(e) {
   if (isPsy(e.eval_type_id)) return psyLabel(e);
+  if (isEvt(e.eval_type_id)) return evTypeName(e.eval_type_id);
   if (isDev(e.eval_type_id) && devKey(e) === '1b') return '베일리평가';
   return evTypeName(e.eval_type_id) + ' ' + (e.item_cnt || 1) + '개';
 }
@@ -2555,26 +2574,28 @@ function setCntOpts(sel, tid, keep) {
   // 언어평가는 4개까지 (2026-11-13 은정님 · 240,000원)
   const t4   = EVTYPES.find(x => x.id === Number(tid));
   const lang = !psy && !dev && !!(t4 && String(t4.name).indexOf('언어') >= 0);
-  const mode = psy ? 'psy' : (dev ? 'dev' : (lang ? 'cnt4' : 'cnt'));
+  const evt  = isEvt(tid);
+  const mode = evt ? 'evt' : psy ? 'psy' : (dev ? 'dev' : (lang ? 'cnt4' : 'cnt'));
   const cur  = keep != null ? String(keep) : sel.value;
   if (sel.dataset.mode !== mode) {
-    const opts = psy ? PSY_OPTS : (dev ? DEV_OPTS : [['1', '1개'], ['2', '2개'], ['3', '3개']].concat(lang ? [['4', '4개']] : []));
+    const opts = evt ? [['1', '1회']] : psy ? PSY_OPTS : (dev ? DEV_OPTS : [['1', '1개'], ['2', '2개'], ['3', '3개']].concat(lang ? [['4', '4개']] : []));
     sel.innerHTML = opts.map(o => '<option value="' + o[0] + '">' + o[1] + '</option>').join('');
     sel.dataset.mode = mode;
     sel.style.width = (psy || dev) ? '120px' : '80px';
   }
   const ok = Array.prototype.some.call(sel.options, o => o.value === cur);
-  sel.value = ok ? cur : (psy ? '1' : String(Math.min(lang ? 4 : 3, parseInt(cur, 10) || 1)));
+  sel.value = ok ? cur : (psy || evt ? '1' : String(Math.min(lang ? 4 : 3, parseInt(cur, 10) || 1)));
   const lb = sel.id ? document.querySelector('label[for="' + sel.id + '"]')
                     : (sel.parentElement && sel.parentElement.querySelector('label'));
   if (lb) lb.textContent = (psy || dev) ? '구성' : (sel.id ? '평가 개수' : '개수');
+  evtFeeMark(sel, tid);
 }
 
 // 평가 종류·개수로 평가비를 찾는다
 // 기준표 이름 모양: 「언어평가 1개」 「발달평가 2개」 「심리평가 (기본)」 「지능평가」 「지능평가 + 심리평가」
 function feeOf(tid, cnt) {
   const t  = EVTYPES.find(x => x.id === Number(tid));
-  if (!t) return '';
+  if (!t || isEvt(tid)) return '';           // 이벤트 선별검사는 직접 적는다
   const tn = String(t.name).trim();          // 예: 언어평가
   if (String(cnt) === '1b') {                 // 발달평가 구성 「베일리」 (2026-10-17)
     const b = bayleyFee();
@@ -2872,7 +2893,7 @@ function loadEval(id) {
   setCntOpts($('e_cnt'), e.eval_type_id,
              evKey(e));
   $('e_thr').value    = e.therapist_id || '';
-  $('e_fee').value    = e.fee ? Number(e.fee).toLocaleString() : '';
+  $('e_fee').value    = (e.fee || isEvt(e.eval_type_id)) ? Number(e.fee || 0).toLocaleString() : '';
   $('e_status').value = e.status || '예정';
   $('e_paid').value   = e.paid_on || '';
   $('e_card').value   = e.card_no || '';
@@ -4017,6 +4038,7 @@ $('evNew').onclick   = () => { clearEvalForm(); };
 $('evSave').onclick = async () => {
   if (!evKid)             { evMsg('아동을 먼저 고르세요.', false); return; }
   if (!$('e_date').value) { evMsg('평가 날짜를 넣으세요.', false); return; }
+  if (isEvt($('e_type').value) && !String($('e_fee').value).trim()) { evMsg('이벤트 검사 금액을 적어 주세요. (무료면 0)', false); $('e_fee').focus(); return; }
   if ($('e_status').value !== '취소' && (!$('e_time').value || !Number($('e_thr').value))) { evMsg('평가 시각과 담당 선생님을 넣으세요. (있어야 시간표에 그려집니다)', false); return; }
 
   const feeNum = parseInt(String($('e_fee').value).replace(/[^0-9]/g, ''), 10);
