@@ -568,6 +568,10 @@
   .fb .fmned { display:inline-block; min-width:16px; text-align:center; font-weight:bold;
                color:#fff; background:#8a7f6d; border-radius:4px; font-size:11px; line-height:15px;
                cursor:pointer; }
+  .fb .fmdel { display:inline-block; padding:0 5px; text-align:center; font-weight:bold;
+               color:#C2553A; background:#fff; border:1px solid #D8684A; border-radius:4px;
+               font-size:11px; line-height:14px; cursor:pointer; }
+  .fb .fmdel:hover { background:#FCEFEA; }
   .fr-btn { width:auto; margin:0 0 0 auto; padding:3px 12px; font-size:11.5px;
             background:#546e7a; border-radius:12px; }
   .findnone { color:#c62828; font-size:13.5px; }
@@ -2180,6 +2184,32 @@ function canMoveMk(x){
   return !!(CAN_EDIT && x && x.makeup_for && pCount(x)
          && x.status !== '완료' && isTodayOrLater(x.plan_date));
 }
+// 「취소」를 붙일 줄 — 잘못 잡은 보강 · 이벤트(발추)를 찾기 창에서 바로 지운다 (2026-12-28 은정님)
+//   보강 · 쪼개기 — 아직 안 한 것. 날짜가 지났어도 붙인다 (해를 잘못 적으면 ✎ 가 안 나와 고칠 길이 없었다)
+//   손으로 잡은 이벤트(발추) — 「이 미정 ＋」로 넣은 줄 (메모가 「직접 보강」). 저절로 깔린 줄에는 안 붙인다
+function canDelMk(x){
+  if (!CAN_EDIT || !x || x.status === '완료' || x.status === '취소') return false;
+  if (x.makeup_for) return pCount(x);
+  // 이미 지난 결석 · 「등록 안함」은 남겨야 할 기록이라 안 붙인다
+  if (x.no_makeup || (x.status === '결석' && !isTodayOrLater(x.plan_date))) return false;
+  return Number(x.support_type_id) === 8 && !isAnchor(x) && !isBunsan(x)
+    && /^직접 보강/.test(String(x.memo || ''))
+    && !SESS.concat(PREV, NEXTM).some(v => Number(v.makeup_for) === Number(x.id) && pCount(v));
+}
+function delTag(x){
+  return canDelMk(x)
+    ? ' <b class="fmdel" data-fmdel="' + x.id + '" title="잘못 잡은 일정 취소">취소</b>' : '';
+}
+// 보강 날짜가 몫인 달과 너무 먼지 — 몫인 달의 앞 달 1일 ~ 다음 달 말일 (2026-12-28)
+//   2027-01-02 를 2026-01-02 로 적어 저장된 일이 있었다
+function farDay(d, mk){
+  if (!d || !mk) return '';
+  const a = prevMon(mk) + '-01', b = monEnd(nextMon(mk));
+  if (String(d) >= a && String(d) <= b) return '';
+  const f = v => { const q = String(v).split('-'); return q[0] + '년 ' + Number(q[1]) + '월 ' + Number(q[2]) + '일'; };
+  return '❌ 고른 날짜가 ' + f(d) + '입니다. 연도와 달을 확인해 주세요.\n'
+    + monNo(mk) + '월 몫은 ' + f(a) + ' ~ ' + f(b) + ' 사이에만 잡을 수 있습니다.';
+}
 function isFutureDay(d){
   const t = new Date();
   const today = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0')
@@ -3394,6 +3424,8 @@ function fBtn(x, mkOf, PARTS, HOSTADD){
   //   전에는 날짜만 바꾸려 해도 길이 없어 「결석」을 눌러야 했다 (102번 8월분 21일)
   const mvBtn = canMoveMk(mk)
     ? ' <b class="fmned" data-fmned="' + mk.id + '" title="보강 날짜·시각 바꾸기">✎</b>' : '';
+  // 취소 — 이 줄이 손으로 잡은 이벤트면 이 줄, 아니면 딸린 보강 · 쪼개기 (2026-12-28)
+  const dlBtn = delTag(x) || delTag(mk) || delTag(ps.find(canDelMk));
   // ＋ — 보강을 잡을 결석·쉬는 날 (8·9·11번 화면)
   //   청구하는 날(납부 계산에서 켜진 단추)만. 회색(청구 안 함)이면 ＋ 없음 (2026-09-11 납부와 잇기)
   //   쉬는 날에 보강하려면 납부 계산에서 그 날 단추를 먼저 켠다 (월 4회 아동)
@@ -3411,7 +3443,7 @@ function fBtn(x, mkOf, PARTS, HOSTADD){
   return '<span class="' + cls + '" data-sid="' + x.id + '">' + esc(txt)
     + (sm ? '<small>' + esc(sm) + '</small>' : '')
     + ovl
-    + mvBtn
+    + mvBtn + dlBtn
     + (plus ? ' <b class="fplus">＋</b>' : '') + '</span>';
 }
 // 「발추 1회를 나눠서 진행」 자리표 — 「이 +10×4 예정」 (2026-09-11)
@@ -3444,7 +3476,7 @@ function fExtra(s){
   const ovl = ovlTag(s.id);
   return '<span class="fb fpv' + (s.status === '완료' ? ' fdn' : '') + (ovl ? ' fovl' : '') + '" data-sid="' + s.id + '">'
     + esc(lb + ' ' + mkDay(s)) + (sm ? '<small>' + esc(sm) + '</small>' : '') + ovl
-    + (mv ? ' <b class="fmned" data-fmned="' + s.id + '" title="보강 날짜·시각 바꾸기">✎</b>' : '')
+    + (mv ? ' <b class="fmned" data-fmned="' + s.id + '" title="보강 날짜·시각 바꾸기">✎</b>' : '') + delTag(s)
     + (miss ? ' <b class="fplus fpplus" data-orig="' + s.makeup_for + '">＋</b>' : '') + '</span>';
 }
 
@@ -3464,7 +3496,7 @@ function fMkChain(list, origId){
     const w = x.status === '결석' ? '결석' : x.status === '완료' ? '완료' : '예정';
     return '<span class="fpart" data-psid="' + x.id + '" style="cursor:pointer">' + esc(mkDay(x)) + '</span>'
       + '<small>' + w + '</small>'
-      + (canMoveMk(x) ? ' <b class="fmned" data-fmned="' + x.id + '" title="보강 날짜·시각 바꾸기">✎</b>' : '');
+      + (canMoveMk(x) ? ' <b class="fmned" data-fmned="' + x.id + '" title="보강 날짜·시각 바꾸기">✎</b>' : '') + delTag(x);
   }).join(' → ');
   const plus = CAN_EDIT && needMore(origId) && !mkDead(origId)
     && list.every(x => !pCount(x));
@@ -3490,7 +3522,7 @@ function fPartGroup(list, origId){
       + ((cut && need && CAN_EDIT && !mkDead(origId)) ? '<b class="fplus fpplus" data-orig="' + origId + '">＋</b>' : '');
   }).join(', ');
   return '<span class="fb fpv' + (allDone ? ' fdn' : '') + '">'
-    + esc(lb) + ' - ' + parts + '</span>';
+    + esc(lb) + ' - ' + parts + delTag(list.find(canDelMk)) + '</span>';
 }
 
 let FIND_RETRY = '';   // 못 찾을 때 한 번만 다시 읽기 (같은 글자로 되풀이하지 않게)
@@ -3964,6 +3996,13 @@ function drawFind(){
       e.stopPropagation();
       lastClick = { clientX: e.clientX, clientY: e.clientY };
       openMnEdit(Number(el.dataset.fmned));
+    };
+  });
+  // 취소 — 잘못 잡은 보강 · 이벤트(발추) 지우기 (2026-12-28)
+  $('findRows').querySelectorAll('.fmdel[data-fmdel]').forEach(el => {
+    el.onclick = (e) => {
+      e.stopPropagation();
+      findDel(Number(el.dataset.fmdel));
     };
   });
   $('findRows').querySelectorAll('.fb[data-sid]').forEach(el => {
@@ -8842,6 +8881,8 @@ $('mnSave').onclick = async () => {
   // 몫인 달 — 「이 미정 ＋」로 연 지난달 몫이면 그 달, 고치기면 그 줄의 달 (2026-10-01)
   const _x0 = fixing ? (SESS.find(v => v.id === mnEditId) || PREV.find(v => v.id === mnEditId)) : null;
   const mkey = PLAN_MK || (_x0 && _x0.month_key) || mon;
+  const _far = farDay(d, mkey);
+  if (_far) { mnmsg(_far, false); return; }
 
   // 발추는 그 달 몫이 한 번뿐이다. 이미 있으면 또 넣지 않는다
   // ※ 회차 0인 줄은 지난달에서 넘어온 이월분이라 그 달 몫으로 안 센다
@@ -10606,6 +10647,8 @@ async function mkSaveRun() {
   if (_picks.length) { await saveSplit(_picks); return; }
   const d = $('mk_date').value;
   if (!d) { mkmsg('보강 날짜를 고르세요.', false); return; }
+  const _far = farDay(d, mkSess.month_key);
+  if (_far) { mkmsg(_far, false); return; }
   // 보강 기한 (원칙 3) — 손으로 고른 날짜도 막는다 (2026-10-05 · 자라는나무 링크와 같게)
   //   발달재활은 몫인 달 끝 · 그 밖 사업 · 발추는 다음 달 끝 (서버 nl_mk_slots 와 같은 셈)
   if (mkSess.month_key) {
@@ -10968,6 +11011,36 @@ async function delSessRow(sid, say, ask){
   if (typeof NEXTM !== 'undefined') NEXTM = NEXTM.filter(v => v.id !== sid);
   say('✅ 지웠습니다.', true);
   return 'ok';
+}
+// 찾기 창 「취소」 (2026-12-28 은정님) — 지우는 일은 delSessRow 한 곳에서
+let FDEL_BUSY = false;
+async function findDel(sid){
+  if (FDEL_BUSY) return;
+  const x = SESS.concat(PREV, NEXTM).find(v => Number(v.id) === Number(sid));
+  if (!canDelMk(x)) { alert('취소할 수 없는 일정입니다. 새로고침(F5) 뒤 다시 확인해 주세요.'); return; }
+  FDEL_BUSY = true;
+  try {
+    // 학부모 · 선생님 요청으로 잡힌 이벤트면 그 요청도 함께 「취소」로 (남아 있으면 다시 요청할 수 없다)
+    let rq = [];
+    if (!x.makeup_for) {
+      const q = await sb.from('nl_x8_requests').select('id').eq('session_id', x.id).eq('state', '확정');
+      if (q.error) { alert('요청 기록을 읽지 못했습니다. 다시 해 주세요.\n' + q.error.message); return; }
+      rq = (q.data || []).map(v => v.id);
+    }
+    const dy = String(x.plan_date).split('-');
+    const r = await delSessRow(x.id, (m, ok) => { if (!ok) alert(m); },
+      kidNameOf(x.child_id) + ' 아동 이벤트(발추) 수업을 취소할까요?\n\n· '
+      + dy[0] + '년 ' + Number(dy[1]) + '월 ' + Number(dy[2]) + '일 ' + h12(String(x.start_time || '').slice(0, 5))
+      + '\n\n시간표에서 지워지고, 「이 미정 ＋」로 다시 잡을 수 있습니다.\n'
+      + '학부모께 알림은 가지 않으니 필요하면 따로 말씀해 주세요.');
+    if (r !== 'ok' && r !== 'part') return;
+    if (rq.length) {
+      const u = await rowsOk(sb.from('nl_x8_requests').update({ state: '취소' }).in('id', rq).select('id'));
+      if (u.error) alert('수업은 지웠지만 요청 기록을 바꾸지 못했습니다.\n' + u.error.message);
+    }
+    await reloadAfterMk();
+    draw();
+  } finally { FDEL_BUSY = false; }
 }
 $('mkDel').onclick = async () => {
   if (!mkSess) return;
