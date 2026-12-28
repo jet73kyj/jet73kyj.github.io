@@ -3942,6 +3942,29 @@ function drawFind(){
         + (dup ? '<span class="fdup">회기 줄 ' + dup + '개 더</span>' : '') + '</div>'
       + '</div>';
   }).join('')
+  // 이 달에 하는 다른 달 몫 보강 — 그 수업이 이 달에 없으면 붙을 줄이 없어 안 보였다 (2026-12-28 은정님)
+  //   2월에 시작하는 수업의 결석을 1월 토요일에 미리 보강한 것 (시간표에는 있는데 찾기 창에는 없었음)
+  + Array.from(new Set(hit.map(r => r._cid))).map(cid => {
+      const inHit = {}; hit.forEach(r => { inHit[r.id] = 1; });
+      const xs = SESS.filter(x => isMk(x) && Number(x.child_id) === Number(cid) && !usedX[x.id] && !HOSTED[x.id]
+          && x.status !== '취소' && x.schedule_id && !inHit[x.schedule_id]
+          && x.month_key && String(x.month_key) !== String(mon)
+          && String(x.plan_date).slice(0, 7) === String(mon))
+        .sort((a, b) => String(a.plan_date + a.start_time).localeCompare(String(b.plan_date + b.start_time)));
+      if (!xs.length) return '';
+      xs.forEach(x => { usedX[x.id] = 1; });
+      const nm = (hit.find(r => r._cid === cid) || {})._name || '';
+      return '<div class="findrow">'
+        + '<div class="fr-top">'
+          + '<span class="fr-nm">' + (cid ? '[' + cid + '] ' : '') + esc(nm)
+          + (bd(KIDBD[cid]) ? ' <span class="cbd">' + bd(KIDBD[cid]) + '</span>' : '') + '</span>'
+          + '<span class="fr-th">이 달에 하는 다른 달 수업 보강</span>'
+        + '</div>'
+        + '<div class="fbt">' + xs.map(x => fExtra(x)
+            + '<small style="margin-left:-2px;color:#8a7a66;">' + WDS[new Date(x.plan_date + 'T00:00:00').getDay()] + ' '
+            + h12(String(x.start_time || '').slice(0, 5)) + ' · ' + esc(thName(x.therapist_id)) + '</small>').join('') + '</div>'
+        + '</div>';
+    }).join('')
   // 요일줄이 없는 이 달 일정 — 평가 · 체험 · 추가 수업 (2026-09-30)
   //   전에는 어느 수업 줄에도 안 붙어 찾기 창에 안 보였다. 누르면 초기 상담 창 (시간표 칸과 같음)
   + Array.from(new Set(hit.map(r => r._cid))).map(cid => {
@@ -11202,12 +11225,21 @@ $('mkDel').onclick = async () => {
 //   셈은 서버 한 곳 — nl_live_rows(달) 이 「그 달에 살아 있던 수업」을 돌려준다 (2026-09-19)
 //   치료 끝난날·요일줄 끝난날까지 함께 보므로, 끝난 수업이 남아 보이지 않는다
 //   서버를 못 부르면 옛 셈(끝난달만 보는 것)으로 그린다
+const LIVE_TRIED = new Set();
 async function applyMonthFilter(){
   if (!ROWS_ALL.length) return;
   try {
     const { data, error } = await sb.rpc('nl_live_rows', { p_month: mon, p_grace: 0 });
     if (error) throw error;
     const live = new Set((data || []).map(r => Number(r.schedule_id)));
+    // 서버에는 있는데 화면 목록에 없는 수업(방금 넣은 수업 · 다른 화면에서 넣은 수업)이면 목록을 다시 읽는다
+    //   (2026-12-28 은정님 — 넣은 수업이 찾기 창에 F5 전까지 안 보였음) · 같은 줄로는 한 번만
+    const _have = new Set(ROWS_ALL.map(r => Number(r.id)));
+    const _miss = Array.from(live).filter(id => !_have.has(id) && !LIVE_TRIED.has(id));
+    if (_miss.length) {
+      _miss.forEach(id => LIVE_TRIED.add(id));
+      try { await reloadRowsAll(); } catch (e2) {}
+    }
     ROWS = ROWS_ALL.filter(r => live.has(Number(r.id)));
     return;
   } catch (e) { /* 서버를 못 부르면 아래 옛 셈으로 */ }
