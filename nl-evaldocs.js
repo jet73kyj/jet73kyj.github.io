@@ -578,7 +578,7 @@
     const what = e => {
       const nm = TN[e.eval_type_id] || '평가', n = Number(e.item_cnt) || 1, fee = Number(e.fee);
       if (nm.indexOf('심리') >= 0) return n >= 2 ? '심리 + 지능' : (fJi != null && fee === fJi ? '지능평가' : nm);
-      if (nm.indexOf('발달') >= 0 && n === 1 && fBy != null && fee === fBy) return nm + ' · 베일리';
+      if (nm.indexOf('발달') >= 0 && n === 1 && ((fBy != null && fee === fBy) || fee === 250000))   /* 250,000 = 2026-12-28 전 베일리 금액 */ return nm + ' · 베일리';
       return nm + ' · ' + n + '개';
     };
     box.innerHTML = list.map(e => {

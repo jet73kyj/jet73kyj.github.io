@@ -656,10 +656,13 @@ const EVAL_FALLBACK = [
   { id:6, name:'발달평가 1개',           amount:80000  },
   { id:7, name:'발달평가 2개',           amount:140000 },
   { id:8, name:'발달평가 3개',           amount:180000 },
-  { id:9, name:'베일리평가',             amount:250000 },
+  { id:9, name:'베일리평가',             amount:200000 },
   { id:10, name:'지능평가',              amount:200000 }
 ];
 let EVALFEES = EVAL_FALLBACK.slice();
+// 지난 베일리 금액 — 그때 저장한 평가도 베일리로 알아보게 (2026-12-28 · 250,000 → 200,000)
+//   ★ 기준표 금액을 또 바꾸면 바꾸기 전 금액을 여기에 더할 것 (inquiry · billing-new · nl-evaldocs 세 곳)
+const BAYLEY_OLD = [250000];
 // 신규 상담의 평가 표 (2026-09-16)
 //   EVMON  아동 번호 -> 그 달 평가 줄 (취소 뺌)
 //   ETYPES 평가 종류 번호 -> 이름 / THNAME 치료사 번호 -> 이름 (그만둔 분 포함)
@@ -2985,6 +2988,11 @@ function evalPreset(childId) {
                       || (w === '심리' && String(f.name).indexOf('지능') >= 0)
                       || (w === '발달' && String(f.name).indexOf('베일리') >= 0)));
     if (hit.length === 1) type = hit[0].id;
+    // 예전 금액으로 저장된 베일리 (2026-12-28)
+    if (!hit.length && w === '발달' && (Number(rows[0].item_cnt) || 1) === 1 && BAYLEY_OLD.indexOf(amt) >= 0) {
+      const by = EVALFEES.find(f => String(f.name).indexOf('베일리') >= 0);
+      type = by ? by.id : null;
+    }
     // 이벤트 선별검사는 금액을 직접 적으므로 이름으로 고른다 (2026-12-24)
     if (String(ETYPES[rows[0].eval_type_id] || '').indexOf('이벤트') === 0) {
       const ev = EVALFEES.find(f => String(f.name).indexOf('이벤트') === 0);
@@ -3032,7 +3040,7 @@ function evItemName(v, tn) {
   // 발달평가 — 개수 1이고 금액이 기준표 「베일리평가」와 같으면 베일리 (2026-10-17)
   if (String(tn).indexOf('발달') >= 0 && (Number(v.item_cnt) || 1) === 1) {
     const by = EVALFEES.find(f => String(f.name).indexOf('베일리') >= 0);
-    if (by && Number(v.fee) === Number(by.amount)) return '베일리평가';
+    if ((by && Number(v.fee) === Number(by.amount)) || BAYLEY_OLD.indexOf(Number(v.fee)) >= 0) return '베일리평가';
   }
   return tn + ' ' + (Number(v.item_cnt) || 1) + '개';
 }

@@ -2541,6 +2541,9 @@ function isDev(tid) {
   const t = EVTYPES.find(x => x.id === Number(tid));
   return !!(t && String(t.name).indexOf('발달') >= 0 && !isEvt(tid));
 }
+// 지난 베일리 금액 — 그때 저장한 평가도 베일리로 알아보게 (2026-12-28 · 250,000 → 200,000)
+//   ★ 기준표 금액을 또 바꾸면 바꾸기 전 금액을 여기에 더할 것 (inquiry · billing-new · nl-evaldocs 세 곳)
+const BAYLEY_OLD = [250000];
 function bayleyFee() {
   const f = EVFEES.find(x => String(x.name).indexOf('베일리') >= 0);
   return f ? Number(f.amount) : null;
@@ -2549,7 +2552,7 @@ function devKey(e) {
   if (!e) return '1';
   const c = Number(e.item_cnt) || 1;
   const b = bayleyFee();
-  if (c === 1 && b != null && Number(e.fee) === b) return '1b';
+  if (c === 1 && ((b != null && Number(e.fee) === b) || BAYLEY_OLD.indexOf(Number(e.fee)) >= 0)) return '1b';
   return String(c);
 }
 // 다시 열 때 구성 칸에 고를 값
