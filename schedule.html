@@ -3402,6 +3402,30 @@ function isArtOpen(x){
   const r = ROWS_ALL.find(r0 => Number(r0.therapy_id) === Number(x.therapy_id));
   return !!(r && Number(r._tt) === 9);
 }
+let FRN = {};   // 합친 줄에서 다시 센 회차 (회기 번호 → 회차)
+// 다른 달 수업의 보강 단추 — 같은 요일 · 시각 줄의 그 날 칸 (2026-12-28 은정님)
+function fMkIn(x){
+  const o = findSess(x.makeup_for), ovl = ovlTag(x.id);
+  const miss = CAN_EDIT && !pCount(x) && needMore(x.makeup_for) && !mkDead(x.makeup_for);
+  return '<span class="fb fpv' + (x.status === '완료' ? ' fdn' : '') + (ovl ? ' fovl' : '') + '" data-sid="' + x.id + '">보강 '
+    + dayNo(x.plan_date) + '일<small>' + esc((x.status === '보강' ? '예정' : x.status)
+      + ' · ' + (o ? monNo(o.plan_date.slice(0, 7)) + '월 ' + dayNo(o.plan_date) + '일 ' + (FTOP[o.support_type_id] || '') + ' 결석분'
+                   : monNo(x.month_key) + '월분')) + '</small>' + ovl
+    + (canMoveMk(x) ? ' <b class="fmned" data-fmned="' + x.id + '" title="보강 날짜·시각 바꾸기">✎</b>' : '') + delTag(x)
+    + (miss ? ' <b class="fplus fpplus" data-orig="' + x.makeup_for + '">＋</b>' : '') + '</span>';
+}
+// 「수정」 단추 — 따로 넣은 수업을 한 줄로 합쳤으면 수업마다 하나씩 「9~16일 수정」
+function fEdBtns(r, gr, days){
+  const by = {};
+  gr.forEach(x => { by[x.therapy_id] = x; });
+  const own = Object.values(by).sort((a, b) => fStartOf(a).localeCompare(fStartOf(b)));
+  if (own.length < 2) return '<button class="fr-btn" data-ed="' + r.id + '" title="고치기">수정</button>';
+  return '<span style="margin-left:auto;display:flex;gap:5px;">' + own.map(x => {
+    const ds = days.filter(d => d >= fStartOf(x) && d <= fEndOf(x)).map(dayNo);
+    return '<button class="fr-btn" style="margin:0;" data-ed="' + x.id + '" title="고치기">'
+      + (ds.length ? (ds.length > 1 ? ds[0] + '~' + ds[ds.length - 1] : ds[0]) + '일 ' : '') + '수정</button>';
+  }).join('') + '</span>';
+}
 function fBtn(x, mkOf, PARTS, HOSTADD){
   const sp = Number(x.support_type_id) || 0;
   const on = fOn(x);
@@ -3411,14 +3435,14 @@ function fBtn(x, mkOf, PARTS, HOSTADD){
     // 쉬는 날 단추에도 사업·회차를 붙인다 (2026-09-19 은정님)
     //   「이 10-5 · 3일 개천절」처럼. 어느 수업이 쉬는 것인지 바로 보이게
     const _hd = (FABBR[sp] || STYPE[sp] || '')
-      + (Number(x.run_no) > 0 ? ' ' + monNo(x.month_key || mon) + '-' + x.run_no : '');
+      + (Number(x.run_no) > 0 ? ' ' + monNo(x.month_key || mon) + '-' + (FRN[x.id] || x.run_no) : '');
     txt = (_hd ? _hd + ' · ' : '')
         + d + '일 ' + (isHoli(x.plan_date) ? holiShort(OFFTXT[String(x.plan_date)]) : '휴가');
   } else if (isArtOpen(x)) {
     txt = '공개수업 ' + d + '일';   // 미술공개수업(9) — 첫 1회만 (2026-11-06)
   } else {
     txt = (FABBR[sp] || STYPE[sp] || '') + ' '
-        + (Number(x.run_no) > 0 ? monNo(x.month_key || mon) + '-' + x.run_no + ' ' : '') + d + '일';
+        + (Number(x.run_no) > 0 ? monNo(x.month_key || mon) + '-' + (FRN[x.id] || x.run_no) + ' ' : '') + d + '일';
   }
   // 작은 글 — 상태 + 보강 정보
   const ps = PARTS[x.id] || [], mk = mkOf[x.id];
@@ -3697,6 +3721,7 @@ function drawFind(){
   //   달 중간에 시각·담당을 바꾸면 요일줄이 둘이 되어 찾기 창이 두 줄로 그려졌다 (127번)
   //   줄의 주인(수정 · 이 미정)은 가장 나중에 시작한 요일줄
   const IDSOF = {}, GRPOF = {};
+  FRN = {};
   const grp = [];
   {
     // 요일이 바뀐 것도 한 줄로 (2026-11-06 은정님 · 167번 금 → 화)
@@ -3717,6 +3742,20 @@ function drawFind(){
       });
       chains.forEach(ch => grp.push(ch));
     });
+    // 따로 넣은 수업이라도 요일 · 시각 · 선생님 · 치료 · 사업이 같고 기간이 안 겹치면 한 줄로 (2026-12-28 은정님)
+    //   토 2:00 을 9~16일, 23~30일 두 번에 넣으니 같은 시간이 두 줄로 보였다 · 발달재활과 그룹 수업은 그대로 둔다
+    {
+      const one = ch => ch.every(x => x.weekday === ch[0].weekday && x.start_time === ch[0].start_time
+        && x.therapist_id === ch[0].therapist_id && Number(x.duration || 40) === Number(ch[0].duration || 40));
+      const keyOf = x => [x._cid, x.support_type_id, x._tt, x.therapist_id, x.weekday, x.start_time, Number(x.duration || 40)].join('|');
+      const ok = ch => one(ch) && Number(ch[0].support_type_id) !== 2 && !ch.some(x => GTH[x.therapy_id]);
+      const done = [];
+      grp.slice().sort((a, b) => stOf(a[0]).localeCompare(stOf(b[0]))).forEach(ch => {
+        const t = ok(ch) && done.find(d => ok(d) && keyOf(d[0]) === keyOf(ch[0]) && fEndOf(d[d.length - 1]) < fStartOf(ch[0]));
+        if (t) ch.forEach(x => t.push(x)); else done.push(ch.slice());
+      });
+      grp.length = 0; done.forEach(d => grp.push(d));
+    }
     grp.forEach((rows, i) => {
       rows.sort((a, b) => stOf(a).localeCompare(stOf(b)));
       const own = rows[rows.length - 1];
@@ -3865,6 +3904,22 @@ function drawFind(){
       : (_orig.every(x => x.dur_min) && _dm.length === 1) ? _dm[0]
       : _durBase + ' (바꾼 날 ' + _dm.join('·') + ')';
     let days = fDaysOf(r);
+    // 여러 수업을 한 줄로 합쳤으면 회차를 날짜 차례로 다시 센다 (보이는 글만 · 자료는 그대로)
+    if (_uniq(_gr.map(x => String(x.therapy_id))).length > 1) {
+      let n = 0;
+      _rl.forEach(x => { if (!isMk(x) && Number(x.run_no) > 0 && String(x.month_key || mon) === String(mon)) FRN[x.id] = ++n; });
+    }
+    // 다른 달 수업의 보강이 이 줄과 같은 요일 · 시각 · 선생님이면 그 날 칸에 넣는다 (2026-12-28 은정님)
+    const mkIn = {};
+    SESS.forEach(x => {
+      if (!isMk(x) || Number(x.child_id) !== Number(r._cid) || usedX[x.id] || x.status === '취소') return;
+      if (!x.month_key || String(x.month_key) === String(mon) || Number(x.minutes || 40) !== 40) return;
+      if (x.schedule_id && hit.some(h => h.id === x.schedule_id)) return;
+      if (days.indexOf(String(x.plan_date)) < 0 || Number(x.therapist_id) !== Number(r.therapist_id)) return;
+      if (String(x.start_time).slice(0, 5) !== String(r.start_time).slice(0, 5)) return;
+      usedX[x.id] = 1;
+      (mkIn[x.plan_date] = mkIn[x.plan_date] || []).push(x);
+    });
     const slot = {}, other = [], bunsan = [];
     // 발달재활 달 중간 시작 (2026-11-17) — 시작 전 몫으로 잡은 직접 줄은 그 날 칸이 아니라 시작 전 칸에 그린다
     const devStart = (GRPOF[r.id] || [r]).map(fStartOf).sort()[0];
@@ -3912,6 +3967,7 @@ function drawFind(){
     let dup = 0, nOn = 0;
     const main = days.map(d => {
       const all = slot[d] || [];
+      if (mkIn[d] && !all.length) return mkIn[d].map(fMkIn).join('');
       // 시작 전 칸 — 잡은 줄(→ 날짜) · 아직이면 ＋ · 넷을 다 채웠으면 빈 회색 단추도 안 그림
       if (!all.length && devOn && d < devStart) {
         if (devJ < devDone.length) { nOn++; return fBtn(devDone[devJ++], mkOf, PARTS, HOSTADD); }
@@ -4036,7 +4092,7 @@ function drawFind(){
               return ' · <b style="color:#a1662f;">' + (f0 > days[0] ? dayNo(on1[0]) + '일부터' : '')
                 + (e0 < days[days.length - 1] ? (f0 > days[0] ? ' ' : '') + dayNo(on1[on1.length - 1]) + '일까지' : '') + '</b>';
             })() + '</span>'
-        + (CAN_EDIT ? '<button class="fr-btn" data-ed="'+r.id+'" title="고치기">수정</button>' : '')
+        + (CAN_EDIT ? fEdBtns(r, _gr, days) : '')
       + '</div>'
       // 한 줄로 — 발추(이) 등 요일 밖 단추도 같은 줄 끝에 붙인다 (2026-09-11 시간표 칸이 줄어 들어서)
       + '<div class="fbt">' + ext + main + oth + ghost
