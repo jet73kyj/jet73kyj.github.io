@@ -2579,10 +2579,24 @@ function consOf(dd, thId) {
   const k = String(dd) + '#' + thId + '#';
   return Object.keys(CONS).filter(x => x.indexOf(k) === 0).sort().map(x => CONS[x]);
 }
+// 상담 하나는 한 칸에만 — 시작 시각이 들어 있는 교시, 교시 사이면 가장 가까운 교시 (2026-12-28 · 12:00 상담이 11:30 · 12:20 두 칸에 나오던 것)
+function consSlotNo(c, dd, thId) {
+  const wd = wdOf(dd), m = toMin(c.s);
+  let no = null, g = 1e9;
+  SLOTS.forEach(s => {
+    if (!slotOnWd(s, wd)) return;
+    const a = toMin(slotHm(s, thId, wd));
+    const x = (a <= m && m < a + 40) ? -1 : Math.abs(a - m);
+    if (x < g) { g = x; no = s.no; }
+  });
+  return no;
+}
+// 상담이 걸치기만 한 옆 칸 — 상담 줄은 제 칸에 있으므로 여기는 못 쓰는 자리라고만 알린다 (＋ 없음)
+const CONS_NEAR = '상담과 겹침';
 // 수업이 있는 칸에도 상담 줄을 함께 — 가장 가까운 교시 칸에, 이미 그린 상담은 빼고 (2026-12-23)
 function consLines(days, thId, s, html) {
   return (Array.isArray(days) ? days : [days]).map(dd => consOf(dd, thId)
-    .filter(c => nearest(toMin(c.s)).no === s.no && String(html || '').indexOf('data-cns="' + c.id + '"') < 0)
+    .filter(c => consSlotNo(c, dd, thId) === s.no && String(html || '').indexOf('data-cns="' + c.id + '"') < 0)
     .map(c => '<div class="ln ln-cons" data-cns="' + c.id + '"><span class="d">' + dayNo(dd) + '일</span>'
       + '<span class="n">' + esc(kidLabel(c)) + '</span></div>').join('')).join('');
 }
@@ -4504,9 +4518,9 @@ function drawWeekOld(){
                 const blk = isBlocked(dd, th, slotHm(s, th, d));
                 const cns = consAt(dd, th, slotHm(s, th, d));
                 return '<div class="ln ln-open'
-                  + (cns !== null ? ' ln-cons" data-cns="' + cns.id : (blk ? ' ln-block' : (isOffFor(dd, th) ? ' ln-holi' : ''))) + '">'
+                  + (cns !== null ? (consSlotNo(cns, dd, th) === s.no ? ' ln-cons" data-cns="' + cns.id : ' ln-block') : (blk ? ' ln-block' : (isOffFor(dd, th) ? ' ln-holi' : ''))) + '">'
                   + '<span class="d">' + dayNo(dd) + '일</span>'
-                  + (cns !== null ? '<span class="n">' + esc(kidLabel(cns)) + '</span>'
+                  + (cns !== null ? '<span class="n">' + (consSlotNo(cns, dd, th) === s.no ? esc(kidLabel(cns)) : CONS_NEAR) + '</span>'
                                   : (blk ? '<span class="n">' + blkText(dd, th, slotHm(s, th, d)) + '</span>' : ''))
                   + ((canOpenAdd() && !blk && cns === null) ? '<button class="lnadd" data-mn="'
                      + s.no + '_' + th + '_' + d + '_' + dd + '" title="보강 넣기">＋</button>' : '')
@@ -4514,7 +4528,7 @@ function drawWeekOld(){
               }).join('');
             }
             return '<td class="cell '+(lunch?'lunch':'free')+'" style="width:14%;">'
-              + eh2 + '</td>';
+              + eh2 + consLines(wdDates(mon, d), th, s, eh2) + '</td>';
           }
           let html = '';
           list.forEach(r => {
@@ -4598,16 +4612,16 @@ function drawWeekOld(){
                 const blk = isBlocked(dd, th, slotHm(s, th, d));
                 const cns = consAt(dd, th, slotHm(s, th, d));
                 return '<div class="ln ln-open'
-                  + (cns !== null ? ' ln-cons" data-cns="' + cns.id : (blk ? ' ln-block' : (isOffFor(dd, th) ? ' ln-holi' : ''))) + '">'
+                  + (cns !== null ? (consSlotNo(cns, dd, th) === s.no ? ' ln-cons" data-cns="' + cns.id : ' ln-block') : (blk ? ' ln-block' : (isOffFor(dd, th) ? ' ln-holi' : ''))) + '">'
                   + '<span class="d">' + dayNo(dd) + '일</span>'
-                  + (cns !== null ? '<span class="n">' + esc(kidLabel(cns)) + '</span>'
+                  + (cns !== null ? '<span class="n">' + (consSlotNo(cns, dd, th) === s.no ? esc(kidLabel(cns)) : CONS_NEAR) + '</span>'
                                   : (blk ? '<span class="n">' + blkText(dd, th, slotHm(s, th, d)) + '</span>' : ''))
                   + ((canOpenAdd() && !blk && cns === null) ? '<button class="lnadd" data-mn="'
                      + s.no + '_' + th + '_' + d + '_' + dd + '" title="보강 넣기">＋</button>' : '')
                   + '</div>';
               }).join('');
           }
-          return '<td class="cell" style="width:14%;">'+html+'</td>';
+          return '<td class="cell" style="width:14%;">'+html+consLines(wdDates(mon, d), th, s, html)+'</td>';
         }).join('')
       + '</tr>';
   }).join('');
@@ -4950,6 +4964,9 @@ function drawOne(){
           if (!list.length) {
             const blk = isBlocked(oneDate, th3.id, slotHm(s, th3.id, wd));
             const cns = consAt(oneDate, th3.id, slotHm(s, th3.id, wd));
+            if (cns !== null && consSlotNo(cns, oneDate, th3.id) !== s.no)
+              return '<td class="cell"><div class="ln ln-block"><span class="n">' + CONS_NEAR + '</span></div>'
+                + consLines(oneDate, th3.id, s) + '</td>';
             if (cns !== null)
               return '<td class="cell"><div class="ln ln-cons" data-cns="' + cns.id + '">'
                 + '<span class="n">' + esc(kidLabel(cns)) + '</span></div>'
@@ -5652,9 +5669,9 @@ function drawDay(){
                 const blk = isBlocked(dd, t.id, slotHm(s, t.id, wd));
                 const cns = consAt(dd, t.id, slotHm(s, t.id, wd));
                 return '<div class="ln ln-open'
-                  + (cns !== null ? ' ln-cons" data-cns="' + cns.id : (blk ? ' ln-block' : (isOffFor(dd, t.id) ? ' ln-holi' : ''))) + '">'
+                  + (cns !== null ? (consSlotNo(cns, dd, t.id) === s.no ? ' ln-cons" data-cns="' + cns.id : ' ln-block') : (blk ? ' ln-block' : (isOffFor(dd, t.id) ? ' ln-holi' : ''))) + '">'
                   + '<span class="d">' + dayNo(dd) + '일</span>'
-                  + '<span class="n">' + (cns !== null ? esc(kidLabel(cns)) : (blk ? blkText(dd, t.id, slotHm(s, t.id, wd)) : '빈 자리')) + '</span>'
+                  + '<span class="n">' + (cns !== null ? (consSlotNo(cns, dd, t.id) === s.no ? esc(kidLabel(cns)) : CONS_NEAR) : (blk ? blkText(dd, t.id, slotHm(s, t.id, wd)) : '빈 자리')) + '</span>'
                   + ((canOpenAdd() && !blk && cns === null) ? '<button class="lnadd" data-mn="'
                      + s.no + '_' + t.id + '_' + wd + '_' + dd + '">＋</button>' : '')
                   + '</div>';
@@ -5843,10 +5860,10 @@ function drawDay(){
               const blk2 = isBlocked(L2.d, t.id, slotHm(s, t.id, wd));
               const cns2 = consAt(L2.d, t.id, slotHm(s, t.id, wd));
               html += '<div class="ln ln-open'
-                + (cns2 !== null ? ' ln-cons" data-cns="' + cns2.id : (blk2 ? ' ln-block' : (isOffFor(L2.d, t.id) ? ' ln-holi' : ''))) + '">'
+                + (cns2 !== null ? (consSlotNo(cns2, L2.d, t.id) === s.no ? ' ln-cons" data-cns="' + cns2.id : ' ln-block') : (blk2 ? ' ln-block' : (isOffFor(L2.d, t.id) ? ' ln-holi' : ''))) + '">'
                 + '<span class="d">' + day + '</span>'
                 + (cns2 !== null ? '' : '<span class="hm">' + h12(slotHm(s, t.id, wd)) + '</span>')
-                + '<span class="n">' + (cns2 !== null ? esc(kidLabel(cns2)) : (blk2 ? blkText(L2.d, t.id, slotHm(s, t.id, wd)) : '빈 자리')) + '</span>'
+                + '<span class="n">' + (cns2 !== null ? (consSlotNo(cns2, L2.d, t.id) === s.no ? esc(kidLabel(cns2)) : CONS_NEAR) : (blk2 ? blkText(L2.d, t.id, slotHm(s, t.id, wd)) : '빈 자리')) + '</span>'
                 + ((CAN_EDIT && canOpenAdd() && !blk2 && cns2 === null) ? '<button class="lnadd" data-mn="'
                     + s.no + '_' + t.id + '_' + wd + '_' + L2.d + '" title="보강 넣기">＋</button>' : '')
                 + '</div>';
