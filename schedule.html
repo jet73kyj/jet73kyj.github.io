@@ -7478,6 +7478,10 @@ $('edSave').onclick = async () => {
                   count_mode: nmode,
                   monthly_count: wkCnt + ((nmode !== '4회만') ? 1 : 0),
                   duration_min: du };
+    // 끝내기로 했던 수업의 종결일을 비우고 저장하면 종결도 함께 푼다 (2026-12-28)
+    if (ED_END.ended && ED_END.tid === edRow.therapy_id && !$('ed_end').value) {
+      up2.ended_on = null; up2.end_cat = null; up2.end_reason = null;
+    }
     const { error: e2 } = await rowsOk(sb.from('nl_therapies')
       .update(up2).eq('id', edRow.therapy_id).select('id'));
     if (e2) throw e2;
@@ -8472,6 +8476,22 @@ function edLockSave() {
   b.disabled = has;
   b.classList.toggle('locked', has);
   b.title = has ? '종결일을 적으셨습니다. 「이 수업 종결」을 눌러 주세요.' : '';
+  // 왜 잠겼는지 단추 바로 아래에 글로 + 푸는 단추 (2026-12-28 · 24번 — 끝내기로 한 수업을 열면 까닭 없이 회색이었음)
+  let w = $('edLockWhy');
+  if (!w) {
+    w = document.createElement('div'); w.id = 'edLockWhy';
+    w.style.cssText = 'margin:8px 0 0;padding:10px 12px;border-left:3px solid #D8684A;background:#FCEFEA;color:#7A3A28;font-size:13px;line-height:1.6;';
+    b.parentNode.insertAdjacentElement('afterend', w);
+  }
+  w.style.display = has ? '' : 'none';
+  if (has) {
+    const _d = $('ed_end').value, saved = edRow && edRow.to_date && dayAdd(edRow.to_date, 1) === _d;
+    w.innerHTML = (saved
+        ? '<b>끝내기로 한 수업이라 「저장」이 잠겨 있습니다</b> (마지막 수업 ' + esc(String(edRow.to_date)) + ').<br>끝내지 않고 바꿔서 계속하려면 종결일을 비우고 저장하세요.'
+        : '<b>종결일을 적으셔서 「저장」이 잠겼습니다.</b><br>수업을 끝내려면 아래 「이 수업 종결」을 누르고, 아니면 종결일을 비우세요.')
+      + '<br><button type="button" id="edLockClr" style="width:auto !important;margin:8px 0 0 !important;padding:6px 12px;border:1px solid #D8684A;background:#fff;color:#B5472B;border-radius:8px;font-size:13px;cursor:pointer;">종결일 비우기</button>';
+    $('edLockClr').onclick = () => { $('ed_end').value = ''; edLockSave(); };
+  }
   const nt = document.querySelector('#edBox .ednote');
   if (nt) nt.style.opacity = has ? '0.45' : '';
 }
