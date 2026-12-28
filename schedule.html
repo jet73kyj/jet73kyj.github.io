@@ -9602,12 +9602,15 @@ $('wkSave').onclick = async () => {
   }
 };
 
+let OFFSEQ = 0;
 async function drawOffList(){
+  const seq = ++OFFSEQ;
   const { data } = await sb.from('nl_offdays')
     .select('id, off_date, kind, therapist_id, reason, start_time, end_time, child_id, meet_type')
     .gte('off_date', mon + '-01').lte('off_date', OFFTAB === 'cns' ? '2099-12-31' : monEnd(mon))
     .in('kind', OFFTAB === 'cns' ? ['상담'] : ['공휴일','센터휴무','치료사휴무','시간막음','추가근무'])
     .order('off_date').order('start_time');
+  if (seq !== OFFSEQ) return;   // 갈래를 빨리 바꾸면 늦게 온 앞 갈래 응답은 버린다 (2026-12-28)
   const KINDOF = { off:['공휴일','센터휴무','치료사휴무'], blk:['시간막음'],
                    cns:['상담'], wk:['추가근무'] };
   const NAMEOF = { off:'이 달 휴무', blk:'이 달 시간 막음',
@@ -9648,7 +9651,7 @@ async function drawOffList(){
               ? ' ~ ' + (o.end_time ? h12(String(o.end_time).slice(0,5)) : '끝까지')
               : (o.kind === '상담' && o.end_time ? '~' + h12(String(o.end_time).slice(0,5)) : '')) : '')
       + (o.meet_type ? ' · ' + esc(o.meet_type) : '')
-      + (o.reason ? ' · ' + esc(o.reason) : '')
+      + (o.reason && !(isCns && o.reason === '평가 상담') ? ' · ' + esc(o.reason) : '')
       + (isCns ? '<span class="ed" data-csed="' + o.id + '">고치기</span>' : '')
       + '<span class="del" data-off="' + o.id + '">✕</span></span>';
   }).join('');
