@@ -360,6 +360,12 @@
   .ln-open.ln-holi { background:#dcdfdd; color:#5c625e; border:1px solid #c4cac6; }
   .ln-block { background:#5a5f5c !important; color:#fff !important; }
   .ln-cons { background:#F9D5E2 !important; }
+  .canedit .ln-cons[data-cns] { cursor:pointer; }
+  .canedit .ln-cons[data-cns]:hover { outline:2px solid #D98AA8; }
+  .csed { display:none; margin:0 0 10px; padding:9px 12px; background:#FBF0F4; border-left:3px solid #C7648E;
+          border-radius:6px; font-size:13.5px; line-height:1.6; color:#4A433F; }
+  .offone .ed { margin-left:8px; color:#8A5A2E; cursor:pointer; font-weight:bold; text-decoration:underline; }
+  .offsub { flex-basis:100%; margin-top:6px; font-size:12.5px; color:#8A827B; }
   /* 평가 — 수업이 아니다. 평가 상담(연핑크)보다 진하게 */
   .ln-eval { background:#ffc2d8; border:1.5px solid #e0679b; }
   .ln-eval .d, .ln-eval .n, .ln-eval .s { color:#6d1338; }
@@ -1392,6 +1398,7 @@
     </div>
     <!-- 갈래 3 — 평가 상담 -->
     <div id="cnsPane" style="display:none;">
+      <div id="cs_ed" class="csed"></div>
       <div class="pgrid">
         <div>
           <label for="cs_date">날짜</label>
@@ -1427,6 +1434,8 @@
       <div id="cs_day" class="blkhint" style="line-height:1.7;"></div>
       <div class="pbtns">
         <button id="cnsSave" class="pbtn ok-btn">상담 넣기</button>
+        <button id="cnsDel" class="pbtn grey" style="display:none; color:#C2553A;">이 상담 취소</button>
+        <button id="cnsEdOff" class="pbtn grey" style="display:none;">고치기 그만</button>
         <button id="cnsClose" class="pbtn grey">닫기</button>
       </div>
     </div>
@@ -4495,7 +4504,7 @@ function drawWeekOld(){
                 const blk = isBlocked(dd, th, slotHm(s, th, d));
                 const cns = consAt(dd, th, slotHm(s, th, d));
                 return '<div class="ln ln-open'
-                  + (cns !== null ? ' ln-cons' : (blk ? ' ln-block' : (isOffFor(dd, th) ? ' ln-holi' : ''))) + '">'
+                  + (cns !== null ? ' ln-cons" data-cns="' + cns.id : (blk ? ' ln-block' : (isOffFor(dd, th) ? ' ln-holi' : ''))) + '">'
                   + '<span class="d">' + dayNo(dd) + '일</span>'
                   + (cns !== null ? '<span class="n">' + esc(kidLabel(cns)) + '</span>'
                                   : (blk ? '<span class="n">' + blkText(dd, th, slotHm(s, th, d)) + '</span>' : ''))
@@ -4589,7 +4598,7 @@ function drawWeekOld(){
                 const blk = isBlocked(dd, th, slotHm(s, th, d));
                 const cns = consAt(dd, th, slotHm(s, th, d));
                 return '<div class="ln ln-open'
-                  + (cns !== null ? ' ln-cons' : (blk ? ' ln-block' : (isOffFor(dd, th) ? ' ln-holi' : ''))) + '">'
+                  + (cns !== null ? ' ln-cons" data-cns="' + cns.id : (blk ? ' ln-block' : (isOffFor(dd, th) ? ' ln-holi' : ''))) + '">'
                   + '<span class="d">' + dayNo(dd) + '일</span>'
                   + (cns !== null ? '<span class="n">' + esc(kidLabel(cns)) + '</span>'
                                   : (blk ? '<span class="n">' + blkText(dd, th, slotHm(s, th, d)) + '</span>' : ''))
@@ -9199,6 +9208,7 @@ $('of_kind').onchange = () => {
 // ===== 휴무 / 시간 막음 갈래 =====
 function offTab(which){
   OFFTAB = which;
+  csEditOff();
   $('tabOff').classList.toggle('on', which === 'off');
   $('tabBlk').classList.toggle('on', which === 'blk');
   $('tabCns').classList.toggle('on', which === 'cns');
@@ -9259,7 +9269,7 @@ async function csBusy(d, th){
       .eq('plan_date', d).eq('therapist_id', th).in('status', ['예정', '완료', '보강']),
     sb.from('nl_evaluations').select('child_id, eval_time, status').eq('eval_date', d).eq('therapist_id', th),
     sb.from('nl_trial_lessons').select('child_id, lesson_time, duration_min, status, kind').eq('lesson_date', d).eq('therapist_id', th),
-    sb.from('nl_offdays').select('kind, therapist_id, start_time, end_time, reason, child_id').eq('off_date', d)
+    sb.from('nl_offdays').select('id, kind, therapist_id, start_time, end_time, reason, child_id').eq('off_date', d)
   ]);
   const bad = [qs, qe, qt, qo].find(q => q.error);
   if (bad) throw bad.error;
@@ -9279,7 +9289,8 @@ async function csBusy(d, th){
   (qs.data || []).forEach(x => put(x.start_time, Number(x.minutes) || DUR[x.schedule_id] || 40, null, '수업', x.child_id));
   (qe.data || []).forEach(x => { if (x.status !== '취소') put(x.eval_time, 40, null, '평가', x.child_id); });
   (qt.data || []).forEach(x => { if (x.status !== '취소') put(x.lesson_time, Number(x.duration_min) || 40, null, x.kind === '추가' ? '추가 수업' : '체험', x.child_id); });
-  const mine = (qo.data || []).filter(o => o.therapist_id == null || Number(o.therapist_id) === Number(th));
+  const mine = (qo.data || []).filter(o => (o.therapist_id == null || Number(o.therapist_id) === Number(th))
+    && !(CSED && o.id === CSED.id));   // 고치는 중인 상담 자신은 겹침이 아니다
   mine.forEach(o => {
     if (o.kind === '상담') put(o.start_time, 40, o.end_time, '상담', o.child_id);
     if (o.kind === '시간막음') put(o.start_time, 40, o.end_time, '시간 막음', 0);
@@ -9305,12 +9316,67 @@ async function drawCsDay(){
 }
 
 // 상담 방법 단추 — 눌러서 하나만 켠다
-document.querySelectorAll('#cs_meet .meetb').forEach(b => {
-  b.onclick = () => {
-    document.querySelectorAll('#cs_meet .meetb').forEach(x => x.classList.remove('on'));
-    b.classList.add('on');
-    $('cs_meet').dataset.v = b.dataset.m;
-  };
+function csMeet(v){
+  $('cs_meet').dataset.v = v;
+  document.querySelectorAll('#cs_meet .meetb').forEach(x => x.classList.toggle('on', x.dataset.m === v));
+}
+document.querySelectorAll('#cs_meet .meetb').forEach(b => { b.onclick = () => csMeet(b.dataset.m); });
+
+// 잡은 상담 고치기 (2026-12-28 은정님) — 전에는 넣기와 지우기뿐이라 날짜가 바뀌면 길이 없었다
+//   여는 곳 둘: 시간표의 분홍 상담 줄 · 아래 목록의 「고치기」. 같은 칸을 쓰고 저장만 그 줄을 고친다
+let CSED = null;        // 고치는 상담 줄 (없으면 새로 넣기)
+const csWhen = o => Number(String(o.off_date).slice(5,7)) + '월 ' + dayNo(o.off_date) + '일(' + wdOf(o.off_date) + ') '
+  + h12(String(o.start_time).slice(0,5));
+function csBtns(){
+  $('cnsSave').textContent = CSED ? '고쳐 저장' : '상담 넣기';
+  $('cnsDel').style.display = $('cnsEdOff').style.display = CSED ? '' : 'none';
+  $('cs_ed').style.display = CSED ? 'block' : 'none';
+}
+function csEditOff(){
+  if (!CSED) return;
+  CSED = null;
+  $('cs_date').value = ''; $('cs_kid').value = ''; $('cs_t1').value = ''; $('cs_t2').value = '';
+  csMeet('대면'); csBtns(); drawCsDay();
+}
+async function csEditOpen(id, ev){
+  if (!CAN_EDIT || !id) return;
+  const { data: o, error } = await sb.from('nl_offdays')
+    .select('id, off_date, therapist_id, start_time, end_time, child_id, meet_type')
+    .eq('id', id).eq('kind', '상담').maybeSingle();
+  if (error || !o) { alert('이 상담을 찾지 못했습니다. 다른 곳에서 지워졌을 수 있습니다.\n새로고침 뒤 다시 확인해 주세요.'); return; }
+  const shut = $('offBox').style.display === 'none';
+  if (shut) ['mkBox','addBox','edBox'].forEach(x => { $(x).style.display = 'none'; });
+  if (OFFTAB !== 'cns' || shut) offTab('cns');
+  const has = (sel, v, t) => { if (![...sel.options].some(x => x.value === String(v))) sel.add(new Option(t, v)); sel.value = String(v); };
+  has($('cs_th'), o.therapist_id, thName(o.therapist_id));
+  if (o.child_id) has($('cs_kid'), o.child_id, o.child_id + '번 ' + (KIDNM[o.child_id] || '')); else $('cs_kid').value = '';
+  const a = String(o.start_time).slice(0,5);
+  $('cs_date').value = o.off_date;
+  $('cs_t1').value = h12(a);
+  $('cs_t2').value = h12(o.end_time ? String(o.end_time).slice(0,5) : edHm(toMin(a) + 40));
+  csMeet(o.meet_type === '비대면' ? '비대면' : '대면');
+  CSED = o;
+  $('cs_ed').innerHTML = '<b>잡은 상담을 고치는 중</b> — ' + esc((KIDNM[o.child_id] || '') + ' · ' + csWhen(o) + ' · ' + thName(o.therapist_id) + ' 선생님')
+    + '<br>날짜 · 시각을 바꾸고 「고쳐 저장」을 누르세요.';
+  csBtns();
+  $('offMsg').textContent = ''; $('offMsg').className = 'out';
+  if (shut) { $('offBox').style.display = 'block'; floatOn('offBox', ev || lastClick); }
+  else $('cs_ed').scrollIntoView({ block:'nearest' });
+  drawCsDay(); drawOffList();
+}
+async function csDelete(id){
+  if (!confirm('이 상담을 지울까요?')) return;
+  const { error } = await rowsOk(sb.from('nl_offdays').delete().eq('id', id).eq('kind', '상담').select('id'));
+  if (error) { offmsg('❌ 지우지 못했습니다.\n' + error.message, false); return; }
+  if (CSED && CSED.id === id) csEditOff();
+  offmsg('✅ 상담을 지웠습니다.', true);
+  await loadMonth(); drawOffList(); draw(); drawCsDay();
+}
+$('cnsEdOff').onclick = () => { csEditOff(); offmsg('고치기를 그만두었습니다. 상담은 그대로입니다.', true); };
+$('cnsDel').onclick = () => { if (CSED) csDelete(CSED.id); };
+$('gbody').addEventListener('click', e => {
+  const c = e.target.closest('.ln-cons[data-cns]');
+  if (c && CAN_EDIT) csEditOpen(Number(c.dataset.cns), e);
 });
 
 $('cnsSave').onclick = async () => {
@@ -9324,7 +9390,8 @@ $('cnsSave').onclick = async () => {
   if (!t2) { offmsg('끝 시각을 적어 주세요. (예: 4:30)', false); return; }
   if (toMin(t2) <= toMin(t1)) { offmsg('끝 시각이 시작 시각보다 뒤여야 합니다.', false); return; }
 
-  $('cnsSave').disabled = true; $('cnsSave').textContent = '넣는 중...';
+  const ed = CSED;   // 저장하는 동안 바뀌지 않게 잡아 둔다
+  $('cnsSave').disabled = true; $('cnsSave').textContent = ed ? '고치는 중...' : '넣는 중...';
   try {
     // 그 시간에 다른 일정이 있으면 한 번 묻는다 (2026-12-23)
     const bz = await csBusy(d, th);
@@ -9333,27 +9400,28 @@ $('cnsSave').onclick = async () => {
         && !confirm(dayNo(d) + '일 ' + h12(t1) + '~' + h12(t2) + ' · ' + thName(th) + ' 선생님\n\n'
           + (bz.off ? '이 날은 ' + bz.off + '입니다.\n' : '')
           + (hit.length ? '겹치는 일정이 있습니다.\n' + hit.map(x => '  ' + csTxt(x)).join('\n') + '\n' : '')
-          + '\n그래도 상담을 넣을까요?')) {
-      offmsg('넣지 않았습니다. 다른 시각을 적어 주세요.', false);
+          + '\n그래도 상담을 ' + (ed ? '이 시각으로 고칠까요?' : '넣을까요?'))) {
+      offmsg((ed ? '고치지' : '넣지') + ' 않았습니다. 다른 시각을 적어 주세요.', false);
       return;
     }
-    const { error } = await sb.from('nl_offdays').insert({
-      off_date: d, kind: '상담', therapist_id: th,
-      start_time: t1 + ':00', end_time: t2 + ':00', child_id: cid,
-      meet_type: $('cs_meet').dataset.v || '대면',
-      reason: '평가 상담'
-    });
+    const row = { off_date: d, therapist_id: th, start_time: t1 + ':00', end_time: t2 + ':00',
+                  child_id: cid, meet_type: $('cs_meet').dataset.v || '대면' };
+    const { error } = await rowsOk(ed
+      ? sb.from('nl_offdays').update(row).eq('id', ed.id).eq('kind', '상담').select('id')
+      : sb.from('nl_offdays').insert({ ...row, kind: '상담', reason: '평가 상담' }).select('id'));
     if (error) throw error;
-    offmsg('✅ ' + dayNo(d) + '일 ' + h12(t1) + '~' + h12(t2) + ' 상담을 넣었습니다.', true);
+    const when = Number(d.slice(5,7)) + '월 ' + dayNo(d) + '일 ' + h12(t1) + '~' + h12(t2);
+    if (ed) csEditOff();
+    offmsg(ed ? '✅ ' + csWhen(ed) + ' 상담을 ' + when + '으로 고쳤습니다.' : '✅ ' + when + ' 상담을 넣었습니다.', true);
     $('cs_t1').value = ''; $('cs_t2').value = '';
     await loadMonth(); drawOffList(); draw(); drawCsDay();
   } catch (e) {
     const m = String(e.message || '');
     offmsg(m.includes('duplicate')
       ? '❌ 그 자리에는 이미 상담이 들어 있습니다.'
-      : '❌ 넣지 못했습니다.\n' + m, false);
+      : '❌ ' + (ed ? '고치지' : '넣지') + ' 못했습니다.\n' + m, false);
   } finally {
-    $('cnsSave').disabled = false; $('cnsSave').textContent = '상담 넣기';
+    $('cnsSave').disabled = false; csBtns();
   }
 };
 // 날짜를 바꾸면 그 요일에 맞는 교시로 다시 그린다 (켠 것은 꺼진다)
@@ -9537,12 +9605,13 @@ $('wkSave').onclick = async () => {
 async function drawOffList(){
   const { data } = await sb.from('nl_offdays')
     .select('id, off_date, kind, therapist_id, reason, start_time, end_time, child_id, meet_type')
-    .gte('off_date', mon + '-01').lte('off_date', monEnd(mon))
-    .order('off_date');
+    .gte('off_date', mon + '-01').lte('off_date', OFFTAB === 'cns' ? '2099-12-31' : monEnd(mon))
+    .in('kind', OFFTAB === 'cns' ? ['상담'] : ['공휴일','센터휴무','치료사휴무','시간막음','추가근무'])
+    .order('off_date').order('start_time');
   const KINDOF = { off:['공휴일','센터휴무','치료사휴무'], blk:['시간막음'],
                    cns:['상담'], wk:['추가근무'] };
   const NAMEOF = { off:'이 달 휴무', blk:'이 달 시간 막음',
-                   cns:'이 달 평가 상담', wk:'이 달 나오는 날' };
+                   cns:'평가 상담 (이 달부터)', wk:'이 달 나오는 날' };
   const want = KINDOF[OFFTAB] || KINDOF.off;
   if (OFFTAB === 'blk') { try { bkRelFill(); } catch (e) {} }
   // 위에서 고른 치료사 것만 보인다 (2026-10-06 은정님 — 모든 치료사 것이 섞여 지우기 힘듦)
@@ -9551,8 +9620,10 @@ async function drawOffList(){
   const selEl = $(SELOF[OFFTAB] || 'of_th');
   let pickTh = (selEl && selEl.value) ? Number(selEl.value) : null;
   if (OFFTAB === 'off' && $('of_kind') && $('of_kind').value !== '치료사휴무') pickTh = null;
+  // 평가 상담은 뒤 달까지 · 다른 선생님 것도 아래에 (2026-12-28 — 12월 화면에서 1월 상담이 안 보였다)
+  const isCns = OFFTAB === 'cns';
   const rows = (data || []).filter(o => want.includes(o.kind)
-    && (pickTh == null
+    && (isCns || pickTh == null
         || Number(o.therapist_id) === pickTh
         || (OFFTAB === 'off' && o.therapist_id == null)));
   const pickNm = pickTh != null ? (((THS_ALL && THS_ALL.length) ? THS_ALL : THS).find(t => Number(t.id) === pickTh) || {}).name : '';
@@ -9562,9 +9633,14 @@ async function drawOffList(){
     $('offList').innerHTML = '<div class="offnone">이 달에 넣은 것이 없습니다' + (pickNm ? ' (' + esc(pickNm) + ' 선생님)' : '') + '.</div>';
     return;
   }
-  $('offList').innerHTML = rows.map(o => {
+  const mineRow = o => pickTh == null || Number(o.therapist_id) === pickTh;
+  if (isCns) rows.sort((x, y) => (mineRow(y) ? 1 : 0) - (mineRow(x) ? 1 : 0));   // 고른 선생님 먼저 · 날짜 차례는 그대로
+  const cut = isCns ? rows.findIndex(o => !mineRow(o)) : -1;
+  if (cut >= 0 && tt) tt.textContent = NAMEOF.cns;
+  $('offList').innerHTML = rows.map((o, i) => {
     const th = o.therapist_id ? THS.find(t => t.id === o.therapist_id) : null;
-    return '<span class="offone">' + dayNo(o.off_date) + '일(' + wdOf(o.off_date) + ') '
+    return (i === cut && cut > 0 ? '<div class="offsub">다른 선생님</div>' : '')
+      + '<span class="offone">' + (isCns ? Number(String(o.off_date).slice(5,7)) + '월 ' : '') + dayNo(o.off_date) + '일(' + wdOf(o.off_date) + ') '
       + esc(o.kind === '상담' ? '평가 상담' : o.kind) + (th ? ' · ' + esc(th.name) : '')
       + (o.child_id ? ' · ' + o.child_id + '번 ' + esc(KIDNM[o.child_id] || '') : '')
       + (o.start_time ? ' · ' + h12(String(o.start_time).slice(0,5))
@@ -9573,14 +9649,16 @@ async function drawOffList(){
               : (o.kind === '상담' && o.end_time ? '~' + h12(String(o.end_time).slice(0,5)) : '')) : '')
       + (o.meet_type ? ' · ' + esc(o.meet_type) : '')
       + (o.reason ? ' · ' + esc(o.reason) : '')
+      + (isCns ? '<span class="ed" data-csed="' + o.id + '">고치기</span>' : '')
       + '<span class="del" data-off="' + o.id + '">✕</span></span>';
   }).join('');
+  $('offList').querySelectorAll('[data-csed]').forEach(el => { el.onclick = () => csEditOpen(Number(el.dataset.csed)); });
   $('offList').querySelectorAll('.del').forEach(el => {
     el.onclick = async () => {
-      if (!confirm(OFFTAB === 'cns' ? '이 상담을 지울까요?' : '이 휴무를 지울까요?')) return;
+      if (isCns) { csDelete(Number(el.dataset.off)); return; }
+      if (!confirm('이 휴무를 지울까요?')) return;
       const { error } = await rowsOk(sb.from('nl_offdays').delete().eq('id', Number(el.dataset.off)).select('id'));
       if (error) { offmsg('❌ 지우지 못했습니다.\n' + error.message, false); return; }
-      if (OFFTAB === 'cns') { offmsg('✅ 상담을 지웠습니다.', true); await loadMonth(); drawOffList(); draw(); drawCsDay(); return; }
       offmsg('✅ 지웠습니다. 휴무였던 수업은 예정으로 돌리려면 회기를 눌러 주세요.', true);
       await loadMonth(); drawOffList(); draw();
     };
@@ -11287,7 +11365,7 @@ async function loadMonth(){
   BAL = new Set();
   OFF = new Set(); OFFTXT = {}; BLOCK = new Set(); BLKTXT = {}; CONS = {}; WORKX = {};
   const { data: off } = await sb.from('nl_offdays')
-    .select('off_date, kind, therapist_id, reason, start_time, end_time, child_id, meet_type')
+    .select('id, off_date, kind, therapist_id, reason, start_time, end_time, child_id, meet_type')
     .gte('off_date', mon + '-01').lte('off_date', monEnd(mon));
   (off || []).forEach(o => {
     // 「나오는 날」은 쉬는 날이 아니라 여는 날이다 (2026-09-11)
@@ -11868,6 +11946,7 @@ async function afterLogin(user){
 
   // 권한을 먼저 정한다 (아래에서 걸러낼 때 쓰이므로 순서가 중요)
   CAN_EDIT = (me.id === 8 || me.id === 19 || me.id === 11);   // 관리자·행정·데스크
+  document.body.classList.toggle('canedit', CAN_EDIT);
   try { $('grpBtn').style.display = CAN_EDIT ? '' : 'none'; } catch (e) {}   // 그룹 관리 (2026-10-02)
   MY_TH = IS_TH ? me.id : null;  // 치료사는 자기 것만 (2026-10-22 역할로)
   if (MY_TH) document.body.classList.add('isth');   // 선생님 계정은 상자 대신 맨 위 줄 (2026-10-03)
