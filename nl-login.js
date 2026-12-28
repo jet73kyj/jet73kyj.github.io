@@ -299,6 +299,28 @@
     }))).observe(document.body, { childList: true, subtree: true });
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+
+  // 다 안 적은 날짜 · 없는 날짜가 있으면 저장을 멈춘다 (2026-12-28)
+  //   전에는 말없이 빈칸으로 저장돼, 「1월만」 수업이 마지막 날짜 없이 3월까지 깔렸다 (24번 토요일 2:00)
+  //   저장 단추와 같은 상자 안에 보이는 날짜 칸만 본다 · 빈칸으로 둔 것은 그대로 통과
+  const half = t => {
+    if (!t.value.trim() || t.disabled || !t.offsetParent) return false;
+    const el = t.parentNode.querySelector('input[type=date]');
+    return !!el && !desc.get.call(el);
+  };
+  document.addEventListener('click', ev => {
+    const b = ev.target && ev.target.closest ? ev.target.closest('button, a.btn') : null;
+    if (!b || !/저장|넣기|등록|더하기|만들기|바꾸기/.test(b.textContent || '')) return;
+    let box = b.parentElement;
+    while (box && box !== document.body && !box.querySelector('input.nlDt')) box = box.parentElement;
+    if (!box || box === document.body) return;
+    const t = [...box.querySelectorAll('input.nlDt')].find(half);
+    if (!t) return;
+    ev.preventDefault(); ev.stopImmediatePropagation();
+    t.classList.add('bad');
+    alert('날짜를 다시 확인해 주세요 — 「' + t.value + '」\n\n숫자 8자리로 적어 주세요. 예) 20270130\n날짜가 없으면 칸을 비워 주세요.\n\n아직 저장하지 않았습니다.');
+    try { t.focus(); t.select(); } catch (e) {}
+  }, true);
 })();
 
 /* ☰ 메뉴 · 모든 화면 알림 (2026-10-05 은정님)

@@ -6344,7 +6344,9 @@ $('adSave').onclick = async () => {
     } catch (e) {}
     const _lay = await layNewSchedule(sc.id, sc.from_date);
     admsg(_lay.ok
-      ? '✅ 넣었습니다. 회기 ' + _lay.months.join(' · ') + ' 깔았습니다.'
+      ? '✅ 넣었습니다. ' + (sc.from_date || '') + ' ~ '
+        + (sc.to_date ? sc.to_date + ' 까지입니다.'
+                      : '마지막 날짜 없이 계속 이어집니다. (정한 달까지만이면 수업 「수정」에서 끝내 주세요)')
         + (_stNow && _stNow !== '치료중' ? ' 아동 상태가 「' + _stNow + '」이라 회기가 계속 보이려면 아동 목록에서 「치료중」으로 바꿔 주세요.' : '')
       : '⚠️ 수업은 넣었으나 회기를 다 깔지 못했습니다 (' + _lay.bad.join(', ') + ').\n그 달로 가서 수업 「수정」 → 저장을 한 번 눌러 주세요.', _lay.ok);
     await loadMonth();
