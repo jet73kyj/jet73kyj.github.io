@@ -3661,11 +3661,14 @@ function drawFind(){
   // 달을 읽는 중이면 다 읽고 그린다 — 반쪽 자료로 그리지 않는다 (2026-12-28)
   if (LOADN) {
     FIND_WAIT = true;
+    if (FIND_KEY === mon + '|' + q) return;   // 같은 달 · 같은 아동이면 지금 화면을 그대로 두고 기다린다
     $('findBox').style.display = 'block';
     $('findTitle').textContent = '🔍 "' + q + '" 찾기';
     $('findRows').innerHTML = '<div class="findnone">' + monNo(mon) + '월 시간표를 읽는 중…</div>';
+    FIND_KEY = '';
     return;
   }
+  FIND_KEY = mon + '|' + q;
 
   // 숫자만 넣으면 아동 번호로 찾는다 (2026-09-11 — 시간표 줄을 누르면 번호로 연다)
   const isNo = /^[0-9]+$/.test(q);
@@ -11623,9 +11626,11 @@ async function reloadAfterMk(){
 }
 // 달 읽기는 한 번에 하나씩 · 다 읽은 뒤에만 찾기 창을 그린다 (2026-12-28 은정님)
 //   읽는 도중(0.6초~몇 초)에는 앞 달 자료나 보강이 빠진 자료가 섞여 있어, 같은 아동이 보였다 안 보였다 했다
-let LOADN = 0, LOADQ = Promise.resolve(), FIND_WAIT = false;
+let LOADN = 0, LOADQ = Promise.resolve(), FIND_WAIT = false, FIND_KEY = '';
 async function loadMonth(){
   LOADN++;
+  // 달을 넘겼으면 앞 달 내용을 바로 「읽는 중」으로 바꾼다 (새 달 이름 아래 앞 달 수업이 남지 않게)
+  if ($('findName').value.trim() && FIND_KEY.slice(0, 7) !== String(mon)) { try { drawFind(); } catch (e) {} }
   const p = LOADQ.then(loadMonthRun);
   LOADQ = p.catch(() => {});
   try { return await p; }
