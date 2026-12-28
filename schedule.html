@@ -5488,7 +5488,19 @@ function draw(){
       + '그래서 9-1 같은 회기 번호가 안 나옵니다. '
       + '위 달 고르는 칸에서 회기를 깔아둔 달을 고르세요.';
   } else {
-    $('noSess').style.display = 'none';
+    // 앞날 달이 일부만 깔려 있으면 까닭을 적는다 (2026-12-28 — 3월을 열었는데 새로 넣은 수업만 보이던 것)
+    //   서버(nl_auto_lay)는 밤 10시에 이번 달 · 다음 달 · 다다음 달만 채운다
+    const _td = todayKr(), _has = new Set(SESS.map(x => Number(x.schedule_id)));
+    const _no = ROWS.filter(r => !_has.has(Number(r.id))).length;
+    const _y = Number(mon.slice(0, 4)), _m = Number(mon.slice(5, 7));
+    const _ahead = (_y - Number(_td.slice(0, 4))) * 12 + _m - Number(_td.slice(5, 7));
+    const _part = _ahead > 2 && ROWS.length && _no > ROWS.length * 0.3;
+    $('noSess').style.display = _part ? 'block' : 'none';
+    if (_part) {
+      const _o = _m > 2 ? _m - 2 : _m + 10;
+      $('noSess').innerHTML = '<b>' + _m + '월 시간표는 아직 다 깔리지 않았습니다.</b> 수업 ' + ROWS.length + '개 중 ' + _no
+        + '개가 비어 있습니다. 새로 넣거나 바꾼 수업만 먼저 보이고, 나머지는 ' + _o + '월 1일 밤 10시에 저절로 깔립니다.';
+    }
   }
   drawPrev();
   if (VIEW === 'one')  {
