@@ -1506,7 +1506,7 @@
         <input id="mk_date" type="date">
       </div>
       <div class="mkcol">
-        <label for="mk_slot">시간</label>
+        <label for="mk_slot">시간 <span class="sub2" id="mkSlotDay"></span></label>
         <select id="mk_slot"></select>
       </div>
       <div class="mkcol">
@@ -10615,6 +10615,7 @@ async function pairFreeSlots(thA, thB, childId, baseDate) {
 // 보강 잡기 창의 시간 목록 — 고른 날짜의 요일에 맞춘다 (2026-09-19)
 //   토요일은 점심이 없어 6교시가 1:10이고 11교시로 끝난다
 //   전에는 늘 평일 교시를 보여 주어 토요일에 1:10을 고를 수 없었다
+//   어느 요일 시간인지 칸마다 적는다 — 토요일 목록인데 알아볼 수 없었음 (2026-12-28 은정님)
 function fillMkSlots(){
   const el = $('mk_slot'); if (!el) return;
   const d  = $('mk_date') ? $('mk_date').value : '';
@@ -10622,7 +10623,11 @@ function fillMkSlots(){
   const th = Number($('mk_th') ? $('mk_th').value : 0);
   const cur = el.value;
   el.innerHTML = SLOTS.filter(x => slotOnWd(x, wd))
-    .map(x => '<option value="' + x.no + '">' + slotT(x, th, wd) + '</option>').join('');
+    .map(x => '<option value="' + x.no + '">'
+      + (wd ? wd + ' ' + t12(slotT(x, th, wd))                      // 토 2:00~2:40
+            : slotHm12(x, th) + (satOf(x.no) ? ' (토 ' + h12(satOf(x.no).hm) + ')' : ''))
+      + '</option>').join('');
+  if ($('mkSlotDay')) $('mkSlotDay').textContent = wd ? '(' + wd + '요일 시간)' : '(날짜 먼저)';
   if (cur && el.querySelector('option[value="' + cur + '"]')) el.value = cur;
 }
 if ($('mk_date')) $('mk_date').addEventListener('change', fillMkSlots);
