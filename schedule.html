@@ -6293,7 +6293,11 @@ $('adSave').onclick = async () => {
       .is('nl_therapies.ended_on', null);
     // 끝난 요일줄(끝난날이 새 시작일보다 앞)은 빼고 본다 (2026-11-27)
     const st0 = $('ad_start').value || (mon + '-01');
-    const live = (dup || []).filter(x => (!x.to_month || x.to_month >= mon) && (!x.to_date || x.to_date >= st0));
+    // 새 수업이 끝난 뒤에 시작하는 요일줄도 뺀다 — 기간이 안 겹치면 다른 수업 (2026-12-28 은정님)
+    //   1/23~1/30 수업이 있는데 1/9~1/16 을 넣으면 「이미 있습니다」로 막혔음
+    const en0 = $('ad_end').value || '';
+    const live = (dup || []).filter(x => (!x.to_month || x.to_month >= mon) && (!x.to_date || x.to_date >= st0)
+      && (!en0 || !x.from_date || x.from_date <= en0));
     if (live.length) {
       $('adSave').disabled = false; $('adSave').textContent = '저장';
       const x0 = live[0];
@@ -6301,7 +6305,9 @@ $('adSave').onclick = async () => {
           + '(수업 ' + x0.nl_therapies.id + ' · 요일줄 ' + x0.id + ' · '
           + (TTYPE[x0.nl_therapies.therapy_type_id] || '') + ' · ' + (x0.from_date || '') + '부터'
           + (x0.to_date ? ' ' + x0.to_date + '까지' : '') + ')\n'
-          + '두 번 넣지 않도록 그대로 두었습니다.', false);
+          + '날짜가 겹쳐 넣지 않았습니다.'
+          + (!en0 && x0.from_date && x0.from_date > st0
+              ? ' 「마지막 날짜」를 ' + x0.from_date + ' 전으로 적으면 넣을 수 있습니다.' : ''), false);
       return;
     }
   } catch (e) {}
