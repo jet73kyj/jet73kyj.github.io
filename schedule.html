@@ -2839,7 +2839,7 @@ function placeWait(){
   document.querySelectorAll('#gbody template.wtmp').forEach(m => {
     const td = m.parentElement;
     const lns = Array.from(td.children).filter(e => e.classList && e.classList.contains('ln')
-      && !e.classList.contains('ln-cons') && !e.classList.contains('ln-open') && !e.classList.contains('ln-holi') && !e.classList.contains('ln-block'));
+      && !e.classList.contains('ln-cons') && !e.classList.contains('ln-open') && !e.classList.contains('ln-holi') && !e.classList.contains('ln-block') && !e.classList.contains('ln-abs') && !e.classList.contains('ln-rest'));
     // 그룹 수업이 있는 칸에는 대기 아동을 안 붙인다 (2026-10-09 은정님)
     const isGrp = td.querySelector('.gsub') || Array.from(td.querySelectorAll('[data-sid]')).some(e => {
       const x = SESS.find(v => String(v.id) === String(e.dataset.sid || ''));
@@ -4520,7 +4520,7 @@ function drawWeek(){
     // 「보강 없음」으로 제외한 날은 빈 자리로 둔다 (2026-09-09)
     //   다만 휴무(공휴일·치료사 휴가)는 그대로 그린다.
     //   선생님이 안 나오시는 날이라 빈 자리가 아니기 때문 (2026-09-10)
-    if (s.no_makeup && s.status !== '휴무') return;
+    if (s.no_makeup && s.status !== '휴무' && s.status !== '결석') return;
     if (isAnchor(s)) return;   // 발추 쪼개기 자리표는 칸에 안 그린다 (2026-10-28)
     if (!s.plan_date || !dset.has(s.plan_date)) return;
     if (!thIds.has(Number(s.therapist_id))) return;
