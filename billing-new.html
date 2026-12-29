@@ -5173,5 +5173,19 @@ $('pw').addEventListener('keydown', e => { if (e.key === 'Enter') $('btn').click
   }
 })();
 </script>
+<script>
+(function(){
+  const orig = sbHtml;
+  sbHtml = function(x) {
+    if (x.status === '결석' && x.no_makeup) {
+      const ch = (typeof CHILDREN !== 'undefined' && x.child_id) ? CHILDREN.find(c => c.id === x.child_id) : null;
+      const nm = ch ? (ch.name || '') : '';
+      const d = dayOnly(x.plan_date);
+      return '<span class="sb s' + (Number(x.support_type_id) || 0) + ' off" data-sid="' + x.id + '">' + esc('쉼 · ' + nm + ' (' + d + '일)') + '</span>';
+    }
+    return orig(x);
+  };
+})();
+</script>
 </body>
 </html>
