@@ -13762,5 +13762,32 @@ function bkRelStyle(){
 }
 setTimeout(bkRelStyle, 0);
 </script>
+<script>
+(function(){
+  const origLoad = loadMonth;
+  loadMonth = async function(){
+    const r = await origLoad.apply(this, arguments);
+    try {
+      const { data, error } = await sb.from('nl_sessions')
+        .select('id, child_id, therapist_id, schedule_id, therapy_id, plan_date, start_time, minutes, status, no_makeup, no_makeup_why, makeup_for, support_type_id, run_no, month_key')
+        .eq('status', '결석').eq('no_makeup', true)
+        .gte('plan_date', mon + '-01').lte('plan_date', mon + '-31');
+      if (!error && data && data.length) {
+        const have = new Set(SESS.map(s => String(s.id)));
+        const add = data.filter(s => !have.has(String(s.id)));
+        if (add.length) {
+          const ids = [...new Set(add.map(s => s.child_id))];
+          const { data: kids } = await sb.from('nl_children').select('id, name').in('id', ids);
+          const nm = {};
+          (kids || []).forEach(k => { nm[k.id] = k.name; });
+          add.forEach(s => { s._name = nm[s.child_id] || ''; SESS.push(s); });
+          if (typeof draw === 'function') draw();
+        }
+      }
+    } catch (e) { /* 실패해도 시간표는 그대로 둔다 */ }
+    return r;
+  };
+})();
+</script>
 </body>
 </html>
