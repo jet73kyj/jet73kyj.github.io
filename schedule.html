@@ -5742,7 +5742,7 @@ function drawDay(){
     // 「보강 없음」으로 제외한 날은 빈 자리로 둔다 (2026-09-09)
     //   다만 휴무(공휴일·치료사 휴가)는 그대로 그린다.
     //   선생님이 안 나오시는 날이라 빈 자리가 아니기 때문 (2026-09-10)
-    if (s.no_makeup && s.status !== '휴무') return;
+    if (s.no_makeup && s.status !== '휴무' && s.status !== '결석') return;   // 결석 + 보강 없음은 「쉼」으로 칸에 남긴다 (2026-12-30)
     if (isAnchor(s)) return;   // 발추 쪼개기 자리표는 칸에 안 그린다 (2026-10-28)
     if (isMk(s)) return;
     if (!s.schedule_id || !s.plan_date) return;
@@ -6141,12 +6141,13 @@ function drawDay(){
             const cut = (absLike(x) || x.status === '휴무') ? ' ln-cut' : '';
             const spn = (x.support_type_id && x.support_type_id !== r.support_type_id)
               ? (STYPE[x.support_type_id] || '') : (STYPE[r.support_type_id] || '?');
-            const nm = tmDif(x, r) + bdgTag(r) + spn + ' ' + esc(r._name) + cidTag(r._cid);
+            const restPre = (x.status === '결석' && x.no_makeup) ? '쉼 · ' : '';
+            const nm = restPre + tmDif(x, r) + bdgTag(r) + spn + ' ' + esc(r._name) + cidTag(r._cid);
             const dur = (r.duration && Number(r.duration) !== 40)
                         ? ' <span class="dur">(' + r.duration + ')</span>' : '';
 
             let tail;
-            if (x.status === '쉼') {
+            if (x.status === '쉼' || (x.status === '결석' && x.no_makeup)) {
               tail = '<span class="s">쉼</span>';
             } else if (x.status === '결석' || x.status === '휴무') {
               // 쪼갠 조각은 화살표로 안 그린다 (조각 표시 +10 이 대신함) (2026-09-17)
