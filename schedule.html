@@ -13789,5 +13789,37 @@ setTimeout(bkRelStyle, 0);
   };
 })();
 </script>
+<script>
+(function(){
+  const extra = {};   // 달 키 → 결석 + 보강없음 줄 (서버에서 따로 받아 둔다)
+  const origDrawWeek = drawWeek;
+  drawWeek = function(){
+    const key = mon;
+    if (extra[key] === undefined) {
+      extra[key] = 'loading';
+      sb.from('nl_sessions')
+        .select('id, child_id, therapist_id, schedule_id, therapy_id, plan_date, start_time, minutes, status, no_makeup, no_makeup_why, makeup_for, support_type_id, run_no, month_key')
+        .eq('status', '결석').eq('no_makeup', true)
+        .gte('plan_date', key + '-01').lte('plan_date', key + '-31')
+        .then(async ({ data, error }) => {
+          if (error || !data) { extra[key] = []; return; }
+          const ids = [...new Set(data.map(s => s.child_id))];
+          const { data: kids } = await sb.from('nl_children').select('id, name').in('id', ids);
+          const nm = {};
+          (kids || []).forEach(k => { nm[k.id] = k.name; });
+          data.forEach(s => { s._name = nm[s.child_id] || ''; });
+          extra[key] = data;
+          if (mon === key) drawWeek();
+        })
+        .catch(() => { extra[key] = []; });
+    }
+    if (Array.isArray(extra[key]) && extra[key].length) {
+      const have = new Set(SESS.map(s => String(s.id)));
+      extra[key].forEach(s => { if (!have.has(String(s.id))) SESS.push(s); });
+    }
+    return origDrawWeek.apply(this, arguments);
+  };
+})();
+</script>
 </body>
 </html>
