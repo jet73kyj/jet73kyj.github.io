@@ -2779,7 +2779,7 @@ function grpJoin(list, render){
 }
 function gsubHtml(x){
   const _st = x.support_type_id;
-  const nm0 = bdgTag(x) + (_st ? (STYPE[_st] || '') + ' ' : '') + esc(x._name || '') + cidTag(x.child_id);
+  const nm0 = (x.status === '결석' && x.no_makeup ? '쉼 · ' : '') + bdgTag(x) + (_st ? (STYPE[_st] || '') + ' ' : '') + esc(x._name || '') + cidTag(x.child_id);
   const nm = (absLike(x) || x.status === '휴무') ? '<span class="ln-cut">' + nm0 + '</span>' : nm0;
   return '<div class="gsub" data-sid="' + x.id + '" data-kid="' + esc(x._name || '') + '" data-cid="' + (x.child_id || '') + '">'
     + '<span class="gn">' + nm + '<span class="rno">' + (!x.run_no ? '' : monNo(mon) + '-' + x.run_no) + '</span>'
@@ -4595,13 +4595,13 @@ function drawWeek(){
             // 시간표 보기와 같은 모양으로 그린다 (ln 계열)
             const cls = pieceFilled(x) ? 'ln-abs'
                       : x.status === '완료' ? 'ln-done'
-                      : x.status === '결석' ? 'ln-abs'
+                      : x.status === '결석' ? (x.no_makeup ? 'ln-rest' : 'ln-abs')
                       : x.status === '휴무' ? 'ln-off'
                       : x.status === '쉼'   ? 'ln-rest'
                       : x._isEval ? 'ln-eval'
                       : isMk(x) ? ('ln-mk' + (Number(x.minutes||40)!==40 ? ' splitrun' : '')) : 'ln-plan';
             const _st = x.support_type_id;
-            const nm0 = bdgTag(x) + (_st ? (STYPE[_st] || '') + ' ' : '')
+            const nm0 = (x.status === '결석' && x.no_makeup ? '쉼 · ' : '') + bdgTag(x) + (_st ? (STYPE[_st] || '') + ' ' : '')
                      + esc(x._name || '') + cidTag(x.child_id);
             // 줄긋기는 이름에만 — 조각·회차 표시는 긋지 않는다 (2026-09-17)
             const nm = (absLike(x) || x.status === '휴무') ? '<span class="ln-cut">' + nm0 + '</span>' : nm0;
@@ -5192,13 +5192,13 @@ function drawOne(){
           return '<td class="cell">' + plus2 + grpJoin(foldParts(list), x => {
             const cls = pieceFilled(x) ? 'ln-abs'
                       : x.status === '완료' ? 'ln-done'
-                      : x.status === '결석' ? 'ln-abs'
+                      : x.status === '결석' ? (x.no_makeup ? 'ln-rest' : 'ln-abs')
                       : x.status === '휴무' ? 'ln-off'
                       : x.status === '쉼'   ? 'ln-rest'
                       : x._isEval ? 'ln-eval'
                       : isMk(x) ? ('ln-mk' + (Number(x.minutes||40)!==40 ? ' splitrun' : '')) : 'ln-plan';
             const _st = x.support_type_id;
-            const nm0 = bdgTag(x) + (_st ? (STYPE[_st] || '') + ' ' : '')
+            const nm0 = (x.status === '결석' && x.no_makeup ? '쉼 · ' : '') + bdgTag(x) + (_st ? (STYPE[_st] || '') + ' ' : '')
                      + esc(x._name || '') + cidTag(x.child_id);
             // 줄긋기는 이름에만 — 조각·회차 표시는 긋지 않는다 (2026-09-17)
             const nm = (absLike(x) || x.status === '휴무') ? '<span class="ln-cut">' + nm0 + '</span>' : nm0;
@@ -6134,7 +6134,7 @@ function drawDay(){
             // 완료면 흰 바탕. 아직 안 한 평가는 핑크 (요일별 보기와 같은 규칙)
             const cls = pieceFilled(x) ? 'ln-abs'
                       : x.status === '완료' ? 'ln-done'
-                      : x.status === '결석' ? 'ln-abs'
+                      : x.status === '결석' ? (x.no_makeup ? 'ln-rest' : 'ln-abs')
                       : x.status === '휴무' ? 'ln-off'
                       : x.status === '쉼' ? 'ln-rest'
                       : x._isEval ? 'ln-eval' : 'ln-plan';
