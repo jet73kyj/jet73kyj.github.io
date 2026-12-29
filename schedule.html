@@ -1143,6 +1143,12 @@
 /* 그룹 관리 작은 단추 (2026-10-02) */
 .gbtn{width:auto;margin:0 0 0 4px;padding:2px 10px;font-size:12.5px;border:1px solid #ECE8E3;border-radius:7px;background:#fff;color:#2F2926;cursor:pointer}
 .gbtn:hover{background:#F8F1E8}
+.bdg{display:inline-block;border-radius:4px;padding:0 4px;margin-right:3px;font-size:10.5px;line-height:1.5;vertical-align:1px;font-weight:600}
+.bdg.bj{background:#B5D4F4;color:#042C53}
+.bdg.bi{background:#FAC775;color:#412402}
+#edBdg{display:flex;gap:6px;margin-top:4px}
+#edBdg button{width:auto !important;margin:0 !important;padding:6px 14px;border:1px solid #DDD6CE;border-radius:6px;background:#fff;color:#6E6660;font-size:13px;cursor:pointer}
+#edBdg button.on{border:2px solid #B07A4A;color:#2F2926;font-weight:600}
 .gtag{display:inline-block;background:#EDE7F6;color:#5E35B1;border-radius:4px;padding:0 4px;margin-right:3px;font-size:10.5px;line-height:1.5;vertical-align:1px;font-weight:600}
 
   /* 선생님 계정 — 일정을 잡아야 할 아동 줄 · 상자 숨김 (2026-10-03) */
@@ -1790,6 +1796,14 @@
         <label for="ed_tt">치료 종류</label>
         <select id="ed_tt"></select>
       </div>
+      <div id="edBdgBox" style="display:none;">
+        <label>이름 앞 딱지 <span style="font-weight:400;font-size:11.5px;color:#8a817a;">누르면 바로 저장</span></label>
+        <div id="edBdg">
+          <button type="button" data-bdg="없음">없음</button>
+          <button type="button" data-bdg="전"><span class="bdg bj">전</span>전산화인지</button>
+          <button type="button" data-bdg="인"><span class="bdg bi">인</span>학습인지</button>
+        </div>
+      </div>
       <div>
         <label for="ed_cnt">회기 방식</label>
         <select id="ed_cnt">
@@ -1824,7 +1838,12 @@
         <button id="ed_spGo" class="pbtn ok-btn" style="width:auto !important;margin:0 !important;">이날부터 바꾸기</button>
       </div>
     </div>
+    <div id="edSwapNote" style="display:none;background:#FBF5EE;border:1px solid #F0E4D6;border-left:3px solid #B07A4A;border-radius:8px;padding:9px 12px;margin:10px 0 4px;font-size:13px;line-height:1.7;color:#6B4A2C;">
+      <b>맞바꾸기 켜짐</b> — 다른 수업과 시간이 겹쳐도 저장됩니다.<br>
+      이어서 상대 수업도 옮겨 주세요. 겹침이 모두 없어지면 저절로 꺼집니다.
+    </div>
     <div class="pbtns">
+      <button id="edSwap" type="button" class="pbtn" aria-pressed="false">맞바꾸기</button>
       <button id="edSave" class="pbtn ok-btn">저장</button>
       <button id="edFrom" class="pbtn" style="display:none;">이번 달부터 바꾸기</button>
     </div>
@@ -2081,6 +2100,58 @@ const SAT_SLOT = {
 };
 const SAT_LAST = 11;   // 토요일은 11교시까지만
 function satOf(no){ return SAT_SLOT[no] || null; }
+// 이름 앞 딱지 「전」(전산화인지) · 「인」(학습인지) (2026-12-29 은정님)
+//   치료 종류를 따라 저절로 붙고, 수정 창에서 고르면 그 수업만 바뀐다 (nl_therapies.badge · 빈칸 = 저절로)
+let BDG = {}, BDG_TT = {}, BDG_OK = false;
+async function bdgLoad(tp){
+  const m = {}; (tp || []).forEach(t => { m[t.id] = Number(t.therapy_type_id); });
+  BDG_TT = m;
+  try {
+    const q = await sb.from('nl_therapies').select('id, badge').not('badge', 'is', null);
+    if (q.error) return;            // 못 읽으면 저절로 붙는 딱지만
+    const o = {}; (q.data || []).forEach(t => { o[t.id] = t.badge; });
+    BDG = o; BDG_OK = true;
+  } catch (e) {}
+}
+function bdgAuto(tid){ return BDG_TT[tid] === 3 ? '전' : BDG_TT[tid] === 11 ? '인' : '없음'; }
+function bdgOf(tid){ return BDG[tid] || bdgAuto(tid); }
+function bdgTag(x){
+  if (!x || x._isEval) return '';
+  let tid = x.therapy_id;
+  if (!tid && x.schedule_id) { const r = ROWS_ALL.find(v => v.id === x.schedule_id); tid = r && r.therapy_id; }
+  const v = tid ? bdgOf(tid) : '없음';
+  return v === '전' ? '<span class="bdg bj">전</span>' : v === '인' ? '<span class="bdg bi">인</span>' : '';
+}
+function bdgPaint(){
+  const on = !!(CAN_EDIT && BDG_OK && edRow && edRow.therapy_id);
+  $('edBdgBox').style.display = on ? '' : 'none';
+  if (!on) return;
+  const v = bdgOf(edRow.therapy_id);
+  document.querySelectorAll('#edBdg button').forEach(b => {
+    b.classList.toggle('on', b.dataset.bdg === v);
+    b.setAttribute('aria-pressed', b.dataset.bdg === v ? 'true' : 'false');
+  });
+}
+async function bdgPick(v){
+  if (!edRow || !edRow.therapy_id) return;
+  const row = edRow, tid = row.therapy_id;
+  if (v === bdgOf(tid)) return;
+  const put = (v === bdgAuto(tid)) ? null : v;
+  const bs = document.querySelectorAll('#edBdg button');
+  bs.forEach(b => { b.disabled = true; });
+  try {
+    const q = await sb.from('nl_therapies').update({ badge: put }).eq('id', tid).select('id');
+    if (q.error || !(q.data || []).length) {
+      alert('❌ 딱지를 저장하지 못했습니다.\n\n' + (q.error ? q.error.message : '권한을 확인해 주세요.'));
+      return;
+    }
+    if (put) BDG[tid] = put; else delete BDG[tid];
+    draw();
+    if (edRow === row) edmsg('✅ 딱지를 저장했습니다.', true);
+  } catch (e) { alert('❌ 딱지를 저장하지 못했습니다. 인터넷 연결을 확인해 주세요.'); }
+  finally { bs.forEach(b => { b.disabled = false; }); bdgPaint(); }
+}
+
 // 아동 번호를 이름 뒤에 작게 붙인다
 function cidTag(n){
   if (!n) return '';
@@ -2708,7 +2779,7 @@ function grpJoin(list, render){
 }
 function gsubHtml(x){
   const _st = x.support_type_id;
-  const nm0 = (_st ? (STYPE[_st] || '') + ' ' : '') + esc(x._name || '') + cidTag(x.child_id);
+  const nm0 = bdgTag(x) + (_st ? (STYPE[_st] || '') + ' ' : '') + esc(x._name || '') + cidTag(x.child_id);
   const nm = (absLike(x) || x.status === '휴무') ? '<span class="ln-cut">' + nm0 + '</span>' : nm0;
   return '<div class="gsub" data-sid="' + x.id + '" data-kid="' + esc(x._name || '') + '" data-cid="' + (x.child_id || '') + '">'
     + '<span class="gn">' + nm + '<span class="rno">' + (!x.run_no ? '' : monNo(mon) + '-' + x.run_no) + '</span>'
@@ -4087,7 +4158,7 @@ function drawFind(){
 
     return '<div class="findrow">'
       + '<div class="fr-top">'
-        + '<span class="fr-nm">' + (r._cid ? '[' + r._cid + '] ' : '') + esc(r._name)
+        + '<span class="fr-nm">' + bdgTag(r) + (r._cid ? '[' + r._cid + '] ' : '') + esc(r._name)
           + (bd(KIDBD[r._cid]) ? ' <span class="cbd">' + bd(KIDBD[r._cid]) + '</span>' : '') + '</span>'
         + '<span class="fr-when">' + (_wds.length > 1 ? '' : r.weekday + ' ') + _whenTxt + '</span>'
         + '<span class="fr-th">' + (FTOP[r.support_type_id] || STYPE[r.support_type_id] || '') + ' · '
@@ -4530,7 +4601,7 @@ function drawWeek(){
                       : x._isEval ? 'ln-eval'
                       : isMk(x) ? ('ln-mk' + (Number(x.minutes||40)!==40 ? ' splitrun' : '')) : 'ln-plan';
             const _st = x.support_type_id;
-            const nm0 = (_st ? (STYPE[_st] || '') + ' ' : '')
+            const nm0 = bdgTag(x) + (_st ? (STYPE[_st] || '') + ' ' : '')
                      + esc(x._name || '') + cidTag(x.child_id);
             // 줄긋기는 이름에만 — 조각·회차 표시는 긋지 않는다 (2026-09-17)
             const nm = (absLike(x) || x.status === '휴무') ? '<span class="ln-cut">' + nm0 + '</span>' : nm0;
@@ -4696,8 +4767,8 @@ function drawWeekOld(){
             });
             html += '<span class="chip '+sp+'">'
               + (CAN_EDIT ? '<button class="edbtn" data-ed="'+r.id+'" title="고치기">수정</button>' : '')
-              + '<span class="nm">'+(STYPE[r.support_type_id]||'?')
-              + (r._tt===3 ? '(전산)' : ' ')+esc(r._name)+cidTag(r._cid)+'</span>'+dur
+              + '<span class="nm">'+bdgTag(r)+(STYPE[r.support_type_id]||'?')
+              + ' '+esc(r._name)+cidTag(r._cid)+'</span>'+dur
               + mergeRuns(_rl, _rh, wk5Pairs(r, byScd, d)) + '</span>';
           });
           mks.forEach(x => {
@@ -4710,7 +4781,7 @@ function drawWeekOld(){
             const _st2 = x.support_type_id || (_org ? _org.support_type_id : null);
             const _sp  = _st2 ? (STYPE[_st2] || '') + ' ' : '';
             html += '<span class="chip r-mk">'
-              + '<span class="nm">🔁 '+_sp+esc(x._name||'')+'</span>'
+              + '<span class="nm">🔁 '+bdgTag(x)+_sp+esc(x._name||'')+'</span>'
               + '<div class="run '+mcls+'" data-sid="'+x.id+'">'
               + '<span class="dt">'+dayNo(x.plan_date)+'일'
               + '<b class="no">'+monNo(mon)+'-'+x.run_no+'</b></span>'
@@ -4984,7 +5055,7 @@ function mnChip(x){
   const rs = String(x.memo || '').replace(/^직접 보강 · ?/, '');
   return '<span class="chip r-mk">'
     + '<span class="nm"><span class="mntag">' + (x._isExtra ? '추가' : x._isTrial ? '체험' : x._isEval ? '평가' : '보강') + '</span>'
-    + (STYPE[x.support_type_id] || '') + ' ' + esc(x._name || '') + '</span>'
+    + bdgTag(x) + (STYPE[x.support_type_id] || '') + ' ' + esc(x._name || '') + '</span>'
     + '<div class="run ' + cls + '" data-sid="' + x.id + '">'
     + '<span class="dt">' + dayNo(x.plan_date) + '일'
     + (x._isEval ? '<b class="no">' + (x._isExtra ? '추가' : x._isTrial ? '체험' : '평가') + '</b>'
@@ -5127,7 +5198,7 @@ function drawOne(){
                       : x._isEval ? 'ln-eval'
                       : isMk(x) ? ('ln-mk' + (Number(x.minutes||40)!==40 ? ' splitrun' : '')) : 'ln-plan';
             const _st = x.support_type_id;
-            const nm0 = (_st ? (STYPE[_st] || '') + ' ' : '')
+            const nm0 = bdgTag(x) + (_st ? (STYPE[_st] || '') + ' ' : '')
                      + esc(x._name || '') + cidTag(x.child_id);
             // 줄긋기는 이름에만 — 조각·회차 표시는 긋지 않는다 (2026-09-17)
             const nm = (absLike(x) || x.status === '휴무') ? '<span class="ln-cut">' + nm0 + '</span>' : nm0;
@@ -5204,7 +5275,7 @@ function drawOneOld(){
 
     h += '<div class="oneli ' + cls + '" data-sid="' + x.id + '">'
       +  '<span class="ot">' + hm + '</span>'
-      +  '<span class="on2">' + (sp ? sp + ' ' : '') + esc(nm)
+      +  '<span class="on2">' + bdgTag(x) + (sp ? sp + ' ' : '') + esc(nm)
       +  ((r && r.duration && Number(r.duration) !== 40)
           ? ' <span class="dur">(' + r.duration + ')</span>' : '')
       +  splitTag(x) + minTag(x) + fillTag(x)
@@ -6014,7 +6085,7 @@ function drawDay(){
                 ? ROWS_ALL.find(function(r){ return r.id === x.schedule_id; }) : null;
               const _st = x.support_type_id || (org ? org.support_type_id : null);
               // 보강 줄에도 아동 번호를 붙인다 (정규 줄과 같게. 번호로 찾기도 됨)
-              const nm = (_st ? (STYPE[_st] || '') + ' ' : '')
+              const nm = bdgTag(x) + (_st ? (STYPE[_st] || '') + ' ' : '')
                        + esc(x._name || '') + cidTag(x.child_id);
               const from = (L2.kind === 'mk') ? findSess(x.makeup_for) : null;
               const carry = (L2.kind === 'mk') && from
@@ -6070,7 +6141,7 @@ function drawDay(){
             const cut = (absLike(x) || x.status === '휴무') ? ' ln-cut' : '';
             const spn = (x.support_type_id && x.support_type_id !== r.support_type_id)
               ? (STYPE[x.support_type_id] || '') : (STYPE[r.support_type_id] || '?');
-            const nm = tmDif(x, r) + spn + (r._tt === 3 ? '(전산)' : ' ') + esc(r._name) + cidTag(r._cid);
+            const nm = tmDif(x, r) + bdgTag(r) + spn + ' ' + esc(r._name) + cidTag(r._cid);
             const dur = (r.duration && Number(r.duration) !== 40)
                         ? ' <span class="dur">(' + r.duration + ')</span>' : '';
 
@@ -6125,8 +6196,8 @@ function drawDay(){
             html += '<div class="ln ln-nosess" data-kid="' + esc(r._name || '') + '"'
               + ' data-cid="' + (r._cid || '') + '">'
               + '<span class="d">·</span>'
-              + '<span class="n">' + (STYPE[r.support_type_id] || '?')
-              + (r._tt === 3 ? '(전산)' : ' ') + esc(r._name) + cidTag(r._cid)
+              + '<span class="n">' + bdgTag(r) + (STYPE[r.support_type_id] || '?')
+              + ' ' + esc(r._name) + cidTag(r._cid)
               + ' <span class="nosl">회기 없음</span></span>'
               + (CAN_EDIT ? '<button class="lnedit" data-ed="' + r.id + '" title="고치기">수정</button>' : '')
               + '</div>';
@@ -6241,6 +6312,7 @@ $('gbody').addEventListener('click', async e => {
 
 // ===== 수업 넣기 =====
 function admsg(t, ok){ $('adMsg').textContent=t; $('adMsg').className='out '+(ok?'ok':'err'); }
+document.querySelectorAll('#edBdg button').forEach(b => { b.onclick = () => bdgPick(b.dataset.bdg); });
 function edmsg(t, ok){ $('edMsg').textContent=t; $('edMsg').className='out '+(ok?'ok':'err'); }
 
 let pickKid = null;   // 고른 아동
@@ -6698,6 +6770,7 @@ function openEd(scId){
   const r = ROWS.find(x => x.id === scId) || ROWS_ALL.find(x => x.id === scId);
   if (!r) return;
   edRow = r;
+  bdgPaint();
   // 수업 시작일 (2026-11-09 · 179번) — 서버에서 읽어 채움
   $('ed_start2').value = r.from_date || ''; $('edStartNow').textContent = '';
   $('edStartBox').style.display = CAN_EDIT ? '' : 'none';
@@ -6735,6 +6808,7 @@ function openEd(scId){
         + (_wkTxt ? ' · ' + esc(_wkTxt) : '') + '</div>';
   })();
   $('ed_apply').value = '';
+  swPaint();   // 맞바꾸기 단추 (2026-12-29)
   $('ed_wd').value   = r.weekday;
   $('ed_slot').value = String(nearest(toMin(r.start_time)).no);
   // 교시 시각과 다르면 「직접 시각」에 그대로 보여 준다 (2026-09-09)
@@ -7726,11 +7800,119 @@ $('edSave').onclick = async () => {
   }
 };
 
+// ===== 맞바꾸기 (2026-12-29 은정님) =====
+//   두 아동 시간을 서로 바꿀 때 — 켜면 겹쳐도 저장된다. 저장하는 동안만 서버 겹침 장치를 연다
+//   (nl_swap_set · 2분 뒤 저절로 닫힘 · 대표 · 행정 · 데스크만). 같은 치료실 겹침도 함께
+//   남은 겹침은 화면 맨 위 띠에 보이고, 모두 없어지면 띠와 단추가 저절로 꺼진다
+//   SW = { wds 요일들, from 시작일, kids 바꾸는 아동들 } — 새로고침해도 남게 이 컴퓨터에 적어 둔다
+var SWAP_ON = false, SW = null;
+try { SW = JSON.parse(localStorage.getItem('nl_swap') || 'null'); } catch (e) {}
+if (SW) SWAP_ON = true;
+function swKeep(){
+  try { if (SW) localStorage.setItem('nl_swap', JSON.stringify(SW)); else localStorage.removeItem('nl_swap'); } catch (e) {}
+}
+function swPaint(){
+  const b = $('edSwap');
+  b.setAttribute('aria-pressed', SWAP_ON ? 'true' : 'false');
+  b.textContent = SWAP_ON ? '맞바꾸기 ✓' : '맞바꾸기';
+  b.style.cssText = !CAN_EDIT ? 'display:none' : SWAP_ON ? 'background:#B07A4A !important;color:#fff !important;border-color:#B07A4A !important;' : '';
+  $('edSwapNote').style.display = SWAP_ON ? 'block' : 'none';
+}
+// 그 요일에 바꾸는 아동들과 얽힌 겹침 (요일줄끼리) — 못 읽으면 null
+async function swLeft(){
+  const { data: sc, error } = await sb.from('nl_therapy_schedules')
+    .select('id, therapy_id, weekday, start_time, duration, therapist_id, from_date, to_date, week1, week2, week3, week4')
+    .in('weekday', SW.wds).or('to_date.is.null,to_date.gte.' + SW.from);
+  if (error || !sc) return null;
+  const { data: tp, error: e2 } = await sb.from('nl_therapies')
+    .select('id, child_id, group_id, ended_on').in('id', [...new Set(sc.map(x => x.therapy_id))]);
+  if (e2 || !tp) return null;
+  const T = {}; tp.forEach(x => T[x.id] = x);
+  const live = sc.filter(x => T[x.therapy_id] && x.start_time
+    && !(T[x.therapy_id].ended_on && String(T[x.therapy_id].ended_on) < SW.from));
+  const out = [];
+  for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) {
+    const a = live[i], b = live[j], ta = T[a.therapy_id], tb = T[b.therapy_id];
+    if (a.therapy_id === b.therapy_id || a.weekday !== b.weekday) continue;
+    if (ta.group_id && ta.group_id === tb.group_id) continue;
+    const kid = ta.child_id === tb.child_id;
+    if (!kid && a.therapist_id !== b.therapist_id) continue;
+    const s0 = toMin(a.start_time), s1 = toMin(b.start_time);
+    if (!(s0 < s1 + (Number(b.duration) || 40) && s1 < s0 + (Number(a.duration) || 40))) continue;
+    if (String(a.from_date || '0') > String(b.to_date || '9') || String(b.from_date || '0') > String(a.to_date || '9')) continue;
+    if (![1, 2, 3, 4].some(w => a['week' + w] !== false && b['week' + w] !== false)) continue;
+    out.push({ wd: a.weekday, a: ta.child_id, b: tb.child_id, hm: String(s0 > s1 ? a.start_time : b.start_time).slice(0, 5), kid, th: a.therapist_id });
+  }
+  // 바꾸는 아동에서 이어지는 겹침만 (예전부터 있던 남의 겹침은 뺀다)
+  const set = new Set(SW.kids.map(Number));
+  for (let more = true; more;) {
+    more = false;
+    out.forEach(r => { if (set.has(Number(r.a)) !== set.has(Number(r.b))) { set.add(Number(r.a)); set.add(Number(r.b)); more = true; } });
+  }
+  return { rows: out.filter(r => set.has(Number(r.a))), kids: [...set] };
+}
+function swBar(rows){
+  let bar = $('swBar');
+  if (!rows || !rows.length) { if (bar) bar.remove(); return; }
+  if (!bar) {
+    bar = document.createElement('div'); bar.id = 'swBar';
+    bar.style.cssText = 'position:sticky;top:0;z-index:60;background:#FBF5EE;border:1px solid #F0E4D6;border-left:4px solid #B07A4A;'
+      + 'padding:9px 14px;font-size:13.5px;line-height:1.7;color:#6B4A2C;';
+    document.body.insertBefore(bar, document.body.firstChild);
+  }
+  bar.innerHTML = '<b>맞바꾸는 중</b> — ' + esc(SW.from) + '부터 · 아직 겹치는 수업 ' + rows.length + '건<br>'
+    + rows.map(r => '· ' + esc(r.wd) + ' ' + esc(h12(r.hm)) + ' ' + (r.kid ? esc(kidLbl(r.a)) + ' 두 수업'
+        : esc(kidLbl(r.a)) + ' ↔ ' + esc(kidLbl(r.b)) + ' (' + esc(thName(r.th)) + ' 선생님)')).join('<br>');
+}
+// 저장한 뒤 · 화면을 열 때 — 남은 겹침을 다시 센다
+async function swCheck(say){
+  if (!SW) return;
+  let r = null;
+  try { r = await swLeft(); } catch (e) {}
+  if (!r) return;   // 못 읽으면 켜진 채로 둔다
+  if (r.rows.length) {
+    SW.kids = r.kids; SW.seen = true; swKeep(); swBar(r.rows);
+    if (say) alert('저장했습니다. 아직 겹치는 수업이 ' + r.rows.length + '건 있습니다.\n\n상대 수업도 옮겨 주세요. (화면 맨 위에 남은 겹침이 보입니다)');
+  } else {
+    const was = SW.seen;
+    SW = null; SWAP_ON = false; swKeep(); swBar(null); swPaint();
+    if (was && say) alert('✅ 맞바꾸기가 끝났습니다. 겹치는 수업이 없습니다.');
+  }
+}
+$('edSwap').onclick = () => {
+  if (SWAP_ON && SW && SW.seen) {
+    alert('아직 겹치는 수업이 있어 끌 수 없습니다.\n화면 맨 위에 보이는 수업을 옮기면 저절로 꺼집니다.');
+    return;
+  }
+  SWAP_ON = !SWAP_ON;
+  if (!SWAP_ON) { SW = null; swKeep(); }
+  swPaint();
+};
+{
+  const save0 = $('edSave').onclick;
+  $('edSave').onclick = async () => {
+    if (!SWAP_ON || !edRow) return save0();
+    const cid = Number(edRow._cid), wd = $('ed_wd').value, from = edFromDay($('ed_apply').value);
+    let r;
+    try { r = await sb.rpc('nl_swap_set', { p_on: true }); } catch (e) { r = { error: { message: '서버에 닿지 못했습니다' } }; }
+    if (r.error) { alert('❌ 맞바꾸기를 켜지 못해 저장하지 않았습니다.\n\n' + r.error.message); return; }
+    try { await save0(); }
+    finally { try { await sb.rpc('nl_swap_set', { p_on: false }); } catch (e) {} }
+    if (!SW) SW = { wds: [], from, kids: [], seen: false };
+    if (!SW.wds.includes(wd)) SW.wds.push(wd);
+    if (!SW.kids.includes(cid)) SW.kids.push(cid);
+    if (from < SW.from) SW.from = from;
+    swKeep();
+    await swCheck(true);
+  };
+}
+
 // ===== 바꾸기 전 겹침 미리 보기 (2026-11-23 · 186번) =====
 //   서버(trg_g_sched_ovl)가 막을 겹침을 저장 전에 찾아, 언제부터 · 어느 아동 수업과 겹치는지 알려 준다
 //   같은 선생님 또는 같은 아동 · 같은 요일 · 시간 걸침 · 변경 시작일 뒤에도 살아 있는 줄 · 주차 하나라도 같음
 //   같은 수업 · 같은 그룹반은 뺀다. 읽지 못하면 그냥 넘어간다 (서버가 한 번 더 막음)
 async function edOvlPre(nw, hm, du, th, fromD){
+  if (SWAP_ON) return '';   // 맞바꾸기를 켰으면 겹쳐도 저장 (2026-12-29)
   try {
     const { data: sc, error } = await sb.from('nl_therapy_schedules')
       .select('id, therapy_id, weekday, start_time, duration, therapist_id, from_date, to_date, week1, week2, week3, week4')
@@ -12273,6 +12455,7 @@ async function afterLogin(user){
   const { data: kids } = await allRows('nl_children', 'id, name, birth, status');
 
   const tpMap={}; (tp||[]).forEach(x=>tpMap[x.id]=x);
+  await bdgLoad(tp);
   const kdMap={}; (kids||[]).forEach(x=>kdMap[x.id]=x);
   KIDNM = {}; KIDBD = {}; (kids||[]).forEach(x=>{ KIDNM[x.id] = x.name; KIDBD[x.id] = x.birth; });
   ROWS = (sc||[]).map(r=>{
@@ -12394,6 +12577,8 @@ async function afterLogin(user){
     else { mon = save; $('mon').value = save; await loadMonth(); }
   }
 
+  $('edSwap').style.display = CAN_EDIT ? '' : 'none';
+  if (CAN_EDIT) swCheck(false); else { SW = null; SWAP_ON = false; }   // 맞바꾸다 만 것이 있으면 맨 위에 다시 보인다 (2026-12-29)
   const nm = WDS[new Date().getDay()];
   wd = (nm==='일') ? '월' : nm;
   // 지난번에 보던 요일이 있으면 그 요일로
@@ -13371,6 +13556,7 @@ async function ovlNotice(cid){
   if (!cid) return;
   await skipNotice(cid);   // 보강 자리라 정규 수업을 넣지 못한 날 — 꼭 알림 (2026-10-19)
   await dev4Notice(cid);   // 발달재활 한 달 4회가 안 되는 달 — 알림 (2026-11-17)
+  if (SWAP_ON) return;     // 맞바꾸는 중 겹침은 swCheck 가 알려 준다 (2026-12-29)
   try {
     const today = todayKr();
     const y = Number(today.slice(0, 4)), m = Number(today.slice(5, 7));
@@ -13430,6 +13616,7 @@ async function reloadRowsAll(){
   if (!tp || !kids) return false;   // 하나라도 못 읽으면 지금 목록 그대로 (화면이 비지 않게)
 
   const tpMap={}; (tp||[]).forEach(x=>tpMap[x.id]=x);
+  await bdgLoad(tp);
   const kdMap={}; (kids||[]).forEach(x=>kdMap[x.id]=x);
   KIDNM = {}; KIDBD = {}; (kids||[]).forEach(x=>{ KIDNM[x.id] = x.name; KIDBD[x.id] = x.birth; });
   ROWS = (sc||[]).map(r=>{
