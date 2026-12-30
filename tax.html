@@ -764,7 +764,7 @@ function drawRows(list){
   $('f_rows').innerHTML = (list && list.length ? list : [{item:'',amount:''}])
     .map((r, i) =>
       '<div class="rowline">'
-      + '<input class="r_item" value="' + esc(r.item || '') + '" placeholder="예: 기본 급여">'
+      + '<input class="r_item" lang="ko" value="' + esc(r.item || '') + '" placeholder="예: 기본 급여">'
       + '<input class="r_amt" type="text" inputmode="numeric" value="'
       + (r.amount ? Number(r.amount).toLocaleString('ko-KR') : '') + '" placeholder="금액">'
       + '<button class="del" data-i="' + i + '">✕</button>'
@@ -1353,7 +1353,7 @@ function bindSlip(kind){
   $('addRow').onclick = () => {
     const div = document.createElement('div');
     div.className = 'rowline';
-    div.innerHTML = '<input class="r_item" placeholder="예: 수당">'
+    div.innerHTML = '<input class="r_item" lang="ko" placeholder="예: 수당">'
       + '<input class="r_amt" type="text" inputmode="numeric" placeholder="금액">'
       + '<button class="del">✕</button>';
     div.querySelector('.del').onclick = () => { div.remove(); slipMarkDirty(); };
