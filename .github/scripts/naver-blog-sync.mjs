@@ -18,7 +18,8 @@ const items = [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)].slice(0, 30).map(m 
   return { title: pick('title'), url: pick('link').split('?')[0], pub: pick('pubDate'), desc };
 }).filter(x => x.title && x.url);
 
-const H = { apikey: KEY, Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/json' };
+// 새 형식 키(sb_secret_…)는 apikey 머리글만 쓴다 (Bearer 로 보내면 거절될 수 있음)
+const H = KEY.startsWith('eyJ') ? { apikey: KEY, Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/json' } : { apikey: KEY, 'Content-Type': 'application/json' };
 const have = await (await fetch(`${SB_URL}/rest/v1/nl_news?select=url&kind=eq.블로그`, { headers: H })).json();
 if (!Array.isArray(have)) { console.error('기존 글 조회 실패', have); process.exit(1); }
 const seen = new Set(have.map(x => (x.url || '').split('?')[0]));
