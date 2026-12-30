@@ -4304,8 +4304,10 @@ async function clearSavedCnt(cid, st) {
     if (prow && prow.memo && /\[(요일줄)?회기[0-9:,]+\]/.test(prow.memo)) {
       const m2 = String(prow.memo).replace(/\s*\[회기[0-9,]+\]/g, '')
         .replace(/\s*\[요일줄회기[0-9:,]+\]/g, '').trim();
-      const { error: eC } = await sb.from('nl_payments').update({ memo: m2 }).eq('id', prow.id);
+      // 줄 수를 돌려받아 확인한다 (2026-12-30 · 0줄이면 옛 회기 표시가 그대로 남는다)
+      const { data: eCd, error: eC } = await sb.from('nl_payments').update({ memo: m2 }).eq('id', prow.id).select('id');
       if (eC) throw eC;
+      if (!eCd || !eCd.length) throw new Error('저장된 납부 줄을 찾지 못했습니다.');
     }
   } catch (e) {
     alert('⚠ 저장된 회기 표시를 지우지 못했습니다.\n' + (e.message || e) + '\n\n회기 칸이 옛 숫자로 보일 수 있습니다. 새로고침(F5) 뒤 확인해 주세요.');
