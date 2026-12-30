@@ -5114,7 +5114,7 @@ function drawOne(){
     // 「보강 없음」으로 제외한 날은 빈 자리로 둔다 (2026-09-09)
     //   다만 휴무(공휴일·치료사 휴가)는 그대로 그린다.
     //   선생님이 안 나오시는 날이라 빈 자리가 아니기 때문 (2026-09-10)
-    if (s.no_makeup && s.status !== '휴무') return;
+    if (s.no_makeup && s.status !== '휴무' && s.status !== '결석') return;   // 결석 + 보강 없음은 「쉼」으로 남긴다 (하루 보기 · 2026-12-30)
     if (isAnchor(s)) return;   // 발추 쪼개기 자리표는 칸에 안 그린다 (2026-10-28)
     if (s.plan_date !== oneDate) return;
     if (!thIds.has(Number(s.therapist_id))) return;
