@@ -3518,8 +3518,8 @@ function fBtn(x, mkOf, PARTS, HOSTADD){
   // 작은 글 — 상태 + 보강 정보
   const ps = PARTS[x.id] || [], mk = mkOf[x.id];
   const psum = ps.reduce(function(t, v){ return pCount(v) ? t + Number(v.minutes || 0) : t; }, 0);
-  // 「보강 없음」 = 납부 계산에서 등록하지 않은 날 — 결석이 아니므로 「등록 안함」 (2026-10-07 은정님)
-  const word = x.no_makeup ? '등록 안함'
+  // 「보강 없음」 = 납부 계산에서 등록하지 않은 날 — 찾기 창에서도 칸과 같게 「쉼」으로 보인다 (2026-12-30 은정님 · 처음은 2026-10-07 「등록 안함」)
+  const word = x.no_makeup ? '쉼'
              : ({ '예정':'예정', '완료':'완료', '결석':'결석' }[x.status] || '');
   let info = '';
   if (ps.length) {
