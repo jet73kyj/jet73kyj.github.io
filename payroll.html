@@ -607,6 +607,17 @@ const INS = {
   accident: { emp:0,       own:0.0153 }
 };
 const TAX = 0.033;
+let TAXR = [];   // 선생님별 원천징수율 줄 (nl_pay_tax_rates · 2026-12-30)
+// 그 선생님 · 그 달의 원천징수율(%) — 그 달 이전 가장 늦은 줄, 없으면 기본 3.3
+function taxPctOf(thId, mk){
+  let best = null;
+  TAXR.forEach(x => {
+    if (Number(x.therapist_id) !== Number(thId)) return;
+    if (String(x.from_month) > String(mk)) return;
+    if (!best || String(x.from_month) > String(best.from_month)) best = x;
+  });
+  return best ? Number(best.rate_pct) : 3.3;
+}
 const STYPE = {1:'센',2:'발',3:'치',4:'치',5:'방',6:'방치',7:'방치',8:'발추',9:'평가',10:'체험',11:'추가'};
 
 let RATES_ALL = [];   // 단가 기록 전부 (여러 시점)
@@ -683,6 +694,11 @@ async function loadAreaRates(){
   AREA_RATES = a.data || [];
   TH_AREAS = {};
   (b.data || []).forEach(x => { (TH_AREAS[x.therapist_id] = TH_AREAS[x.therapist_id] || []).push(Number(x.therapy_type_id)); });
+  // 선생님별 원천징수율 (2026-12-30 대표 정함) — 적힌 것이 없으면 기본 3.3%
+  try {
+    const t = await sb.from('nl_pay_tax_rates').select('therapist_id, from_month, rate_pct');
+    TAXR = t.data || [];
+  } catch (e) { TAXR = []; }
 }
 let RATES = {};   // 치료사 번호 -> 단가
 
@@ -1021,7 +1037,9 @@ function calc(){
 
   const total  = tfee + efee;
   const taxBase= Math.max(0, total - wage - empShare);
-  const tax    = Math.round(taxBase * TAX);   // 엑셀과 같게 반올림 (16,747.5 → 16,748)
+  const taxPct  = taxPctOf(thId, mon);         // 선생님 · 달마다 (기본 3.3)
+  const taxRate = taxPct === 3.3 ? TAX : taxPct / 100;   // 3.3%는 기존 값을 그대로 쓴다
+  const tax    = Math.round(taxBase * taxRate);   // 엑셀과 같게 반올림 (16,747.5 → 16,748)
   const netFee = taxBase - tax;
   const net    = netFee + fuel;
 
@@ -1039,7 +1057,7 @@ function calc(){
             + line('사업주 부담분', '(' + won(empShare) + ')', 'minus')
             : line('4대보험', '미가입', 'minus'))
     + line('과세대상액', won(taxBase), 'sum')
-    + line('원천징수 3.3%', '(' + won(tax) + ')', 'minus')
+    + line('원천징수 ' + taxPct + '%', '(' + won(tax) + ')', 'minus')
     + line('실 지급액 <span class="small">(수수료)</span>', won(netFee) + ' 원', 'final');
 
   // 주유 · 교통비 — 평가처럼 따로 한 묶음 (비과세 · 별도 이체 · 2026-10-03 은정님)
@@ -1083,7 +1101,7 @@ function calc(){
       + '위탁계약 「치료 영역」을 확인하거나 시간표 담당을 확인해 주세요.';
   }
   PAYSUM = { total: total, net: net, wage: wage, wkShare: wkShare, empShare: empShare, taxBase: taxBase,
-             tax: tax, netFee: netFee, fuel: fuel, fuelName: r.fuel_name || '주유비', insured: !!wage };
+             tax: tax, taxPct: taxPct, netFee: netFee, fuel: fuel, fuelName: r.fuel_name || '주유비', insured: !!wage };
   try {
     const _t = THS.find(x => x.id === thId);
     $('pdTitle').textContent = mon.slice(0, 4) + '년 ' + monNo(mon) + '월 업무위탁 수수료 내역서';
@@ -1899,11 +1917,13 @@ async function buildSum(){
   const sids = (sal.data || []).map(x => x.staff_id);
   let SNM = {};
   if (sids.length) {
-    const { data: nm, error: nme } = await sb.from('nl_therapists').select('id, name, left_on').in('id', sids);
+    const { data: nm, error: nme } = await sb.from('nl_therapists').select('id, name, left_on, pay_list_until').in('id', sids);
     if (nme) { box.innerHTML = '<div class="ctwarn">직원 이름을 불러오지 못했습니다. ' + esc(nme.message) + '</div>'; return; }
-    const LEFT = {}; (nm || []).forEach(x => { SNM[x.id] = x.name; LEFT[x.id] = x.left_on; });
+    const LEFT = {}, UNTIL = {}; (nm || []).forEach(x => { SNM[x.id] = x.name; LEFT[x.id] = x.left_on; UNTIL[x.id] = x.pay_list_until; });
     // 퇴사일이 그 달 1일보다 앞이면 지난달 금액을 가져오지 않음 (그 달에 저장한 줄은 그대로)
     sal.data = sal.data.filter(x => x.month_key === mon || !LEFT[x.staff_id] || LEFT[x.staff_id] >= mon + '-01');
+    // 명단 마지막 달이 정해진 직원은 그 달까지만 명단에 든다 (2026-12-30 대표 정함 · 잔여 급여 지급 완료 뒤 제외)
+    sal.data = sal.data.filter(x => !UNTIL[x.staff_id] || mon <= UNTIL[x.staff_id]);
   }
   const carryTag = x => x.month_key === mon ? '' : monNo(x.month_key) + '월 금액 그대로';
   const exs = (ex.data || []).filter(x => !x.to_month || x.to_month >= mon);
@@ -1930,9 +1950,10 @@ async function buildSum(){
     const net = (x.base_pay || 0) - (x.pension || 0) - (x.health || 0) - (x.care || 0) - (x.employ || 0) - (x.income_tax || 0) - (x.local_tax || 0);
     SUMROWS.push({ id: x.staff_id, who: x.staff_id + '번 ' + (SNM[x.staff_id] || ''), bank: (PV[x.staff_id] || {}).bank || '', acc: (PV[x.staff_id] || {}).account_no || '', wageNet: net, netFee: 0, fuel: 0, emp: true, carry: carryTag(x) });
   });
+  // 이름 옆에 그 달 적용 원천징수율을 적는다 (2026-12-30 대표 정함 · 12월분부터 선생님별)
   TAXROWS = rows.map(r => r.insured
-      ? { name: r.name, np: r.wage, tf: r.taxBase, note: '근로 + 프리랜서 (비영리 = 4대보험 신고금액 · 면세 = 과세대상액)' }
-      : { name: r.name, np: r.taxBase, tf: 0, note: '프리랜서 3.3% (비영리 = 과세대상액)' });
+      ? { name: r.name + ' · 원천 ' + r.taxPct + '%', np: r.wage, tf: r.taxBase, note: '근로 + 프리랜서 (비영리 = 4대보험 신고금액 · 면세 = 과세대상액)' }
+      : { name: r.name + ' · 원천 ' + r.taxPct + '%', np: r.taxBase, tf: 0, note: '프리랜서 ' + r.taxPct + '% (비영리 = 과세대상액)' });
   (sal.data || []).forEach(x => TAXROWS.push({ name: SNM[x.staff_id] || (x.staff_id + '번'), np: x.base_pay || 0, tf: 0, note: '급여명세서 근로자 (비영리 = 기본급)' + (carryTag(x) ? ' (' + carryTag(x) + ')' : '') }));
   exs.forEach(x => TAXROWS.push({ name: x.name, np: x.nonprofit || 0, tf: x.taxfree || 0, note: '추가 줄' + (x.to_month ? ' · ' + x.to_month + '까지' : '') + (x.memo ? ' · ' + x.memo : '') }));
   drawSum();
