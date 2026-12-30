@@ -3366,7 +3366,12 @@ async function pvFlush(){
   for (let i = 0; i < rows.length; i += 200) {
     const part = rows.slice(i, i + 200);
     const { data, error } = await sb.from('nl_pay_preview').upsert(part, { onConflict: 'child_id,month_key' }).select('child_id');
-    if (error) { console.warn('예정 미리보기 저장 못 함', error.message); return; }
+    if (error) {
+      console.warn('예정 미리보기 저장 못 함', error.message);
+      // 직원이 알 수 있게 화면에 보인다 (2026-12-30 · 실패하면 학부모 화면에 옛 예정 금액이 보일 수 있음)
+      if ($('msg2')) show($('msg2'), '⚠️ 학부모용 예정 금액을 저장하지 못했습니다. 학부모 화면에 옛 금액이 보일 수 있으니 이 달 납부 계산을 다시 열어 주세요.\n' + error.message, false);
+      return;
+    }
     (data || []).forEach(r => { PVSENT[r.child_id] = JSON.stringify(PVNOW[r.child_id] || []); });
   }
 }
