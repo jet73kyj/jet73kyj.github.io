@@ -1,0 +1,19 @@
+name: 퇴사 선생님 남은 보강 알림
+on:
+  schedule:
+    - cron: '0 1 * * *'   # 한국 오전 10시
+  workflow_dispatch: {}
+permissions:
+  contents: read
+jobs:
+  alert:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: 퇴사 뒤 남은 보강 확인
+        env:
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: node .github/scripts/leave-makeup-alert.mjs
