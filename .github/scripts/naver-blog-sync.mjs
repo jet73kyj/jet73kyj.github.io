@@ -19,7 +19,21 @@ const items = [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)].slice(0, 30).map(m 
 }).filter(x => x.title && x.url);
 
 // 새 형식 키(sb_secret_…)는 apikey 머리글만 쓴다 (Bearer 로 보내면 거절될 수 있음)
+const MODE = process.env.MODE || 'sync';
 const H = KEY.startsWith('eyJ') ? { apikey: KEY, Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/json' } : { apikey: KEY, 'Content-Type': 'application/json' };
+
+// 정리 모드 (2026-12-30 은정님): 자동으로 들어온 블로그 글 중 올린 날이 2개월 넘은 것만 지운다
+//   조건 — kind 블로그 · staff_id 없음(자동 등록) · from_date 가 2개월 전보다 오래됨. 직원이 직접 쓴 글은 안 건드림
+if (MODE === 'cleanup') {
+  const d = new Date(); d.setMonth(d.getMonth() - 2);
+  const cut = d.toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });
+  const r = await fetch(`${SB_URL}/rest/v1/nl_news?kind=eq.블로그&staff_id=is.null&from_date=lt.${cut}`,
+    { method: 'DELETE', headers: { ...H, Prefer: 'return=representation' } });
+  const gone = await r.json();
+  if (!r.ok || !Array.isArray(gone)) { console.error('지우기 실패', r.status, JSON.stringify(gone)); process.exit(1); }
+  console.log(`기준일 ${cut} 이전 자동 등록 글 ${gone.length}개를 지웠습니다.`);
+  process.exit(0);
+}
 const have = await (await fetch(`${SB_URL}/rest/v1/nl_news?select=url&kind=eq.블로그`, { headers: H })).json();
 if (!Array.isArray(have)) { console.error('기존 글 조회 실패', have); process.exit(1); }
 const seen = new Set(have.map(x => (x.url || '').split('?')[0]));

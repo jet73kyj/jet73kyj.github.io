@@ -2,7 +2,15 @@ name: 네이버 블로그 → 소식 자동 등록
 on:
   schedule:
     - cron: '0 1 * * *'   # 한국 오전 10시
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: '실행 방식 (sync = 새 글 등록 · cleanup = 2개월 넘은 자동 등록 글 지우기)'
+        type: choice
+        options:
+          - sync
+          - cleanup
+        default: sync
 permissions:
   contents: read
 jobs:
@@ -13,7 +21,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - name: 새 블로그 글 가져오기
+      - name: 실행
         env:
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          MODE: ${{ github.event.inputs.mode || 'sync' }}
         run: node .github/scripts/naver-blog-sync.mjs
