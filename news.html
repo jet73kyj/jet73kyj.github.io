@@ -250,11 +250,21 @@ function canEdit() {
   return ME && [8, 19, 10].indexOf(Number(ME.id)) >= 0;
 }
 
+// 2개월 지난 글은 기본으로 접는다 (2026-12-30 은정님 · 지우지 않고 화면에서만 접음 · 고정 글은 항상 보임)
+let OLD_SHOW = false;
 function draw() {
   const td = today();
-  const list = ROWS.filter(r => kFilter === '전체' || r.kind === kFilter);
+  const cut = (function(){ const d = new Date(); d.setMonth(d.getMonth() - 2);
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })();
+  const isOld = r => !r.pinned && !!r.from_date && r.from_date < cut;
+  const byKind = ROWS.filter(r => kFilter === '전체' || r.kind === kFilter);
+  const oldN = byKind.filter(isOld).length;
+  const list = byKind.filter(r => OLD_SHOW || !isOld(r));
+  const oldBar = oldN ? '<div class="oldbar"><button id="oldBtn" type="button">2개월 지난 글 ' + oldN + '개 '
+    + (OLD_SHOW ? '숨기기' : '보기') + '</button></div>' : '';
   if (!list.length) {
-    $('rows').innerHTML = '<div class="none">아직 올라온 소식이 없습니다.</div>';
+    $('rows').innerHTML = '<div class="none">아직 올라온 소식이 없습니다.</div>' + oldBar;
+    const ob0 = $('rows').querySelector('#oldBtn'); if (ob0) ob0.onclick = () => { OLD_SHOW = !OLD_SHOW; draw(); };
     return;
   }
   $('rows').innerHTML = list.map(r => {
@@ -290,7 +300,8 @@ function draw() {
             + '<span class="ar">›</span></a>'
           : '')
       + '</div>';
-  }).join('');
+  }).join('') + oldBar;
+  const ob = $('rows').querySelector('#oldBtn'); if (ob) ob.onclick = () => { OLD_SHOW = !OLD_SHOW; draw(); };
 
   $('rows').querySelectorAll('[data-ed]').forEach(el => {
     el.onclick = () => openEdit(Number(el.dataset.ed));
