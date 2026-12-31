@@ -671,15 +671,17 @@ async function drawEmo(){
   });
   const runs = ms => { const a = [...ms].sort((p, q) => p - q), out = []; a.forEach(m => { const l = out[out.length - 1]; if (l && m === l[1] + 1) l[1] = m; else out.push([m, m]); }); return out; };
   const rg = r => r[0] === r[1] ? r[0] + '월' : r[0] + '~' + r[1] + '월';
-  const thText = id => {
+  // 줄 목록 [{n: 이름, p: 기간, miss: 확인 필요}] — 선생님마다 한 줄 (2026-12-31)
+  const thLines = id => {
     const t = TH[id] || {}, names = Object.keys(t);
     const parts = names.map(n => ({ n, rs: runs(t[n]) })).sort((p, q) => p.rs[0][0] - q.rs[0][0]);
-    let txt = parts.map(p => p.n + ' (' + p.rs.map(rg).join(', ') + ')').join(' → ');
+    const out = parts.map(p => ({ n: p.n, p: p.rs.map(rg).join(', '), miss: false }));
     const c = CON[id], first = parts.length ? Math.min(...parts.map(p => p.rs[0][0])) : 13;
     const cf = c && c.con_from && c.con_from.slice(0, 4) === String(y) ? Number(c.con_from.slice(5, 7)) : (c && c.con_from ? 1 : null);
-    if (cf != null && cf < first) txt += (txt ? ' · ' : '') + rg([cf, Math.min(first - 1, 12)]) + ' 확인 필요';
-    return txt;
+    if (cf != null && cf < first) out.unshift({ n: '확인 필요', p: rg([cf, Math.min(first - 1, 12)]), miss: true });
+    return out;
   };
+  const thText = id => thLines(id).map(l => l.n + ' (' + l.p + ')').join(' → ');
   const conText = id => { const c = CON[id]; if (!c) return ''; const f = d => d ? String(d).replace(/-/g, '.') : ''; return f(c.con_from) + ' ~ ' + f(c.con_to); };
   const ss = {};
   sr.data.forEach(s => { if (s.minutes != null && s.minutes < 40) return; const o = ss[s.child_id] = ss[s.child_id] || { n: 0, f: s.plan_date, l: s.plan_date }; o.n++; if (s.plan_date < o.f) o.f = s.plan_date; if (s.plan_date > o.l) o.l = s.plan_date; });
@@ -701,7 +703,7 @@ async function drawEmo(){
     else if (!post.verdict) note = '판정 없음';
     else if (post.test_on.slice(0, 4) !== String(y)) note = '사후가 ' + y + '년이 아님';
     else { ok = true; bad = false; if (vd && vd.suggest && vd.suggest !== post.verdict) note = '서버 제안 「' + vd.suggest + '」과 다름'; }
-    return { id, s, target, pre, post, note, bad, ok, v: ok ? post.verdict : '', th: thText(id), con: conText(id) };
+    return { id, s, target, pre, post, note, bad, ok, v: ok ? post.verdict : '', th: thText(id), thl: thLines(id), con: conText(id) };
   });
   const tg = rows.filter(r => r.target), cnt = rows.filter(r => r.ok), up = cnt.filter(r => r.v === '향상');
   const pct = cnt.length ? Math.round(up.length * 1000 / cnt.length) / 10 : null;
@@ -715,16 +717,20 @@ async function drawEmo(){
     + '<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:12px">'
     + card('대상 아동', tg.length + '명') + card('사전·사후 · 판정 다 있음', cnt.length + '명') + card('향상', up.length + '명')
     + card('향상 비율 · 예상 점수', (pct == null ? '—' : pct + '%') + ' · ' + pts + '점', true) + '</div>'
-    + (nBad ? '<div class="msg err" style="margin-bottom:8px">아직 입력이 끝나지 않은 대상 아동 ' + nBad + '명 — 비고가 빨간 줄의 「기록지 ↗」에서 적어 주세요</div>' : '')
-    + '<table class="st" style="width:100%;border-collapse:collapse;font-size:13px"><tr style="background:#F6F2EC"><th style="padding:6px;text-align:left">번호</th><th style="text-align:left">아동</th><th style="text-align:left">담당 치료사</th><th>계약 기간</th><th>사전 (날 · 점수)</th><th>사후 (날 · 점수)</th><th>판정</th><th>비고</th><th></th></tr>'
+    + (nBad ? '<div class="msg err" style="margin-bottom:8px">아직 입력이 끝나지 않은 대상 아동 ' + nBad + '명 — 비고가 빨간 줄의 「열기」에서 적어 주세요</div>' : '')
+    + '<style>#tb table.emot{width:100%;border-collapse:collapse;font-size:13px}#tb table.emot th,#tb table.emot td{border:1px solid #DDD6CC;padding:5px 7px;vertical-align:middle}#tb table.emot th{background:#F6F2EC;font-weight:600}#tb table.emot .ln{line-height:1.6;white-space:nowrap}#tb table.emot .ms{color:#9A9189;font-size:12px}</style>'
+    + '<table class="st emot"><tr><th>번호</th><th>아동</th><th>담당 치료사</th><th>담당 기간</th><th>계약 기간</th><th>사전 (날 · 점수)</th><th>사후 (날 · 점수)</th><th>판정</th><th>비고</th><th>기록지</th></tr>'
     + rows.map(r => { const k = KMAP[r.id] || {};
         const mk = r.s ? r.s.l.slice(0, 7) : TODAY.slice(0, 7);
-        return '<tr style="border-top:1px solid #ECE8E3;text-align:center' + (r.target ? '' : ';color:var(--dim)') + '"><td style="text-align:left;padding:6px">' + r.id + '</td><td style="text-align:left">' + esc(k.name || '') + '</td>'
-          + '<td style="text-align:left;font-size:12px">' + (r.th ? esc(r.th) : '—') + '</td>'
+        const L = r.thl || [];
+        const lnN = L.length ? L.map(l => '<div class="ln' + (l.miss ? ' ms' : '') + '">' + esc(l.n) + '</div>').join('') : '—';
+        const lnP = L.length ? L.map(l => '<div class="ln' + (l.miss ? ' ms' : '') + '">' + esc(l.p) + '</div>').join('') : '—';
+        return '<tr style="text-align:center' + (r.target ? '' : ';color:var(--dim)') + '"><td>' + r.id + '</td><td style="white-space:nowrap">' + esc(k.name || '') + '</td>'
+          + '<td style="text-align:left">' + lnN + '</td><td>' + lnP + '</td>'
           + '<td style="white-space:nowrap;font-size:12px">' + (r.con ? esc(r.con) : '—') + '</td><td>' + tc(r.pre) + '</td><td>' + tc(r.post) + '</td>'
           + '<td>' + (r.v ? '<span class="bdg"' + (r.v === '향상' ? ' style="background:#EAF3DE;color:#27500A"' : '') + '>' + esc(r.v) + '</span>' : '—') + '</td>'
           + '<td style="' + (r.bad ? 'color:#c62828;font-weight:600' : '') + '">' + esc(r.note) + '</td>'
-          + '<td><a href="record-develop.html?c=' + r.id + '&m=' + mk + '" target="_blank" style="font-size:12px">기록지 ↗</a></td></tr>'; }).join('')
+          + '<td style="white-space:nowrap"><a href="record-develop.html?c=' + r.id + '&m=' + mk + '" target="_blank" style="font-size:12px">열기</a></td></tr>'; }).join('')
     + '</table>';
   $('fclose').onclick = () => { FORM = ''; draw(); };
   $('eprint').onclick = printEmo; bindWr();
@@ -737,8 +743,8 @@ function printEmo(){
     + '<div style="font-size:10.5pt;clear:both">기관명 : ' + esc(o.org) + '　　사업명 : ' + esc(o.biz) + '</div>'
     + '<table class="mt2" style="margin-top:6px"><tr><th>대상 아동</th><td>' + E.tg + '명</td><th>사전·사후 비교</th><td>' + E.cnt + '명</td><th>향상</th><td>' + E.up + '명</td><th>향상 비율</th><td>' + (E.pct == null ? '' : E.pct + '%') + '</td></tr></table>'
     + '<div style="font-size:9pt;margin:3px 0 6px">대상: ' + E.y + '년 발달재활 10회 이상 또는 3개월 이상 이용 아동 · 결과는 검사 결과지 원본 기준</div>'
-    + '<table class="mt2 pemo"><tr><th style="width:4%">순</th><th style="width:9%">아동</th><th style="width:17%">담당 치료사</th><th style="width:14%">계약 기간</th><th style="width:11%">검사 도구</th><th style="width:14%">사전 (날 / 점수)</th><th style="width:14%">사후 (날 / 점수)</th><th style="width:6%">판정</th><th>비고</th></tr>'
-    + list.map((r, i) => '<tr><td style="text-align:center">' + (i + 1) + '</td><td>' + esc((KMAP[r.id] || {}).name || '') + '</td><td>' + esc(r.th || '') + '</td><td>' + esc(r.con || '') + '</td><td>' + esc((r.pre && r.pre.tname) || (r.post && r.post.tname) || '') + '</td><td>' + tc(r.pre) + '</td><td>' + tc(r.post) + '</td><td style="text-align:center">' + esc(r.v) + '</td><td>' + esc(r.ok ? '' : r.note) + '</td></tr>').join('')
+    + '<table class="mt2 pemo"><tr><th style="width:4%">순</th><th style="width:9%">아동</th><th style="width:9%">담당 치료사</th><th style="width:8%">담당 기간</th><th style="width:14%">계약 기간</th><th style="width:11%">검사 도구</th><th style="width:14%">사전 (날 / 점수)</th><th style="width:14%">사후 (날 / 점수)</th><th style="width:6%">판정</th><th>비고</th></tr>'
+    + list.map((r, i) => '<tr><td style="text-align:center">' + (i + 1) + '</td><td>' + esc((KMAP[r.id] || {}).name || '') + '</td><td>' + (r.thl || []).map(l => esc(l.n)).join('<br>') + '</td><td style="text-align:center">' + (r.thl || []).map(l => esc(l.p)).join('<br>') + '</td><td>' + esc(r.con || '') + '</td><td>' + esc((r.pre && r.pre.tname) || (r.post && r.post.tname) || '') + '</td><td>' + tc(r.pre) + '</td><td>' + tc(r.post) + '</td><td style="text-align:center">' + esc(r.v) + '</td><td>' + esc(r.ok ? '' : r.note) + '</td></tr>').join('')
     + '</table>' + wrFoot('emo') + '<div class="lg"><img src="img/nl-logo.png" alt=""></div></div>';
   const t = document.title; document.title = E.y + ' 정서 사회성 결과';
   setTimeout(() => { window.print(); document.title = t; }, 150);
