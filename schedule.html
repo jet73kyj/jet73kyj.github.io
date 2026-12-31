@@ -671,10 +671,11 @@
   #gbody .ln.one1 > .brk { display:none; }
   #gbody .ln.one1 > .rt { float:right; display:inline-flex; align-items:center; flex-wrap:wrap; justify-content:flex-end; gap:4px; margin-left:5px; max-width:100%; }
   #gbody .ln.one1 > .gsub, #gbody .ln.one1 > .wtin { clear:both; }
-  #gbody .ln.one1 .rno { display:inline-block; }
+  #gbody .ln.one1 .rno { display:inline-block; margin-left:0; }
+  #gbody .ln.one1 > .go { display:block; }
   #gbody .ln.one1 .cbd { display:inline-block; }
   #gbody .ln.one1 .ln-cut .cbd { text-decoration:line-through; }
-  #gbody .ln.one1 .cbd { margin-left:0; padding-left:3px; }
+  #gbody .ln.one1 .cbd { margin-left:0; }
   #gbody .ln[data-sid] > .n > .cid, #gbody .ln[data-sid] > .n > .ln-cut > .cid { display:none; }
   /* 쪼개기 글은 결석이어도 파랑 그대로 · 줄긋기로만 가린다 (2027-01-01 은정님) */
   #gbody .ln .splitin, #gbody .ln .splitin.ln-cut { color:#1565c0; }
@@ -2858,8 +2859,11 @@ function placeOne(){
     if (el.classList.contains('one1')) return;
     const rt = document.createElement('span'); rt.className = 'rt';
     Array.from(el.children).forEach(c => {
-      if (c.tagName === 'BUTTON' || c.classList.contains('go') || c.classList.contains('s')) rt.appendChild(c);
+      if (c.tagName === 'BUTTON' || c.classList.contains('s')) rt.appendChild(c);
     });
+    // 접힌 줄이 들여써지지 않게 — 여백 대신 띄어쓰기 한 칸
+    const n = el.querySelector(':scope > .n');
+    if (n) n.querySelectorAll('.cbd, .rno').forEach(c => c.before(' '));
     if (rt.children.length) el.insertBefore(rt, el.firstChild);
     el.classList.add('one1');
   });
