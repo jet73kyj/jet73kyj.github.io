@@ -3577,7 +3577,7 @@ function rpDraw() {
   const inp = f => '<input type="text" data-f="' + f + '" value="' + v(f) + '">';
   w.innerHTML = '<div class="sheet chgsheet rpsheet" id="rp_0">'
     + '<div style="font-size:11px;">[서식 11-1호]</div>'
-    + '<h2 class="title">발달재활서비스 제공(중간/종결) 보고서</h2>'
+    + '<h2 class="title">발달재활서비스 제공 ' + (RP.type === '중간보고' ? '중간' : '종결') + ' 보고서</h2>'
     + '<table class="rp-tbl">'
     // 장기 · 단기 목표 5 : 5, 활동 · 변화내용 5 : 5 (2026-12-22 은정님)
     + '<colgroup><col style="width:14%"><col style="width:43%"><col style="width:17%"><col style="width:26%"></colgroup>'
