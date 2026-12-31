@@ -650,7 +650,7 @@ async function drawEmo(){
     readAll(() => sb.rpc('nl_emo_verdicts', {}).order('child_id').order('set_no')),
     sb.from('nl_emo_tools').select('id, name'),
     readAll(() => sb.from('nl_voucher_rows').select('child_id, therapist_name, month_key, appr_no, amount').gte('month_key', y + '-01').lte('month_key', y + '-12').order('id')),
-    readAll(() => sb.from('nl_qe_ckids').select('child_id, con_from, con_to').eq('year', y).order('id'))
+    readAll(() => sb.from('nl_qe_ckids').select('child_id, con_from, con_to, ths').eq('year', y).order('id'))
   ]);
   if (FORM !== 'emo' || y !== Y) return;
   const e0 = tr.error || sr.error || vr.error || tl.error || pr.error || cr.error;
@@ -668,6 +668,16 @@ async function drawEmo(){
     const m = Number(String(v.month_key).slice(5, 7)); if (!m) return;
     const nm = String(v.therapist_name).trim();
     ((TH[v.child_id] = TH[v.child_id] || {})[nm] = TH[v.child_id][nm] || new Set()).add(m);
+  });
+  // 점검표 엑셀의 제공인력명 — 바우처 표에 그 아동 · 그 달 줄이 없을 때만 더함 (1~6월 등)
+  const HAVE = {}; Object.keys(TH).forEach(id => Object.values(TH[id]).forEach(st => st.forEach(m => { (HAVE[id] = HAVE[id] || new Set()).add(m); })));
+  (cr.data || []).forEach(c => {
+    if (!c.child_id || !c.ths || typeof c.ths !== 'object') return;
+    Object.keys(c.ths).forEach(n => (c.ths[n] || []).forEach(mk => {
+      if (String(mk).slice(0, 4) !== String(y)) return;
+      const m = Number(String(mk).slice(5, 7)); if (!m || (HAVE[c.child_id] && HAVE[c.child_id].has(m))) return;
+      const nn = n.trim(); ((TH[c.child_id] = TH[c.child_id] || {})[nn] = TH[c.child_id][nn] || new Set()).add(m);
+    }));
   });
   const runs = ms => { const a = [...ms].sort((p, q) => p - q), out = []; a.forEach(m => { const l = out[out.length - 1]; if (l && m === l[1] + 1) l[1] = m; else out.push([m, m]); }); return out; };
   const rg = r => r[0] === r[1] ? r[0] + '월' : r[0] + '~' + r[1] + '월';
@@ -2885,7 +2895,11 @@ async function ckRead(files){
       const mk = ckMk(col(r, '대상년월')) || ckMkOfPaid(col(r, '결제일시')); if (!mk) continue;
       seenMk.add(mk);
       const y = Number(mk.slice(0, 4)), key = y + '|' + tid;
-      const o = by[key] || (by[key] = { year: y, target_id: tid, name: '', birth: '', ms: new Set() });
+      const o = by[key] || (by[key] = { year: y, target_id: tid, name: '', birth: '', ms: new Set(), th: {} });
+      // 제공인력명 · 달 (2026-12-31 · 정서·사회성 담당 치료사용) — 취소 결제는 금액이 0 이하
+      const thn = String(col(r, '제공인력명', '제공인력', '제공인력성명') || '').trim();
+      const amt = Number(String(col(r, '승인금액(C=A+B)', '승인금액', '결제금액') || '1').replace(/[^0-9.-]/g, ''));
+      if (thn && !(amt <= 0)) { (o.th[thn] = o.th[thn] || new Set()).add(mk); }
       const nm = String(col(r, '대상자명') || '').trim(), b6 = ckB6(col(r, '생년월일'));
       if (nm && !o.name) o.name = nm; if (b6 && !o.birth) o.birth = b6;
       o.ms.add(mk);
@@ -2899,14 +2913,18 @@ async function ckUpload(files){
   if (!rd.list.length) { out.textContent = '❌ 읽은 결제가 없습니다.' + (rd.skip.length ? '\n발달재활이 아니라서 뺀 결제: ' + rd.skip.join(', ') : '') + (rd.bad.length ? '\n' + rd.bad.join('\n') : ''); return; }
   const years = Array.from(new Set(rd.list.map(o => o.year))).sort();
   const old = {};
-  for (const y of years) { const r = await readAll(() => sb.from('nl_qe_ckids').select('year, target_id, months, name, birth, child_id').eq('year', y));
+  for (const y of years) { const r = await readAll(() => sb.from('nl_qe_ckids').select('year, target_id, months, name, birth, child_id, ths').eq('year', y));
     if (r.error) { out.textContent = '❌ 저장된 명단을 읽지 못했습니다.\n' + r.error.message; return; }
     (r.data || []).forEach(x => { old[x.year + '|' + x.target_id] = x; }); }
   const rows = rd.list.map(o => { const p = old[o.year + '|' + o.target_id];
     const ms = new Set(o.ms); if (p && p.months) String(p.months).split(',').filter(Boolean).forEach(m => ms.add(m));
     const arr = Array.from(ms).sort(), name = o.name || (p && p.name) || '', birth = o.birth || (p && p.birth) || '';
+    const th = {}; const addT = (n, m) => { (th[n] = th[n] || new Set()).add(m); };
+    if (p && p.ths && typeof p.ths === 'object') Object.keys(p.ths).forEach(n => (p.ths[n] || []).forEach(m => addT(n, m)));
+    Object.keys(o.th || {}).forEach(n => o.th[n].forEach(m => addT(n, m)));
+    const ths = {}; Object.keys(th).forEach(n => { ths[n] = Array.from(th[n]).sort(); });
     return { year: o.year, target_id: o.target_id, name: name, birth: birth, child_id: ckKid(name, birth) || (p && p.child_id) || null,
-      months: arr.join(','), first_month: arr[0], last_month: arr[arr.length - 1], updated_by: ME_ID, updated_at: new Date().toISOString() }; });
+      months: arr.join(','), first_month: arr[0], last_month: arr[arr.length - 1], ths: Object.keys(ths).length ? ths : null, updated_by: ME_ID, updated_at: new Date().toISOString() }; });
   let done = 0;
   for (let i = 0; i < rows.length; i += 200) {
     const { data, error } = await sb.from('nl_qe_ckids').upsert(rows.slice(i, i + 200), { onConflict: 'year,target_id' }).select('id');
