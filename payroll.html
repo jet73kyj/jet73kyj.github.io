@@ -1763,6 +1763,9 @@ async function afterLogin(user){
   $('th').innerHTML = THS.map(t =>
     '<option value="'+t.id+'">'+t.id+'번 '+esc(t.name)+' 치료사</option>').join('');
   thId = THS.length ? THS[0].id : 0;
+  // 새로고침해도 보던 선생님 그대로 (2026-12-31 은정님) — 같은 탭에서만 기억
+  { const _k = Number(sessionStorage.getItem('nl_pay_th') || 0);
+    if (_k && THS.some(t => Number(t.id) === _k)) { thId = _k; $('th').value = String(_k); } }
 
   const { data: rates } = await sb.from('nl_pay_rates').select('*');
   RATES_ALL = rates || [];
@@ -1843,7 +1846,7 @@ $('mon').onchange = async () => { mon = $('mon').value;
   await loadMonth(); await loadUnconf(); await loadPub(); calc();
   if (wasSum) buildSum(); };
 $('th').onchange  = () => { document.body.classList.remove('summode'); $('sumBox').style.display = 'none';
-  thId = Number($('th').value); calc(); drawWorkDays(); loadCard(); };
+  thId = Number($('th').value); try { sessionStorage.setItem('nl_pay_th', String(thId)); } catch (e) {} calc(); drawWorkDays(); loadCard(); };
 
 
 
