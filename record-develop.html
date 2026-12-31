@@ -1550,7 +1550,8 @@ function _pairVouchers() {
     if (i >= SESSIONS) return;
     const no = String((tr.querySelector('.st_apprNo') || {}).value || '').trim();
     const man = _apprIsMan(i, tr);
-    inp.push({ child_id: cid, seq_no: i + 1, d: _provIso((tr.querySelector('.st_provDate') || {}).value) || '', vno: no, man: man });
+    inp.push({ child_id: cid, seq_no: i + 1, d: _provIso((tr.querySelector('.st_provDate') || {}).value) || '',
+               s: _to24(($('s1_startTime_' + (i + 1)) || {}).value) || '', vno: no, man: man });   // 시작 시각 — 같은 날 결제는 시작 30분 뒤 것과 짝 (2026-12-31)
     if (man || /^포기$/.test(no) || /^예외/.test(no)) return;          // 적힌 그대로 (서버도 같음)
     rows.push({ i, tr });
   });
@@ -1745,7 +1746,7 @@ function _sogOk(tr) {
 }
 function _sogWarn() {
   const md = iso => Number(String(iso).slice(5, 7)) + '/' + Number(String(iso).slice(8, 10));
-  document.querySelectorAll('#statusTbl tbody tr').forEach(tr => {
+  document.querySelectorAll('#statusTbl tbody tr').forEach((tr, ri) => {
     const w = tr.querySelector('.sogWarn'); if (!w) return;
     const no = String((tr.querySelector('.st_apprNo') || {}).value || '').trim();
     const note = String((tr.querySelector('.st_note') || {}).value || '').trim();
@@ -1761,12 +1762,27 @@ function _sogWarn() {
         w.innerHTML = '결제(' + md(k.appr) + ')가 수업(' + md(k.prov) + ')과 다른 달 — 소급결제는 그 달 안에서만 됩니다. 위 「사실 확인서」를 작성해 주세요.';
         w.className = 'sogWarn no-print sbad'; w.style.display = 'block'; return;
       }
+      // 결제한 날 결제 50분 앞이 비어 있으면 그날 수업한 것 — 소급결제가 아님 (2026-12-31 은정님 · 카드 결제가 우선)
+      //   셈은 rcSuggest 한 곳 (기록지 빨간 칸의 [이대로 고치기]와 같은 셈) · 비는 자리가 없을 때만 소급결제
+      let g = null;
+      try { g = ri < SESSIONS ? rcSuggest(ri) : null; } catch (e) { g = null; }
+      if (g && g.wait && !_sogOk(tr)) {
+        w.innerHTML = '결제한 날(' + md(k.appr) + ') 빈 자리를 확인하는 중…';
+        w.className = 'sogWarn no-print sneed'; w.style.display = 'block'; return;
+      }
+      if (g && g.fix) {
+        try { SUG[ri] = g; } catch (e) {}
+        w.innerHTML = '결제한 날(' + md(k.appr) + ') ' + _t12(g.fix.s) + '~' + _t12(g.fix.e) + ' 에 수업한 것입니다 — 소급결제가 아닙니다. '
+          + '<button type="button" class="rcfix sogFix" data-rcfix="' + ri + '">이대로 고치기</button>'
+          + (_sogOk(tr) ? ' <button type="button" class="sogBtn sogOff">소급결제 풀기</button>' : '');
+        w.className = 'sogWarn no-print sbad'; w.style.display = 'block'; return;
+      }
       if (_sogOk(tr)) {
         w.innerHTML = '✓ 소급결제 (' + md(k.prov) + ' 수업 · ' + md(k.appr) + ' 결제) <button type="button" class="sogBtn sogOff">풀기</button>';
         w.className = 'sogWarn no-print sok'; w.style.display = 'block'; return;
       }
-      w.innerHTML = '소급결제 — 특이사항에 구체적 사유를 반드시 기재.<br>작성 후 <button type="button" class="sogBtn sogOn">소급결제</button> 단추를 눌러 주세요.'
-        + (note ? '' : '<span class="sogTip"> (사유를 먼저 적어 주세요)</span>');
+      w.innerHTML = '결제한 날(' + md(k.appr) + ')에 비는 자리가 없어 지난 수업(' + md(k.prov) + ') 몫을 낸 소급결제입니다.<br>'
+        + '<button type="button" class="sogBtn sogOn">소급결제</button> 를 누르면 특이사항에 사유가 적힙니다.';
       w.className = 'sogWarn no-print sneed'; w.style.display = 'block'; return;
     }
     // 날짜는 같은데 바우처가 소급 · 일괄결제인 회 — 사유만 안내 (2026-10-22)
@@ -1783,9 +1799,15 @@ document.addEventListener('click', e => {
   if (!b) return;
   const tr = b.closest('tr'); if (!tr) return;
   if (b.classList.contains('sogOn')) {
-    const note = String((tr.querySelector('.st_note') || {}).value || '').trim();
-    if (!note) { alert('특이사항에 사유를 먼저 적어 주세요.\n(예: 카드 미소지로 9/12 수업을 9/19 결제)'); const t = tr.querySelector('.st_note'); if (t) t.focus(); return; }
-    tr.dataset.sog = _sogKey(tr).key;
+    // 특이사항에 사유를 저절로 (2026-12-31 은정님) — 날짜는 기록지 제공일자 · 결제일에서
+    const k = _sogKey(tr), ta = tr.querySelector('.st_note');
+    if (!k.key || !ta) return;
+    const kd = iso => Number(iso.slice(5, 7)) + '월 ' + Number(iso.slice(8, 10)) + '일';
+    const line = '카드 미소지로 ' + kd(k.prov) + ' 수업을 ' + kd(k.appr) + '에 결제함';
+    const old = String(ta.value || '').replace(/카드 미소지로 [^\n]*결제[^\n]*\n?/g, '').trim();   // 전에 적힌 소급 사유는 새 사유로
+    ta.value = line + (old ? '\n' + old : '');
+    ta.dispatchEvent(new Event('input', { bubbles: true }));
+    tr.dataset.sog = k.key;
   } else tr.dataset.sog = '';
   if (typeof markDirty === 'function') markDirty(); else { DIRTY = true; if (typeof setSaveBtn === 'function') setSaveBtn('before'); }
   _sogWarn();
@@ -4304,6 +4326,7 @@ function rcDraw() {
     + ' — 저장하면 다시 점검합니다';
   box.style.display = 'block';
   fcRefresh();
+  try { _sogWarn(); } catch (e) {}   // 빈 자리를 다 읽은 뒤 소급결제 판정도 다시 (2026-12-31)
 }
 
 
