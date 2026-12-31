@@ -75,12 +75,12 @@ async function load() {
     const cur = list.filter(f => String(f.from_month).slice(0, 7) <= td).pop() || null;
     const next = list.find(f => String(f.from_month).slice(0, 7) > td) || null;
     return { id, t: TH[id] || {}, cur, next };
-  }).filter(r => r.cur);
+  }).filter(r => r.cur && r.t.active !== false && !(r.t.left_on && String(r.t.left_on).slice(0, 10) <= new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10)));   // 퇴사자 뺌 (2026-12-31 은정님)
   rows.sort((a, b) => String(a.t.name || '').localeCompare(String(b.t.name || ''), 'ko'));
   $('body').innerHTML = !rows.length
     ? '<div class="load">등록된 치료사 단가가 없습니다.</div>'
     : '<table><tr><th>치료사</th><th>적용 시작</th><th>40분</th><th>50분</th><th>60분</th><th>그룹 (1인당)</th></tr>'
-      + rows.map(r => '<tr><td class="nm">' + esc(r.t.name || ('번호 ' + r.id)) + (r.t.left_on ? ' <span class="none">(퇴사)</span>' : '') + '</td>'
+      + rows.map(r => '<tr><td class="nm">' + esc(r.t.name || ('번호 ' + r.id)) +  + '</td>'
         + '<td>' + esc(monTxt(String(r.cur.from_month).slice(0, 7))) + '</td>'
         + '<td>' + won(r.cur.fee_40) + '</td><td>' + won(r.cur.fee_50) + '</td><td>' + won(r.cur.fee_60) + '</td><td>' + won(r.cur.fee_group) + '</td></tr>'
         + (r.next ? '<tr><td class="muted" style="text-align:left">↳ 예정</td><td class="muted">' + esc(monTxt(String(r.next.from_month).slice(0, 7))) + '부터</td>'
