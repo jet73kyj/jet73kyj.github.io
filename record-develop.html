@@ -5566,6 +5566,19 @@ function emoAreasHtml(tool, r, tab) {
     });
     return g + '</div>';
   }
+  // 점수형 (묶음 없음 · 감각프로파일 등) — 영역마다 한 줄 표 (2026-12-31 은정님 — 두 줄이라 쓰기 불편)
+  if (tool.kind === '점수형') {
+    let t = '<table class="emo-stab"><colgroup><col><col style="width:110px"><col style="width:120px"><col style="width:130px"></colgroup>'
+      + '<tr><th>영역</th><th>판정</th><th>점수 기준</th><th>점수</th></tr>';
+    tool.areas.forEach(a => {
+      const cur = (r.res[a.id] || {}).score;
+      t += '<tr' + (a.in_verdict ? ' class="inv"' : '') + '><td>' + esc(a.name) + '</td>'
+        + '<td>' + (a.in_verdict ? '<b style="color:#2E6B3E">판정에 셈</b>' : '<span class="emo-note">안 셈</span>') + '</td>'
+        + '<td class="emo-note">' + (a.higher_better ? '높을수록 좋음' : '낮을수록 좋음') + '</td>'
+        + '<td><input type="number" step="any" class="emo-num" data-area="' + a.id + '" value="' + (cur == null ? '' : esc(cur)) + '"></td></tr>';
+    });
+    return t + '</table>';
+  }
   let h = '<div class="emo-areas">';
   tool.areas.forEach(a => {
     const sv = r.id ? EMO_SC[r.id + '|' + a.id] : null;
@@ -5684,6 +5697,7 @@ async function emoSave() {
     + '#emoBox .emo-sc button,#emoBox .emo-gr button{width:auto !important;margin:0 !important;padding:3px 8px !important;font-size:12px !important;border:1px solid #DDD6CE !important;background:#fff !important;color:#5F5E5A !important;border-radius:6px !important;cursor:pointer}'
     + '#emoBox .emo-sc button.on,#emoBox .emo-gr button.on{background:#B07A4A !important;border-color:#B07A4A !important;color:#fff !important}'
     + '#emoBox .emo-num{width:120px !important;margin:0 !important;padding:4px 6px;border:1px solid #DDD6CE;border-radius:6px}'
+    + '#emoBox .emo-stab{width:100%;border-collapse:collapse;margin-top:8px;font-size:13px}#emoBox .emo-stab th,#emoBox .emo-stab td{border:1px solid #E3DDD5;padding:4px 8px;text-align:left;vertical-align:middle}#emoBox .emo-stab th{background:#F6F2EC;font-weight:600}#emoBox .emo-stab tr.inv td{background:#F3F8F3}#emoBox .emo-stab .emo-num{width:100% !important}'
     + '#emoBox .emo-gtab{display:grid;border-top:1px solid #F1ECE6;margin:6px 0}#emoBox .emo-gtab>div{padding:6px 8px;border-bottom:1px solid #F1ECE6}'
     + '#emoBox .emo-gname{font-weight:600;background:#F6F2EC;display:flex;align-items:center}'
     + '#emoBox .emo-gcell{display:flex;gap:8px;align-items:center;justify-content:space-between}#emoBox .emo-gcell .emo-num{width:90px !important}'
