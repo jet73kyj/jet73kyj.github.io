@@ -376,7 +376,9 @@
     <div class="sec-t" style="border:none;padding:0;margin-bottom:8px;color:#3d6b49;">
       계약 지급단가 <span style="font-weight:normal;font-size:12px;color:#888;">
       — 넣은 달부터 계속 적용됩니다. 바뀌면 그 달에 새로 넣으세요.</span>
+      <button id="rtFoldBtn" type="button" style="width:auto !important;margin:0 0 0 10px !important;padding:3px 10px !important;font-size:12px !important;">▲ 닫기</button>
     </div>
+    <div id="rtFold">
     <!-- 지급 단가 — 사람마다 값은 위 한 줄 · 영역 × 1:1 · 그룹 표 · 평가는 아래 (2026-10-08 은정님) -->
     <style>
       .rttab { border-collapse:collapse; margin:10px 0 6px; font-size:13.5px; }
@@ -452,6 +454,7 @@
     </div>
     <!-- 저장 단추 하나 (2026-12-14 은정님) — 계약 지급단가 · 학부모 수업료를 함께 · 아래 「저장」과 같은 일 -->
     <div style="display:flex;justify-content:flex-end;margin-top:10px;"><button id="rtOne" type="button" class="addb" style="width:auto !important;margin:0 !important;">저장</button></div>
+    </div>
   </div>
 
   <!-- 평가 안내 -->
@@ -2693,6 +2696,16 @@ document.addEventListener('input', e => {
   const f = rrnFmt(e.target.value);
   if (f !== e.target.value) e.target.value = f;
 });
+
+// 계약 지급단가 열기 · 닫기 (2026-12-31 은정님) — 같은 탭에서는 마지막 상태를 기억
+const RTF = { open: sessionStorage.getItem('nl_rt_fold') !== 'closed' };
+function rtFoldDraw() {
+  const f = document.getElementById('rtFold'), b = document.getElementById('rtFoldBtn');
+  if (f) f.style.display = RTF.open ? '' : 'none';
+  if (b) b.textContent = RTF.open ? '▲ 닫기' : '▼ 열기';
+}
+(() => { const b = document.getElementById('rtFoldBtn'); if (b) b.onclick = () => {
+  RTF.open = !RTF.open; sessionStorage.setItem('nl_rt_fold', RTF.open ? 'open' : 'closed'); rtFoldDraw(); }; rtFoldDraw(); })();
 </script>
 </body>
 </html>
