@@ -178,13 +178,23 @@
   .ctl { font-size:13.5px; line-height:1.7; color:#3a332f; }
   .ctrate { font-size:12.5px; padding-left:10px; }
   .ctrate.old { color:#a39c95; }
-  .cthist { border-collapse:collapse; margin:6px 0 4px; font-size:12.5px; width:auto; }
-  .cthist th { background:#F8F1E8; border:1px solid #E6DED4; padding:4px 10px; font-weight:600; color:#5F5E5A; white-space:nowrap; }
-  .cthist td { border:1px solid #ECE8E3; padding:4px 10px; vertical-align:top; }
+  /* 계약 기록 표 (2026-12-31 은정님) — 선 없이 여백으로 나눔 */
+  .cthist { border-collapse:collapse; width:100%; margin:4px 0 2px; font-size:13.5px; font-variant-numeric:tabular-nums; }
+  .cthist th { background:none; border:none; padding:0 0 10px 16px; font-size:11.5px; font-weight:400; color:#A39C95; text-align:right; white-space:nowrap; }
+  .cthist th.p { text-align:left; padding-left:0; }
+  .cthist td { border:none; padding:0; vertical-align:baseline; }
   .cthist td.n { text-align:right; white-space:nowrap; }
-  .cthist tr.now td { font-weight:600; background:#fffdf9; }
-  .cthist tr.now td .small { font-weight:normal; }
-  .cthist tr.old td { color:#6f6863; }
+  .cthist tr.hr td { padding:0; } .cthist tr.hr div { height:0.5px; background:#ECE8E3; }
+  .cthist tr.r1 td { padding:14px 0 4px 16px; font-size:14px; }
+  .cthist tr.r2 td { padding:0 0 14px 16px; font-size:11.5px; color:#A39C95; }
+  .cthist tr.r1 td.p, .cthist tr.r2 td.p { padding-left:0; text-align:left; white-space:normal; }
+  .cthist tr.now td.pf { font-weight:500; }
+  .cthist tr.old td { color:#8A837D; }
+  .cthist tr.old td.n { color:#8A837D; }
+  .cthist .nowtag { background:#F8F1E8; color:#7E5530; font-size:11px; padding:1px 8px; border-radius:10px; margin-left:7px; font-weight:400; vertical-align:1px; }
+  .cthist .dash { color:#C9C2BA; }
+  .cthist .up { color:#C2553A; } .cthist .dn { color:#3d6fb0; }
+  .cthist .hdl { font-size:13px; font-weight:500; color:#4A433F; margin:14px 0 2px; }
   #ctHist { margin:6px 0 10px; }
   /* 고정 상자 (2026-12-31 은정님) — 계약마다 바뀌지 않는 칸 · 흰 바탕 · 테두리 */
   .ctfix { background:#fff; border:1px solid #E6DED4; border-radius:10px; padding:12px 14px; margin:0 0 14px; }
@@ -2401,50 +2411,60 @@ function contractTable(rs){
   const per = r => String(r.started_on || '').slice(2, 7).replace('-', '.') + ' ~ ' + (r.contract_end ? String(r.contract_end).slice(2, 7).replace('-', '.') : '');
   const f1 = (r, tt) => tt ? (areaShareOf(r, tt) ? '5:5' : (areaFeeOf(r, tt) || null)) : (r.session_fee || null);
   const g1 = (r, tt) => tt ? (areaGrpOf(r, tt) || null) : (r.group_fee || null);
-  const cellv = (r, tt) => { const f = f1(r, tt), g = g1(r, tt);
-    return (f === '5:5' ? '5:5' : f ? won(f) : '—') + (g ? '<div class="small" style="color:#5f7a66;">그룹 ' + won(g) + '</div>' : ''); };
   const ev = r => (r.eval1 || r.eval2 || r.eval3 || r.eval4) ? [r.eval1, r.eval2, r.eval3, r.eval4].map(v => v ? won(v) : '공통').join(' · ') : '공통';
   // 학부모 청구 단가 (2026-12-31 은정님) — 그 계약이 시작한 달에 적용되던 학부모 수업료 (nl_therapist_fees)
   const pfOf = r => { const m = String(r.started_on || '').slice(0, 7); if (!m) return null;
     return PFEES.filter(x => Number(x.therapist_id) === Number(r.therapist_id) && x.from_month <= m)
                 .sort((a, b) => a.from_month < b.from_month ? -1 : 1).pop() || null; };
-  const pfTxt = r => { const p = pfOf(r); if (!p || !p.fee_40) return '—';
-    return won(p.fee_40) + '<div class="small" style="color:#888;">50분 ' + won(p.fee_50) + ' · 60분 ' + won(p.fee_60)
-      + (p.fee_group ? '<br>그룹 ' + won(p.fee_group) : '') + (p.fee_extra ? '<br>발추 ' + won(p.fee_extra) : '') + '</div>'; };
   const cols = tts.length ? tts : [0];
-  const head = '<tr><th>계약 기간</th>' + cols.map(t => '<th>' + (t ? esc(ttName(t)) : '회기') + '</th>').join('') + '<th>학부모 청구 단가</th><th>앞 계약과</th></tr>';
+  const dash = '<span class="dash">—</span>';
+  const head = '<tr><th class="p">계약 기간</th>'
+    + cols.map(t => '<th>' + (t ? esc(ttName(t)) : '회기') + '</th>').join('')
+    + '<th>학부모 청구</th></tr>';
   const body = rs.map((r, i) => {
     const pv = rs[i + 1] || null;
-    let dif = '<span style="color:#888;">첫 계약</span>';
+    // 앞 계약과 — 한 줄로 이어서 (2026-12-31 은정님)
+    const parts = []; let same = true;
     if (pv) {
-      const parts = []; let same = true;
-      cols.forEach(t => { const a = f1(pv, t), b = f1(r, t);
-        if (a === b) return; same = false;
+      cols.forEach(t => { const a = f1(pv, t), b = f1(r, t); if (a === b) return; same = false;
+        const nm = cols.length > 1 ? esc(ttName(t)) + ' ' : '';
         if (typeof a === 'number' && typeof b === 'number') { const d = b - a;
-          parts.push('<span style="color:' + (d > 0 ? '#C2553A' : '#3d6fb0') + ';">' + (cols.length > 1 ? esc(ttName(t)) + ' ' : '') + (d > 0 ? '▲ +' : '▼ −') + won(Math.abs(d)) + '</span>'); }
-        else parts.push((cols.length > 1 ? esc(ttName(t)) + ' ' : '') + (b ? '새로' : '뺌')); });
+          parts.push('<span class="' + (d > 0 ? 'up' : 'dn') + '">' + nm + (d > 0 ? '▲ +' : '▼ −') + won(Math.abs(d)) + '</span>'); }
+        else parts.push(nm + (b ? '새로' : '뺌')); });
       cols.forEach(t => { const a = g1(pv, t), b = g1(r, t); if (a === b) return; same = false;
-        if (a && b) { const d = b - a; parts.push('<span style="color:' + (d > 0 ? '#C2553A' : '#3d6fb0') + ';">' + (cols.length > 1 ? esc(ttName(t)) + ' ' : '') + '그룹 ' + (d > 0 ? '▲ +' : '▼ −') + won(Math.abs(d)) + '</span>'); }
-        else parts.push((cols.length > 1 ? esc(ttName(t)) + ' ' : '') + '그룹 ' + (b ? '새로' : '뺌')); });
-      if (ev(pv) !== ev(r)) same = false;
-      // 학부모 청구 단가가 바뀌었으면 함께 적음 (2026-12-31 은정님)
-      (function(){ const a = (pfOf(pv) || {}).fee_40 || null, b = (pfOf(r) || {}).fee_40 || null;
-        if (a === b) return; same = false;
+        const nm = (cols.length > 1 ? esc(ttName(t)) + ' ' : '') + '그룹 ';
         if (a && b) { const d = b - a;
-          parts.push('<span style="color:' + (d > 0 ? '#C2553A' : '#3d6fb0') + ';">학부모 ' + (d > 0 ? '▲ +' : '▼ −') + won(Math.abs(d)) + '</span>'); }
-        else parts.push('학부모 ' + (b ? '새로' : '뺌')); })();
-      dif = same ? '<span style="color:#888;">─ 동결</span>' : (parts.length ? parts.join('<br>') : '<span style="color:#888;">평가 단가만 바뀜</span>');
+          parts.push('<span class="' + (d > 0 ? 'up' : 'dn') + '">' + nm + (d > 0 ? '▲ +' : '▼ −') + won(Math.abs(d)) + '</span>'); }
+        else parts.push(nm + (b ? '새로' : '뺌')); });
+      const pa = (pfOf(pv) || {}).fee_40 || null, pb = (pfOf(r) || {}).fee_40 || null;
+      if (pa !== pb) { same = false;
+        if (pa && pb) { const d = pb - pa;
+          parts.push('<span class="' + (d > 0 ? 'up' : 'dn') + '">학부모 ' + (d > 0 ? '▲ +' : '▼ −') + won(Math.abs(d)) + '</span>'); }
+        else parts.push('학부모 ' + (pb ? '새로' : '뺌')); }
+      if (ev(pv) !== ev(r)) { same = false; if (!parts.length) parts.push('평가 단가 바뀜'); }
     }
     const note = [];
+    note.push(pv ? (same ? '동결' : parts.join(' · ')) : '첫 계약');
     if (!pv || pv.daily_fuel !== r.daily_fuel || pv.fuel_name !== r.fuel_name) if (r.daily_fuel) note.push((r.fuel_name || '주유비') + ' ' + won(r.daily_fuel) + '/일');
     if (!pv || !!pv.insured !== !!r.insured || pv.declared_amt !== r.declared_amt) note.push('4대보험 ' + (r.insured ? '가입 (기본급 ' + won(r.declared_amt) + ')' : '미가입'));
     if (r.special_fee) note.push('심리(메모) ' + won(r.special_fee));
-    return '<tr class="' + (i ? 'old' : 'now') + '"><td>' + esc(per(r)) + (note.length ? '<div class="small" style="color:#888;">' + esc(note.join(' · ')) + '</div>' : '') + '</td>'
-      + cols.map(t => '<td class="n">' + cellv(r, t) + '</td>').join('') + '<td class="n">' + pfTxt(r) + '</td><td class="small">' + dif + '</td></tr>';
+    const p = pfOf(r);
+    const pf1 = p && p.fee_40 ? won(p.fee_40) : dash;
+    const pf2 = p && p.fee_40 ? [won(p.fee_50), won(p.fee_60)].join(' · ')
+                + (p.fee_group ? ' · 그룹 ' + won(p.fee_group) : '') + (p.fee_extra ? ' · 발추 ' + won(p.fee_extra) : '') : '';
+    const cls = i ? 'old' : 'now';
+    return (i ? '<tr class="hr"><td colspan="' + (cols.length + 2) + '"><div></div></td></tr>' : '')
+      + '<tr class="r1 ' + cls + '"><td class="p">' + esc(per(r)) + (i ? '' : '<span class="nowtag">지금</span>') + '</td>'
+      + cols.map(t => { const f = f1(r, t); return '<td class="n">' + (f === '5:5' ? '5:5' : f ? won(f) : dash) + '</td>'; }).join('')
+      + '<td class="n pf">' + pf1 + '</td></tr>'
+      + '<tr class="r2 ' + cls + '"><td class="p">' + note.join(' · ') + '</td>'
+      + cols.map(t => { const g = g1(r, t); return '<td class="n">' + (g ? '그룹 ' + won(g) : '') + '</td>'; }).join('')
+      + '<td class="n">' + pf2 + '</td></tr>';
   }).join('');
-  return '<div class="ctl">계약 기록 <span class="small">(계약마다 한 줄 · 지난 기록 그대로)</span>'
+  return '<div class="ctl"><div class="hdl">계약 기록 <span style="font-weight:400;color:#A39C95;font-size:11.5px;">계약마다 한 줄 · 지난 기록 그대로</span></div>'
     + '<table class="cthist"><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div>';
 }
+
 let CT_GTT = null;
 function rateGraph(rs){
   if (!rs.length) return '';
