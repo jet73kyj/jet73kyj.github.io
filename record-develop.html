@@ -473,6 +473,8 @@ body.print-chg .plsheet .pl-foot { line-height:1.55; margin-top:2mm; }
   <div id="emoBox" class="no-print" style="display:none;"></div>
 
   <!-- ==================== 1. 서비스 일정표, 제공기록지 ==================== -->
+  <!-- 종결한 뒤의 달 — 일정표 대신 안내 (2026-12-31 은정님) -->
+  <div id="endBox" class="no-print" style="display:none;margin:0 0 12px;padding:14px 16px;border-radius:8px;background:#F3F1EE;border-left:3px solid #8C847B;font-size:13.5px;line-height:1.8;"></div>
   <div class="sheet" id="impView" style="display:none"></div>
   <div class="sheet" id="sheet1">
     <!-- 저장 단추는 용지 맨 위 (9월) 줄 오른쪽 끝 (2026-10-22 은정님 — 위쪽 단추 줄에서 옮김) -->
@@ -1299,6 +1301,9 @@ async function loadOne() {
     // 그 달에 살아 있던 발달재활 수업을 고른다 (치료가 둘인 아동 — 66번 등)
     const tl = t.data || [];
     TL = tl;                         // 변경 계약서 — 선생님 → 치료 영역 (2026-10-09)
+    // 발달재활 수업이 모두 끝났으면 가장 늦은 끝난날 · 보는 달이 그 뒤면 일정표를 안 보임 (2026-12-31)
+    END_ON = tl.length && tl.every(x => x.ended_on) ? tl.map(x => String(x.ended_on).slice(0, 10)).sort().pop() : '';
+    ENDED = !!(END_ON && END_ON.slice(0, 7) < mk);
     //   한 달에 수업이 둘로 나뉜 아동(52번 9월 — 9/18까지 언어 · 9/19부터 감통 · 2026-10-08)은
     //   두 수업의 요일줄을 함께 써서 그 달 수업일이 빠지지 않게 한다. 제공영역은 나중에 시작한 수업 것
     const _act = tl.filter(x => schedActive(x.nl_therapy_schedules).length);
@@ -1362,6 +1367,7 @@ async function loadOne() {
     setTimeout(() => { if (window.NLDraft) NLDraft.check(); }, 700);   // 적던 글 되살리기 (2026-11-12)
     // 저장된 기록지가 시간표와 다르면 시간표 값으로 다시 채웠으니 「저장 전」 (2026-10-02)
     if (SLOTCHG) { DIRTY = true; setSaveBtn('before'); }
+    endView(mk);
     $('pInfo').textContent = mk + ' · 바우처 ' + VOUCHER.length + '건'
       + (LOGID ? ' · 저장된 기록 있음' : ' · 새로 작성');
     loadRcBox(cid, mk);
@@ -2024,6 +2030,7 @@ function _statusRows() {
 //   한 변경 = 한 장 · 열쇠 「종류:적용일」 → 이번 달 · 다음 달 기록지에 같은 장이 뜨고 서명은 한 번
 //   자동으로 채운 글을 고치면 고친 글이 앞섬 (nl_dev_docs.data)
 // ═════════════════════════════════════════════
+let END_ON = '', ENDED = false;   // 발달재활 수업이 모두 끝난 날 · 보는 달이 그 뒤인지 (2026-12-31)
 let TL = [];               // 그 아동 발달재활 수업 (치료 종류 · 요일줄)
 let CHG = [];              // [{key, kind, auto:{...}, doc, dirty}]
 let CHG_REQ = 0;
@@ -3493,6 +3500,8 @@ async function rpLoad(cid, mk) {
   else if (m === 6)  { type = '중간보고'; key = String(y); from = y + '-01-01'; to = rpIsoLast(y, 6); }
   else if (m === 12) { type = '종결보고'; key = String(y); from = y + '-07-01'; to = rpIsoLast(y, 12); }
   if (!type) return;
+  // 발달재활을 기간 중에 종결했으면 끝 = 종결일 (2026-12-31 · 12월 기록지에 1.1 ~ 12.31 로 나오던 것)
+  if (END_ON && END_ON.slice(0, 4) === String(y) && END_ON < to && END_ON >= from) to = END_ON;
   // 수업을 이 기간 중에 시작했으면 그 날부터
   const st0 = (TL || []).map(t => String(t.started_on || '')).concat(
                 [].concat(...(TL || []).map(t => (t.nl_therapy_schedules || []).map(sc => String(sc.from_date || '')))))
@@ -4685,8 +4694,21 @@ function _payFirstFix() {
   }
   return n;
 }
+function endView(mk) {
+  const b = $('endBox'); if (!b) return;
+  if (!ENDED) { b.style.display = 'none'; b.innerHTML = ''; return; }
+  ['sheet1', 'sheet2'].forEach(id => { const el = $(id); if (el) el.style.display = 'none'; });
+  const bs = $('btnSave'); if (bs) bs.style.display = 'none';
+  DIRTY = false;
+  const em = END_ON.slice(0, 7), nm = child ? (child.name || '') : '';
+  b.innerHTML = '<b>' + esc(nm) + ' 아동은 ' + END_ON.replace(/-/g, '.') + ' 발달재활 종결되었습니다.</b><br>'
+    + Number(mk.slice(5)) + '월에는 수업이 없어 일정표 · 제공기록지가 없습니다.'
+    + ' <button type="button" id="endGo" style="width:auto;margin:0 0 0 6px;padding:3px 10px;font-size:12px">' + Number(em.slice(5)) + '월 기록지 보기</button>';
+  b.style.display = 'block';
+  $('endGo').onclick = () => { $('pMonth').value = em; loadOne(); };
+}
 async function _autoKeep(cid, mk) {
-  if (IMPORTED || mk < AUTO_FROM) return;
+  if (IMPORTED || ENDED || mk < AUTO_FROM) return;
   try { await _pairVouchers(); } catch (e) {}
   if (String($('pChild').value) !== String(cid) || mkNow() !== mk || !LOADED) return;   // 그 사이 다른 아동 · 달
   const moved = _payFirstFix();
