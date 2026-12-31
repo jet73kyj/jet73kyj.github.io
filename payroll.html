@@ -186,6 +186,9 @@
   .cthist tr.now td .small { font-weight:normal; }
   .cthist tr.old td { color:#6f6863; }
   #ctHist { margin:6px 0 10px; }
+  /* 고정 상자 (2026-12-31 은정님) — 계약마다 바뀌지 않는 칸 · 흰 바탕 · 테두리 */
+  .ctfix { background:#fff; border:1px solid #E6DED4; border-radius:10px; padding:12px 14px; margin:0 0 14px; }
+  .ctfix .ctsub:first-of-type { margin-top:12px; }
   #rtBox { background:#EFF5F0 !important; border:1px solid #BFD6C4 !important; border-left:4px solid #5E9A6E !important; border-radius:0 !important; }
   #rtBox .rttab th { background:#E2EEE4; border-color:#BFD6C4; color:#3d6b49; }
   #rtBox input, #rtBox select { background:#fff; }
@@ -339,7 +342,8 @@
   <div id="ctCard" class="ctcard noprint"></div>
   <div id="ctEdit" class="ctedit noprint" style="display:none;">
     <div class="cthd2">위탁계약 고치기 <span class="small">— 아래 「저장」 하나로 모두 저장됩니다</span></div>
-    <div id="ctHist"></div>
+    <!-- 고정 상자 (2026-12-31 은정님) — 계약 기간·단가를 뺀 나머지 · 흰 바탕 · 테두리 -->
+    <div class="ctfix">
     <div class="ctgrid">
       <label>입사일<input id="ct_hired" type="date"></label>
       <label title="퇴사일 다음 날부터 14일은 기록지만 쓸 수 있고, 그 뒤로는 계정이 막힙니다">퇴사일<input id="ct_left" type="date"></label>
@@ -360,6 +364,9 @@
     <div id="ct_lics"></div>
     <div class="ctsub">메모 <button id="ct_memoClr" type="button" class="ctsm">지우기</button></div>
     <textarea id="ct_memo" maxlength="500" rows="2" style="width:100%;box-sizing:border-box;"></textarea>
+    </div><!-- /ctfix -->
+    <!-- 계약 기록 — 고정 상자 아래 (2026-12-31 은정님) -->
+    <div id="ctHist"></div>
     <div id="ctMove"></div>
     <div class="ctfoot"><span id="ctMsg" class="small"></span>
       <button id="ctCancel" type="button" class="ctsm">닫기</button>
@@ -376,7 +383,7 @@
     <div class="sec-t" style="border:none;padding:0;margin-bottom:8px;color:#3d6b49;">
       계약 지급단가 <span style="font-weight:normal;font-size:12px;color:#888;">
       — 넣은 달부터 계속 적용됩니다. 바뀌면 그 달에 새로 넣으세요.</span>
-      <button id="rtFoldBtn" type="button" style="width:auto !important;margin:0 0 0 10px !important;padding:3px 10px !important;font-size:12px !important;">▲ 닫기</button>
+      <button id="rtFoldBtn" type="button" style="width:auto !important;margin:0 0 0 10px !important;padding:4px 12px !important;font-size:12.5px !important;">＋ 재계약 추가</button>
     </div>
     <div id="rtFold">
     <!-- 지급 단가 — 사람마다 값은 위 한 줄 · 영역 × 1:1 · 그룹 표 · 평가는 아래 (2026-10-08 은정님) -->
@@ -418,11 +425,7 @@
           <td><input id="rt_grp" data-won type="text" inputmode="numeric"></td><td></td></tr>
       </tbody>
       <tbody id="rt_areas"></tbody>
-      <!-- 학부모 수업료 줄 (2026-12-15 은정님 「가」) — 금액은 선생님 한 가지 · 모든 영역 같음 · 저장은 아래 학부모 수업료와 함께 (nl_therapist_fees) -->
-      <tfoot><tr style="background:#FBF5EE;"><td style="font-weight:600;line-height:1.35;">학부모 수업료<br><span style="font-weight:normal;font-size:11.5px;color:#888;">1회 · 모든 영역 같음</span></td>
-        <td><input id="pf40" data-won type="text" inputmode="numeric" placeholder="40분"></td>
-        <td><input id="pfg" data-won type="text" inputmode="numeric" placeholder="비우면 49,000"></td>
-        <td style="font-size:11.5px;color:#888;">납부 계산이 이 금액으로 셈 · 그룹 칸은 새 그룹반 1회 금액 처음 값</td></tr></tfoot>
+      <!-- 학부모 수업료 줄은 아래 「학부모 청구 단가」 상자로 모았습니다 (2026-12-31 은정님) -->
     </table>
     <div style="color:#888;font-size:12px;">영역마다 1:1 칸은 꼭 적습니다 · 그룹 칸은 그룹 수업이 있을 때만 · 60분은 1:1 칸의 1.5배</div>
     <div class="evalrow" style="margin-top:10px;">
@@ -442,15 +445,17 @@
     <div style="display:flex;justify-content:flex-end;margin:6px 0 2px;"><button id="btnGreen" type="button" class="addb" style="width:auto !important;margin:0 !important;">재계약 저장</button></div>
     </div>
     <div id="pfBox" style="margin-top:16px;padding-top:12px;border-top:1px dashed #E6DED4;">
-      <div style="font-weight:600;font-size:14px;margin-bottom:6px;">학부모 수업료 — 나머지
-        <span style="font-weight:normal;font-size:12px;color:#888;">— 1:1 40분 · 그룹은 위 표 맨 아래 줄 · 넣은 달부터 계속 적용</span></div>
+      <div style="font-weight:600;font-size:14px;margin-bottom:6px;">학부모 청구 단가
+        <span style="font-weight:normal;font-size:12px;color:#888;">— 1회 금액 · 모든 영역 같음 · 넣은 달부터 계속 적용 · 납부 계산이 이 금액으로 셈</span></div>
       <div class="evalrow">
         <div><label for="pf_from">적용 시작 달</label><input id="pf_from" type="month"></div>
+        <div><label for="pf40">40분</label><input id="pf40" data-won type="text" inputmode="numeric" placeholder="꼭 넣기" style="width:100px;"></div>
         <div><label for="pf50">50분</label><input id="pf50" data-won type="text" inputmode="numeric" placeholder="비우면 ×1.25" style="width:100px;"></div>
         <div><label for="pf60">60분</label><input id="pf60" data-won type="text" inputmode="numeric" placeholder="비우면 ×1.5" style="width:100px;"></div>
+        <div><label for="pfg">그룹 1인당</label><input id="pfg" data-won type="text" inputmode="numeric" placeholder="비우면 49,000" style="width:100px;"></div>
         <div><label for="pfx">발추 (1회)</label><input id="pfx" data-won type="text" inputmode="numeric" placeholder="없으면 비움" style="width:100px;"></div>
       </div>
-      <div style="display:flex;justify-content:flex-end;margin-top:8px;"><button id="btnBeige" type="button" class="addb" style="width:auto !important;margin:0 !important;">학부모 수업료 저장</button></div>
+      <div style="display:flex;justify-content:flex-end;margin-top:8px;"><button id="btnBeige" type="button" class="addb" style="width:auto !important;margin:0 !important;">학부모 청구 단가 저장</button></div>
       <button id="pfSave" type="button" style="display:none;"></button>
       <div id="pfNow" style="font-size:12.5px;color:#666;margin-top:8px;"></div>
       <div id="pfMsg" class="out" style="display:none;"></div>
@@ -948,7 +953,7 @@ function calc(){
   if (SHAREMISS) {
     $('warnBox').style.display = 'block';
     $('warnBox').innerHTML = (($('warnBox').innerHTML && $('warnBox').style.display === 'block') ? $('warnBox').innerHTML + '<br>' : '')
-      + '<b>5:5 수업 가운데 결제 단가를 찾지 못한 회가 있습니다.</b> 납부 계산에서 그 아동 그 달을 저장했는지, 선생님 학부모 수업료가 있는지 봐 주세요.';
+      + '<b>5:5 수업 가운데 결제 단가를 찾지 못한 회가 있습니다.</b> 납부 계산에서 그 아동 그 달을 저장했는지, 선생님 학부모 청구 단가가 있는지 봐 주세요.';
   }
   // 아동 번호 차례로 (숫자로 견줌)
   // 금액 번외 (미지급분 등) — 회기 수 없이 수수료에만 · 총 수수료에 들어가 원천징수까지 (2026-10-03)
@@ -1245,7 +1250,7 @@ function pfNowRow(){
 function setPfBtn(st){
   const b = $('pfSave'); if (!b) return;
   b.disabled = st === 'busy';
-  b.textContent = st === 'busy' ? '저장 중…' : st === 'ok' ? '✓ 저장됨' : '💾 학부모 수업료 저장 전';
+  b.textContent = st === 'busy' ? '저장 중…' : st === 'ok' ? '✓ 저장됨' : '💾 학부모 청구 단가 저장 전';
   b.style.background = st === 'ok' ? '#3c7a4a' : '#fff';
   b.style.color = st === 'ok' ? '#fff' : '#2F2926';
 }
@@ -1254,11 +1259,11 @@ function drawPfBox(){
   if (!$('pfBox')) return;
   if (PF_SAVING) return;
   const r = pfNowRow();
-  $('pfNow').innerHTML = PF_ERR ? '<b style="color:#c62828;">학부모 수업료를 읽지 못했습니다 — ' + esc(PF_ERR) + '</b>'
+  $('pfNow').innerHTML = PF_ERR ? '<b style="color:#c62828;">학부모 청구 단가를 읽지 못했습니다 — ' + esc(PF_ERR) + '</b>'
     : r ? '지금 적용 — ' + esc(r.from_month) + '부터 <b>' + won(r.fee_40) + '</b> / ' + won(r.fee_50) + ' / ' + won(r.fee_60) + '원'
           + (r.fee_group ? ' · 그룹 1인 ' + won(r.fee_group) + '원' : '')
           + (r.fee_extra ? ' · 발추 ' + won(r.fee_extra) + '원' : '')
-        : '<b style="color:#c62828;">이 달에 적용되는 학부모 수업료가 없습니다.</b> 납부 계산은 아동마다 「적용단가」가 있어야 셈합니다.';
+        : '<b style="color:#c62828;">이 달에 적용되는 학부모 청구 단가가 없습니다.</b> 납부 계산은 아동마다 「적용단가」가 있어야 셈합니다.';
   $('pf_from').value = mon;
   $('pf40').value = r && r.fee_40 ? r.fee_40 : '';
   $('pf50').value = r && r.fee_50 ? r.fee_50 : '';
@@ -1282,7 +1287,7 @@ $('pfSave').onclick = async () => {
     fee_60: numOf($('pf60').value) || Math.round(f40 * 1.5),
     fee_extra: numOf($('pfx').value), fee_group: numOf($('pfg').value) || null };
   const old = PFEES.find(x => Number(x.therapist_id) === Number(thId) && x.from_month === from);
-  if (!confirm((THS.find(t => Number(t.id) === Number(thId)) || {}).name + ' 선생님 학부모 수업료를 ' + from + '부터\n'
+  if (!confirm((THS.find(t => Number(t.id) === Number(thId)) || {}).name + ' 선생님 학부모 청구 단가를 ' + from + '부터\n'
      + '40분 ' + won(row.fee_40) + ' / 50분 ' + won(row.fee_50) + ' / 60분 ' + won(row.fee_60) + '원'
      + (row.fee_group ? ' · 그룹 1인 ' + won(row.fee_group) + '원' : '')
      + (row.fee_extra ? ' · 발추 ' + won(row.fee_extra) + '원' : '') + '\n으로 ' + (old ? '고칠까요?' : '넣을까요?'))) return;
@@ -2399,8 +2404,15 @@ function contractTable(rs){
   const cellv = (r, tt) => { const f = f1(r, tt), g = g1(r, tt);
     return (f === '5:5' ? '5:5' : f ? won(f) : '—') + (g ? '<div class="small" style="color:#5f7a66;">그룹 ' + won(g) + '</div>' : ''); };
   const ev = r => (r.eval1 || r.eval2 || r.eval3 || r.eval4) ? [r.eval1, r.eval2, r.eval3, r.eval4].map(v => v ? won(v) : '공통').join(' · ') : '공통';
+  // 학부모 청구 단가 (2026-12-31 은정님) — 그 계약이 시작한 달에 적용되던 학부모 수업료 (nl_therapist_fees)
+  const pfOf = r => { const m = String(r.started_on || '').slice(0, 7); if (!m) return null;
+    return PFEES.filter(x => Number(x.therapist_id) === Number(r.therapist_id) && x.from_month <= m)
+                .sort((a, b) => a.from_month < b.from_month ? -1 : 1).pop() || null; };
+  const pfTxt = r => { const p = pfOf(r); if (!p || !p.fee_40) return '—';
+    return won(p.fee_40) + '<div class="small" style="color:#888;">50분 ' + won(p.fee_50) + ' · 60분 ' + won(p.fee_60)
+      + (p.fee_group ? '<br>그룹 ' + won(p.fee_group) : '') + (p.fee_extra ? '<br>발추 ' + won(p.fee_extra) : '') + '</div>'; };
   const cols = tts.length ? tts : [0];
-  const head = '<tr><th>계약 기간</th>' + cols.map(t => '<th>' + (t ? esc(ttName(t)) : '회기') + '</th>').join('') + '<th>평가 1·2·3·4</th><th>앞 계약과</th></tr>';
+  const head = '<tr><th>계약 기간</th>' + cols.map(t => '<th>' + (t ? esc(ttName(t)) : '회기') + '</th>').join('') + '<th>학부모 청구 단가</th><th>앞 계약과</th></tr>';
   const body = rs.map((r, i) => {
     const pv = rs[i + 1] || null;
     let dif = '<span style="color:#888;">첫 계약</span>';
@@ -2415,6 +2427,12 @@ function contractTable(rs){
         if (a && b) { const d = b - a; parts.push('<span style="color:' + (d > 0 ? '#C2553A' : '#3d6fb0') + ';">' + (cols.length > 1 ? esc(ttName(t)) + ' ' : '') + '그룹 ' + (d > 0 ? '▲ +' : '▼ −') + won(Math.abs(d)) + '</span>'); }
         else parts.push((cols.length > 1 ? esc(ttName(t)) + ' ' : '') + '그룹 ' + (b ? '새로' : '뺌')); });
       if (ev(pv) !== ev(r)) same = false;
+      // 학부모 청구 단가가 바뀌었으면 함께 적음 (2026-12-31 은정님)
+      (function(){ const a = (pfOf(pv) || {}).fee_40 || null, b = (pfOf(r) || {}).fee_40 || null;
+        if (a === b) return; same = false;
+        if (a && b) { const d = b - a;
+          parts.push('<span style="color:' + (d > 0 ? '#C2553A' : '#3d6fb0') + ';">학부모 ' + (d > 0 ? '▲ +' : '▼ −') + won(Math.abs(d)) + '</span>'); }
+        else parts.push('학부모 ' + (b ? '새로' : '뺌')); })();
       dif = same ? '<span style="color:#888;">─ 동결</span>' : (parts.length ? parts.join('<br>') : '<span style="color:#888;">평가 단가만 바뀜</span>');
     }
     const note = [];
@@ -2422,7 +2440,7 @@ function contractTable(rs){
     if (!pv || !!pv.insured !== !!r.insured || pv.declared_amt !== r.declared_amt) note.push('4대보험 ' + (r.insured ? '가입 (기본급 ' + won(r.declared_amt) + ')' : '미가입'));
     if (r.special_fee) note.push('심리(메모) ' + won(r.special_fee));
     return '<tr class="' + (i ? 'old' : 'now') + '"><td>' + esc(per(r)) + (note.length ? '<div class="small" style="color:#888;">' + esc(note.join(' · ')) + '</div>' : '') + '</td>'
-      + cols.map(t => '<td class="n">' + cellv(r, t) + '</td>').join('') + '<td class="n small">' + esc(ev(r)) + '</td><td class="small">' + dif + '</td></tr>';
+      + cols.map(t => '<td class="n">' + cellv(r, t) + '</td>').join('') + '<td class="n">' + pfTxt(r) + '</td><td class="small">' + dif + '</td></tr>';
   }).join('');
   return '<div class="ctl">계약 기록 <span class="small">(계약마다 한 줄 · 지난 기록 그대로)</span>'
     + '<table class="cthist"><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div>';
@@ -2530,7 +2548,7 @@ async function saveCard(){
   // 학부모 수업료 — 고쳤을 때만 먼저 (확인 창에서 취소하면 멈춤 · 2026-12-14)
   if (PF_DIRTY) {
     await $('pfSave').onclick();
-    if (PF_DIRTY || /err/.test($('pfMsg').className)) { $('ctMsg').textContent = '❌ 학부모 수업료가 저장되지 않았습니다. ' + ($('pfMsg').textContent || ''); return; }
+    if (PF_DIRTY || /err/.test($('pfMsg').className)) { $('ctMsg').textContent = '❌ 학부모 청구 단가가 저장되지 않았습니다. ' + ($('pfMsg').textContent || ''); return; }
   }
   const btn = $('ctSave'); btn.disabled = true; btn.textContent = '저장 중…';
   try {
@@ -2702,12 +2720,12 @@ document.addEventListener('input', e => {
   if (f !== e.target.value) e.target.value = f;
 });
 
-// 계약 지급단가 열기 · 닫기 (2026-12-31 은정님) — 같은 탭에서는 마지막 상태를 기억
-const RTF = { open: sessionStorage.getItem('nl_rt_fold') !== 'closed' };
+// 재계약 추가 열기 · 닫기 (2026-12-31 은정님) — 처음은 닫힘 · 같은 탭에서는 마지막 상태를 기억
+const RTF = { open: sessionStorage.getItem('nl_rt_fold') === 'open' };
 function rtFoldDraw() {
   const f = document.getElementById('rtFold'), b = document.getElementById('rtFoldBtn');
   if (f) f.style.display = RTF.open ? '' : 'none';
-  if (b) b.textContent = RTF.open ? '▲ 닫기' : '▼ 열기';
+  if (b) b.textContent = RTF.open ? '▲ 닫기' : '＋ 재계약 추가';
 }
 (() => { const b = document.getElementById('rtFoldBtn'); if (b) b.onclick = () => {
   RTF.open = !RTF.open; sessionStorage.setItem('nl_rt_fold', RTF.open ? 'open' : 'closed'); rtFoldDraw(); }; rtFoldDraw(); })();
