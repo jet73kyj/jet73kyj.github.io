@@ -2946,8 +2946,13 @@ async function esOpen() {
   const auto = await esAuto();
   if (req !== ES_REQ || ES_OPEN) return;   // 그사이 다른 아동 · 달로 넘어감
   const d = Object.assign({}, saved);
-  Object.keys(auto).forEach(k => { if (String(saved[k] == null ? '' : saved[k]).trim()) delete ES_FROM[k]; else d[k] = auto[k]; });
-  const filled = Object.keys(ES_FROM).length > 0;
+  // 종결 보고서와 같은 칸(서비스 내용 · 종결 상황 · 종료 상담 · 담당자 의견)은 고쳐 쓴 글이 있어도 늘 종결 보고서 글을 따름 (2026-12-31 은정님)
+  let filled = false;
+  Object.keys(auto).forEach(k => {
+    const sv = String(saved[k] == null ? '' : saved[k]).trim();
+    if (ES_FROM[k] === '종결 보고서') { if (sv !== String(auto[k]).trim()) filled = true; d[k] = auto[k]; return; }
+    if (sv) delete ES_FROM[k]; else { d[k] = auto[k]; filled = true; }
+  });
   const v = f => esc(d[f] != null ? d[f] : '');
   const tx = (f, ph) => esFromTag(f) + '<textarea data-f="' + f + '" maxlength="2000" placeholder="' + esc(ph) + '">' + v(f) + '</textarea><div class="ic-pr" data-p="' + f + '">' + v(f) + '</div>';
   const ip = (f, ph, w) => '<input type="text" data-f="' + f + '" maxlength="100"' + (w ? ' style="width:' + w + '"' : '') + (ph ? ' placeholder="' + esc(ph) + '"' : '') + ' value="' + v(f) + '">' + esFromTag(f);
@@ -3662,6 +3667,7 @@ async function rpSave(doneVal) {
     if (error) throw error;
     if (!data || !data.length) throw new Error('저장된 줄을 돌려받지 못했습니다');
     RP.doc = data[0]; RP.dirty = false;
+    if (RP.type === '종결보고') { try { await esSyncFromFin(d); } catch (e2) { console.warn('종결 안내문에 반영하지 못했습니다', e2); } }
     const open = $('rpWrap').style.display === 'block';
     rpDraw();
     if (open) $('rpWrap').style.display = 'block';
@@ -3670,6 +3676,24 @@ async function rpSave(doneVal) {
     if (bt) { bt.disabled = false; bt.textContent = '저장 전'; }
     if (cb && doneVal !== undefined) cb.checked = !doneVal;
   }
+}
+// 종결 보고서 → 종결 안내문(서비스 종료(상담) 보고서) 같은 칸 (2026-12-31 은정님 — 고친 칸도 따라감)
+const ES_LINK = { act: 'content', change: 'after', talk: 'talk', opinion: 'opinion' };
+async function esSyncFromFin(fin) {
+  const cid = Number(childId), key = String(year);
+  const q = await sb.from('nl_dev_docs').select('id, data').eq('child_id', cid).eq('doc_type', '종결안내').eq('doc_key', key).maybeSingle();
+  if (q.error) throw q.error;
+  const put = {};
+  Object.keys(ES_LINK).forEach(k => { const v = String(fin[k] == null ? '' : fin[k]).trim(); if (v) put[ES_LINK[k]] = v; });
+  if (!Object.keys(put).length) return;
+  // 화면에 열려 있으면 칸도 바꿈
+  const sh = $('es_sheet');
+  if (sh) Object.keys(put).forEach(f => { const el = sh.querySelector('[data-f="' + f + '"]'); if (el) el.value = put[f]; const pr = sh.querySelector('[data-p="' + f + '"]'); if (pr) pr.textContent = put[f]; });
+  if (!q.data) return;                               // 안내문을 아직 저장한 적 없으면 열 때 채워짐
+  const nd = Object.assign({}, q.data.data || {}, put);
+  const u = await sb.from('nl_dev_docs').update({ data: nd, updated_by: ME ? ME.id : null, updated_at: new Date().toISOString() }).eq('id', q.data.id).select('id, doc_key, data, done, done_on, updated_at');
+  if (u.error) throw u.error;
+  if (u.data && u.data[0] && ES_DOC && ES_DOC.id === u.data[0].id) ES_DOC = u.data[0];
 }
 function rpPrint() {
   if (RP && RP.dirty && !confirm('저장하지 않은 글이 있습니다. 화면 그대로 인쇄할까요?')) return;
