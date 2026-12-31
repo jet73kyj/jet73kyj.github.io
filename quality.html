@@ -728,8 +728,8 @@ async function drawEmo(){
     + card('대상 아동', tg.length + '명') + card('사전·사후 · 판정 다 있음', cnt.length + '명') + card('향상', up.length + '명')
     + card('향상 비율 · 예상 점수', (pct == null ? '—' : pct + '%') + ' · ' + pts + '점', true) + '</div>'
     + (nBad ? '<div class="msg err" style="margin-bottom:8px">아직 입력이 끝나지 않은 대상 아동 ' + nBad + '명 — 비고가 빨간 줄의 「열기」에서 적어 주세요</div>' : '')
-    + '<style>#tb table.emot{width:100%;border-collapse:collapse;font-size:13px}#tb table.emot th,#tb table.emot td{border:1px solid #DDD6CC;padding:5px 7px;vertical-align:middle}#tb table.emot th{background:#F6F2EC;font-weight:600}#tb table.emot .ln{line-height:1.6;white-space:nowrap}#tb table.emot .ms{color:#9A9189;font-size:12px}</style>'
-    + '<table class="st emot"><tr><th>번호</th><th>아동</th><th>담당 치료사</th><th>담당 기간</th><th>계약 기간</th><th>사전 (날 · 점수)</th><th>사후 (날 · 점수)</th><th>판정</th><th>비고</th><th>기록지</th></tr>'
+    + '<style>#tb table.emot{width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed}#tb table.emot td{word-break:keep-all}#tb table.emot th,#tb table.emot td{border:1px solid #DDD6CC;padding:5px 7px;vertical-align:middle}#tb table.emot th{background:#F6F2EC;font-weight:600}#tb table.emot .ln{line-height:1.6;white-space:nowrap}#tb table.emot .ms{color:#9A9189;font-size:12px}</style>'
+    + '<table class="st emot"><tr><th style="width:4%">번호</th><th style="width:7%">아동</th><th style="width:9%">담당 치료사</th><th style="width:17%">담당 기간</th><th style="width:14%">계약 기간</th><th style="width:11%">사전 (날 · 점수)</th><th style="width:11%">사후 (날 · 점수)</th><th>판정</th><th>비고</th><th>기록지</th></tr>'
     + rows.map(r => { const k = KMAP[r.id] || {};
         const mk = r.s ? r.s.l.slice(0, 7) : TODAY.slice(0, 7);
         const L = r.thl || [];
@@ -753,7 +753,7 @@ function printEmo(){
     + '<div style="font-size:10.5pt;clear:both">기관명 : ' + esc(o.org) + '　　사업명 : ' + esc(o.biz) + '</div>'
     + '<table class="mt2" style="margin-top:6px"><tr><th>대상 아동</th><td>' + E.tg + '명</td><th>사전·사후 비교</th><td>' + E.cnt + '명</td><th>향상</th><td>' + E.up + '명</td><th>향상 비율</th><td>' + (E.pct == null ? '' : E.pct + '%') + '</td></tr></table>'
     + '<div style="font-size:9pt;margin:3px 0 6px">대상: ' + E.y + '년 발달재활 10회 이상 또는 3개월 이상 이용 아동 · 결과는 검사 결과지 원본 기준</div>'
-    + '<table class="mt2 pemo"><tr><th style="width:4%">순</th><th style="width:9%">아동</th><th style="width:9%">담당 치료사</th><th style="width:8%">담당 기간</th><th style="width:14%">계약 기간</th><th style="width:11%">검사 도구</th><th style="width:14%">사전 (날 / 점수)</th><th style="width:14%">사후 (날 / 점수)</th><th style="width:6%">판정</th><th>비고</th></tr>'
+    + '<table class="mt2 pemo"><tr><th style="width:4%">순</th><th style="width:9%">아동</th><th style="width:9%">담당 치료사</th><th style="width:14%">담당 기간</th><th style="width:13%">계약 기간</th><th style="width:10%">검사 도구</th><th style="width:11%">사전 (날 / 점수)</th><th style="width:11%">사후 (날 / 점수)</th><th style="width:6%">판정</th><th>비고</th></tr>'
     + list.map((r, i) => '<tr><td style="text-align:center">' + (i + 1) + '</td><td>' + esc((KMAP[r.id] || {}).name || '') + '</td><td>' + (r.thl || []).map(l => esc(l.n)).join('<br>') + '</td><td style="text-align:center">' + (r.thl || []).map(l => esc(l.p)).join('<br>') + '</td><td>' + esc(r.con || '') + '</td><td>' + esc((r.pre && r.pre.tname) || (r.post && r.post.tname) || '') + '</td><td>' + tc(r.pre) + '</td><td>' + tc(r.post) + '</td><td style="text-align:center">' + esc(r.v) + '</td><td>' + esc(r.ok ? '' : r.note) + '</td></tr>').join('')
     + '</table>' + wrFoot('emo') + '<div class="lg"><img src="img/nl-logo.png" alt=""></div></div>';
   const t = document.title; document.title = E.y + ' 정서 사회성 결과';
