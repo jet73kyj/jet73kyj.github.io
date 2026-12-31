@@ -58,6 +58,7 @@ const $ = id => document.getElementById(id);
 const esc = v => String(v == null ? '' : v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const won = v => (v == null || v === '') ? '<span class="none">—</span>' : Number(v).toLocaleString() + '원';
 // 위탁계약 기간 = 계약 시작일부터 1년 (끝은 1년째 전날) · 시작일만 있음
+const HIRE_BASED = ['예은혜'];
 function contractTxt(st) {
   if (!st) return '<span class="none">—</span>';
   const a = new Date(st + 'T00:00:00Z'), b = new Date(a); b.setUTCFullYear(b.getUTCFullYear() + 1); b.setUTCDate(b.getUTCDate() - 1);
@@ -74,7 +75,7 @@ async function load() {
   const CSTART = {}; ((cs && cs.data) || []).forEach(x => CSTART[x.therapist_id] = String(x.started_on).slice(0, 10));
   const [fees, ths] = await Promise.all([
     sb.from('nl_therapist_fees').select('therapist_id, from_month, fee_40, fee_50, fee_60, fee_group').order('from_month'),
-    sb.from('nl_therapists').select('id, name, role, active, left_on').order('id')
+    sb.from('nl_therapists').select('id, name, role, active, left_on, hired_on').order('id')
   ]);
   if (fees.error) throw fees.error;
   if (ths.error) throw ths.error;
@@ -85,7 +86,9 @@ async function load() {
     const list = BY[id].slice().sort((a, b) => String(a.from_month).localeCompare(String(b.from_month)));
     const cur = list.filter(f => String(f.from_month).slice(0, 7) <= td).pop() || null;
     const next = list.find(f => String(f.from_month).slice(0, 7) > td) || null;
-    return { id, t: TH[id] || {}, cur, next, cstart: CSTART[id] || '' };
+    // 계약 시작 = 위탁계약 시작일 · 아래 명단은 입사일 기준 (2026-12-31 은정님 — 예은혜)
+    const hb = HIRE_BASED.indexOf((TH[id] || {}).name) >= 0 && (TH[id] || {}).hired_on;
+    return { id, t: TH[id] || {}, cur, next, cstart: hb ? String(TH[id].hired_on).slice(0, 10) : (CSTART[id] || '') };
   }).filter(r => r.cur && r.t.active !== false && !(r.t.left_on && String(r.t.left_on).slice(0, 10) <= new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10)));   // 퇴사자 뺌 (2026-12-31 은정님)
   rows.sort((a, b) => String(a.t.name || '').localeCompare(String(b.t.name || ''), 'ko'));
   const won = v => (v == null || v === '') ? '<span class="none">—</span>' : Number(v).toLocaleString() + '원';
