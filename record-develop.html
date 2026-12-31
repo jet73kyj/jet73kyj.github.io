@@ -2626,7 +2626,7 @@ async function icLoad(cid, mk) {
     if (!IC_DOC && IC_PAST.length && IC_YEAR <= nowY) {
       const py = IC_PAST[IC_PAST.length - 1], prev = all.filter(d => icYearOf(d) === py).sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)))[0];
       if (prev && prev.data) {
-        const d2 = Object.assign({}, prev.data); if (d2.dt) d2.dt = String(d2.dt).replace(/20\d{2}/, IC_YEAR);
+        const d2 = Object.assign({}, prev.data); if (d2.dt) d2.dt = String(d2.dt).replace(/20\d{2}/, IC_YEAR); d2._from = py;   // 이어받은 해 — 인쇄에는 안 나옴 (2027-01 · 은정님)
         const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
         const ins = await sb.from('nl_dev_docs').upsert({ child_id: Number(cid), doc_type: '초기상담', doc_key: 'intake-' + IC_YEAR, data: d2, done: !!prev.done, done_on: prev.done ? today : null,
           updated_by: ME ? ME.id : null, updated_at: new Date().toISOString() }, { onConflict: 'child_id,doc_type,doc_key', ignoreDuplicates: true }).select('id, doc_key, data, done, done_on, updated_at');
@@ -2663,7 +2663,8 @@ function icOpen() {
                            + (ph ? ' placeholder="' + esc(ph) + '"' : '') + ' value="' + v(f) + '">';
   const ck = k => '<label><input type="checkbox" data-c="tg_' + k + '"' + (d['tg_' + k] === '1' ? ' checked' : '') + '>' + k + '</label>';
   const w = $('icWrap');
-  w.innerHTML = '<div class="sheet chgsheet icsheet on" id="ic_sheet">'
+  const fromNote = d._from ? '<div class="no-print" style="font-size:12px;color:#7E5530;background:#FBF5EE;border:1px dashed #C9A27E;border-radius:6px;padding:5px 9px;margin:0 0 6px">「' + esc(d._from) + '년에서 가져옴」 — 고칠 부분만 고쳐 저장하세요 (인쇄에는 안 나옴)</div>' : '';
+  w.innerHTML = '<div class="sheet chgsheet icsheet on" id="ic_sheet">' + fromNote
     + '<div class="ic-top"><div class="ic-title">초기상담 기록지</div>'
     +   '<table class="ic-pay"><tr><td>담당</td><td>센터장</td></tr><tr><td></td><td></td></tr></table></div>'
     + '<table class="ic-tbl">'
@@ -2759,6 +2760,7 @@ async function icSave() {
   sh.querySelectorAll('[data-f]').forEach(el => { d[el.dataset.f] = el.value; });
   sh.querySelectorAll('[data-c]').forEach(el => { d[el.dataset.c] = el.checked ? '1' : ''; });
   d.place = '기관내방';
+  if (IC_DOC && IC_DOC.data && IC_DOC.data._from) d._from = IC_DOC.data._from;   // 이어받은 표시 유지
   const done = !!String(d.result || '').trim() || !!d.paper;
   if (!done && !confirm('상담결과 및 조치사항이 비어 있습니다. 그래도 저장할까요?\n(상담결과를 적어야 라벨이 「작성 끝」으로 바뀝니다)')) return;
   if (b) { b.disabled = true; b.textContent = '저장 중…'; }
