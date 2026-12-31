@@ -5462,6 +5462,18 @@ async function emoLoad(cid) {
   }
 }
 let EMO_THS_OLD = [];
+// 검사자 처음 값 = 그 서비스(발달재활) 담당 선생님 (2026-12-31 은정님)
+//   검사일이 있으면 그 날 살아 있던 요일줄 담당 · 없으면 사전 = 맨 처음 담당 / 사후 = 지금 보는 달 담당
+function emoDefTh(tab, on) {
+  const sc = [].concat(...(TL || []).map(t => t.nl_therapy_schedules || [])).filter(x => x.therapist_id);
+  const st = x => String(x.from_date || (x.from_month ? x.from_month + '-01' : '') || '0000-01-01').slice(0, 10);
+  const en = x => String(x.to_date || (x.to_month ? x.to_month + '-31' : '') || '9999-12-31').slice(0, 10);
+  if (on) { const d = String(on).slice(0, 10), hit = sc.filter(x => st(x) <= d && en(x) >= d).sort((a, b) => st(b).localeCompare(st(a)))[0]; if (hit) return hit.therapist_id; }
+  if (tab === '사전') { const f = sc.slice().sort((a, b) => st(a).localeCompare(st(b)))[0]; if (f) return f.therapist_id; }
+  if (SCHED && SCHED[0] && SCHED[0].therapist_id) return SCHED[0].therapist_id;
+  const l = sc.slice().sort((a, b) => st(b).localeCompare(st(a)))[0];
+  return l ? l.therapist_id : '';
+}
 function emoThOpts(sel, pre) {
   const ids = (EMO_THS || Object.keys(THERAPISTS).map(Number)).map(String);
   const old = (EMO_THS_OLD || []).map(String).filter(k => !ids.includes(k));
@@ -5494,7 +5506,7 @@ function emoDraw() {
           + tools.filter(t => t.active || t.id === pre.tool_id).map(t => '<option value="' + t.id + '"' + (t.id === pre.tool_id ? ' selected' : '') + '>' + esc(t.name) + '</option>').join('') + '</select>'
         : '<b class="emo-toolname">' + (tool ? esc(tool.name) + ' <span class="emo-note">(사전과 같은 도구)</span>' : '<span class="emo-note">사전 평가에서 검사 도구를 먼저 고르세요</span>') + '</b>') + '</label>'
       + '<label>검사일 <input type="date" class="emo-on" value="' + esc(r.test_on || '') + '"></label>'
-      + '<label>검사자 <select class="emo-th">' + emoThOpts(r.tester_id || (r.id ? '' : (ME && ME.id)), tab === '사전') + '</select></label></div>';
+      + '<label>검사자 <select class="emo-th">' + emoThOpts(r.tester_id || (r.id ? '' : emoDefTh(tab, r.test_on)), tab === '사전') + '</select></label></div>';
     if (tool) h += emoAreasHtml(tool, r, tab);
     if (tab === '사후') {
       const v = post.verdict || '', vd = EMO_VD[n] || {};
