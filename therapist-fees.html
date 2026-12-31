@@ -70,6 +70,7 @@ function contractTxt(st) {
   const f = d => d.toISOString().slice(0, 10).replace(/-/g, '.');
   return f(a) + ' ~ ' + f(b);
 }
+function todayKST() { return new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); }
 function thisMonth() { return new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 7); }
 function monTxt(m) { return m ? m.slice(0, 4) + '년 ' + Number(m.slice(5, 7)) + '월' : '—'; }
 
@@ -100,7 +101,10 @@ async function load() {
   $('body').innerHTML = !rows.length
     ? '<div class="load">등록된 치료사 단가가 없습니다.</div>'
     : '<div class="card"><table><tr><th>치료사</th><th>계약 기간</th><th>적용 기간</th><th>40분</th><th>50분</th><th>60분</th><th>그룹 (1인당)</th></tr>'
-      + rows.map(r => '<tr><td class="nm">' + esc(r.t.name || ('번호 ' + r.id)) + '</td>'
+      + rows.map(r => (r.cstart && r.cstart > todayKST())
+        ? '<tr><td class="nm">' + esc(r.t.name || ('번호 ' + r.id)) + '</td><td>' + contractTxt(r.cstart) + '</td>'
+          + '<td colspan="5" class="nx" style="text-align:center">계약 기간 전입니다</td></tr>'
+        : '<tr><td class="nm">' + esc(r.t.name || ('번호 ' + r.id)) + '</td>'
         + '<td>' + contractTxt(r.cstart) + '</td>'
         + '<td>' + esc(monTxt(String(r.cur.from_month).slice(0, 7))) + '</td>'
         + '<td>' + won(r.cur.fee_40) + '</td><td>' + won(r.cur.fee_50) + '</td><td>' + won(r.cur.fee_60) + '</td><td>' + won(r.cur.fee_group) + '</td></tr>'
