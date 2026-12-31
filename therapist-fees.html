@@ -58,7 +58,7 @@ const $ = id => document.getElementById(id);
 const esc = v => String(v == null ? '' : v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const won = v => (v == null || v === '') ? '<span class="none">—</span>' : Number(v).toLocaleString() + '원';
 // 위탁계약 기간 = 계약 시작일부터 1년 (끝은 1년째 전날) · 시작일만 있음
-const HIRE_BASED = ['예은혜'];
+const HIRE_BASED = ['예은혜', '신슬기', '안윤주'];
 function contractTxt(st) {
   if (!st) return '<span class="none">—</span>';
   const a = new Date(st + 'T00:00:00Z'), b = new Date(a); b.setUTCFullYear(b.getUTCFullYear() + 1); b.setUTCDate(b.getUTCDate() - 1);
