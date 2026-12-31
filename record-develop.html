@@ -5417,6 +5417,9 @@ async function emoTools() {
   const er = t.error || a.error || i.error || g.error || th.error; if (er) throw er;
   // 검사자 = 재직 중인 치료사 (퇴사일이 지났거나 재직 꺼진 분은 뺌)
   EMO_THS = (th.data || []).filter(x => x.role === '치료사' && x.active !== false && (!x.left_on || String(x.left_on).slice(0, 10) >= today)).map(x => x.id);
+  // 사전 평가는 퇴사한 선생님이 한 경우가 있음 — 퇴사한 치료사도 「(퇴사)」를 붙여 고를 수 있게 (2026-12-31 은정님)
+  EMO_THS_OLD = (th.data || []).filter(x => x.role === '치료사' && !EMO_THS.includes(x.id)).map(x => x.id);
+  (th.data || []).forEach(x => { if (!THERAPISTS[x.id]) THERAPISTS[x.id] = x.name; });
   const T = {};
   (t.data || []).forEach(x => { T[x.id] = Object.assign({ areas: [], grades: [] }, x); });
   const A = {};
@@ -5458,10 +5461,16 @@ async function emoLoad(cid) {
     box.innerHTML = '<div class="emo-card"><b>정서·사회성 검사</b> — 읽지 못했습니다. ' + esc(e.message || String(e)) + '</div>';
   }
 }
-function emoThOpts(sel) {
+let EMO_THS_OLD = [];
+function emoThOpts(sel, pre) {
   const ids = (EMO_THS || Object.keys(THERAPISTS).map(Number)).map(String);
-  if (sel && !ids.includes(String(sel)) && THERAPISTS[sel]) ids.push(String(sel));   // 이미 적힌 검사자는 그 줄에만
-  return '<option value="">—</option>' + ids.map(k => '<option value="' + k + '"' + (String(sel) === String(k) ? ' selected' : '') + '>' + esc(THERAPISTS[k]) + '</option>').join('');
+  const old = (EMO_THS_OLD || []).map(String).filter(k => !ids.includes(k));
+  if (sel && !ids.includes(String(sel)) && !old.includes(String(sel)) && THERAPISTS[sel]) ids.push(String(sel));   // 이미 적힌 검사자는 그 줄에만
+  const op = (k, tag) => '<option value="' + k + '"' + (String(sel) === String(k) ? ' selected' : '') + '>' + esc(THERAPISTS[k] || '') + tag + '</option>';
+  // 퇴사한 치료사 — 사전 평가에만 (사후는 이미 적힌 사람만)
+  const oldShow = old.filter(k => pre || String(sel) === k);
+  return '<option value="">—</option>' + ids.map(k => op(k, '')).join('')
+    + (oldShow.length ? '<optgroup label="퇴사한 선생님">' + oldShow.map(k => op(k, ' (퇴사)')).join('') + '</optgroup>' : '');
 }
 function emoRow(n, k) { const g = (EMO[n] = EMO[n] || {}); return (g[k] = g[k] || { ans: {}, res: {} }); }
 function emoHasData(r) { return !!r && (Object.keys(r.ans || {}).length || Object.values(r.res || {}).some(x => x && (x.score != null || x.grade_id))); }
@@ -5485,7 +5494,7 @@ function emoDraw() {
           + tools.filter(t => t.active || t.id === pre.tool_id).map(t => '<option value="' + t.id + '"' + (t.id === pre.tool_id ? ' selected' : '') + '>' + esc(t.name) + '</option>').join('') + '</select>'
         : '<b class="emo-toolname">' + (tool ? esc(tool.name) + ' <span class="emo-note">(사전과 같은 도구)</span>' : '<span class="emo-note">사전 평가에서 검사 도구를 먼저 고르세요</span>') + '</b>') + '</label>'
       + '<label>검사일 <input type="date" class="emo-on" value="' + esc(r.test_on || '') + '"></label>'
-      + '<label>검사자 <select class="emo-th">' + emoThOpts(r.tester_id || (r.id ? '' : (ME && ME.id))) + '</select></label></div>';
+      + '<label>검사자 <select class="emo-th">' + emoThOpts(r.tester_id || (r.id ? '' : (ME && ME.id)), tab === '사전') + '</select></label></div>';
     if (tool) h += emoAreasHtml(tool, r, tab);
     if (tab === '사후') {
       const v = post.verdict || '', vd = EMO_VD[n] || {};
