@@ -2839,6 +2839,25 @@ function esSpan(pm) {
   if (ended && !gap && endOn > last && endOn > full) last = endOn;      // 종결한 달 결제가 아직 안 올라옴
   return { from: run.first + '-01', to: ended ? mkLast(last) : y + '-12-31', ended, last, word: last > run.last ? '수업 종결 ' : '마지막 결제 ', early: run.first === pm.since };
 }
+// 계약 기간 (품질평가 계약 표) · 마지막 카드 결제일 (바우처 결제 표) — 2026-12-31 은정님
+//   서비스 기간 시작 · 끝 = 계약 기간 · 종료 안내 날짜 · 종료 상담 날짜 = 마지막 카드 결제일 (처음 값만, 고쳐 쓰면 그 날짜)
+let ES_CON = null, ES_LAST = null;
+async function esContract(cid) {
+  try {
+    const { data, error } = await sb.from('nl_qe_ckids').select('con_from, con_to').eq('child_id', Number(cid)).eq('year', Number(year)).limit(1);
+    if (error) throw error;
+    const r = data && data[0];
+    return r && r.con_from && r.con_to ? { from: String(r.con_from).slice(0, 10), to: String(r.con_to).slice(0, 10) } : null;
+  } catch (e) { console.warn('계약 기간을 읽지 못했습니다', e); return null; }
+}
+async function esLastPaid(cid) {
+  try {
+    const { data, error } = await sb.from('nl_voucher_rows').select('paid_at').eq('child_id', Number(cid)).order('paid_at', { ascending: false }).limit(1);
+    if (error) throw error;
+    const r = data && data[0];
+    return r && r.paid_at ? String(r.paid_at).slice(0, 10) : null;
+  } catch (e) { console.warn('마지막 카드 결제일을 읽지 못했습니다', e); return null; }
+}
 function esSpanHint() {
   if (!ES_PAY) return '';
   return '<div class="no-print" id="esHint" style="font-size:11.5px;color:#7E5530;margin-top:3px">카드 결제 기준 ' + esDot(ES_PAY.from) + ' ~ ' + esDot(ES_PAY.to)
@@ -2855,7 +2874,7 @@ function esBoxDraw() {
 }
 function esKey() { return String(year); }
 function esReset() {
-  ES_DOC = null; ES_REQ++; ES_DIRTY = false; ES_OPEN = false; ES_PAY = null;
+  ES_DOC = null; ES_REQ++; ES_DIRTY = false; ES_OPEN = false; ES_PAY = null; ES_CON = null; ES_LAST = null;
   { const b = $('esBox'); if (b) b.style.display = 'none'; }
   const w = $('esWrap'); if (w) { w.style.display = 'none'; w.innerHTML = ''; }
 }
@@ -2871,6 +2890,7 @@ async function esLoad(cid) {
   const pm = await payMonths(cid);
   if (req !== ES_REQ) return;
   ES_PAY = esSpan(pm); esBoxDraw();
+  { const [cc, lp] = await Promise.all([esContract(cid), esLastPaid(cid)]); if (req !== ES_REQ) return; ES_CON = cc; ES_LAST = lp; }
   dlDraw();
   if (ES_AUTO && String(cid) === String(ES_AUTO)) { ES_AUTO = null; setTimeout(() => { if (req === ES_REQ && !ES_OPEN) esOpen(); }, 700); }
 }
@@ -2887,7 +2907,7 @@ function esPostText() {
   if (!p) return '<span style="color:#B5402A">사후검사 없음 — 오른쪽 「사후평가」 라벨에서 적어 주세요</span>';
   return '정서·사회성 사전 ' + esc(p.pre || '—') + ' → 사후 ' + esc(p.post || '(날짜 없음)') + (p.verdict ? ' · 판정 「' + esc(p.verdict) + '」' : '');
 }
-function esEndDefault() { return ES_PAY ? ES_PAY.to : esEndOld(); }
+function esEndDefault() { return ES_CON ? ES_CON.to : (ES_PAY ? ES_PAY.to : esEndOld()); }
 function esEndOld() {        // 결제 기록이 없는 아동 — 수업 종결일
   const e = therapy && therapy.ended_on ? String(therapy.ended_on).slice(0, 10) : '';
   return e && e.slice(0, 4) === String(year) ? e : year + '-12-31';
@@ -2986,7 +3006,11 @@ async function esOpen() {
   const st0 = therapy && therapy.started_on ? String(therapy.started_on).slice(0, 10) : '', st = ES_PAY ? ES_PAY.from : st0;
   // 전에 저절로 들어간 채 저장된 기간(수업 시작일 ~ 종결일)은 카드 결제 기준으로 바꿔 보여 줌 · 직접 고친 날짜와 끝난 보고서는 그대로
   let spanNew = false;
-  if (ES_PAY && ES_DOC && !ES_DOC.done && (d.start_on || '') === st0 && (d.end_on || '') === esEndOld() && (d.start_on !== st || d.end_on !== ES_PAY.to)) { d.start_on = st; d.end_on = ES_PAY.to; spanNew = true; }
+  const cS = ES_CON ? ES_CON.from : st, cE = esEndDefault();
+  const autoS = !d.start_on || d.start_on === st0 || d.start_on === st, autoE = !d.end_on || d.end_on === esEndOld() || (ES_PAY && d.end_on === ES_PAY.to) || d.end_on === cE;
+  if (!(ES_DOC && ES_DOC.done) && autoS && autoE && (d.start_on !== cS || d.end_on !== cE)) { d.start_on = cS; d.end_on = cE; spanNew = true; }
+  // 종료 안내 · 종료 상담 날짜 = 마지막 카드 결제일 (비어 있을 때만 · 고쳐 쓰면 그 날짜)
+  if (!(ES_DOC && ES_DOC.done) && ES_LAST) { if (!d.notice_on) d.notice_on = ES_LAST; if (!d.talk_on) d.talk_on = ES_LAST; }
   // 종료 안내 · 종료 상담 방법의 기본값은 대면 (2026-12-31 은정님) — 전화로 했으면 고쳐 저장
   if (!d.notice_how) d.notice_how = '대면';
   if (!d.talk_how) d.talk_how = '대면';
