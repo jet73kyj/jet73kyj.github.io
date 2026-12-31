@@ -5682,6 +5682,15 @@ async function emoSave() {
 (function () {
   const box = $('emoBox'); if (!box) return;
   ['input', 'change'].forEach(ev => box.addEventListener(ev, e => { e.stopPropagation(); if (e.target.matches('.emo-on, .emo-th, .emo-num')) emoMark(); }));
+  // 점수 두 자리를 채우면 다음 칸으로 (2026-12-31 은정님) — 점수형 표 · 언어평가 표 모두
+  box.addEventListener('input', e => {
+    const el = e.target;
+    if (!el.matches || !el.matches('.emo-num') || e.inputType === 'deleteContentBackward') return;
+    if (String(el.value).replace(/[^0-9]/g, '').length < 2 || String(el.value).includes('.')) return;
+    const all = Array.from(el.closest('.emo-set') ? el.closest('.emo-set').querySelectorAll('.emo-num') : box.querySelectorAll('.emo-num'));
+    const nx = all[all.indexOf(el) + 1];
+    if (nx) { nx.focus(); try { nx.select(); } catch (e2) {} }
+  });
   window.addEventListener('beforeunload', e => { if (EMO_DIRTY) { e.preventDefault(); e.returnValue = ''; } });
   const st = document.createElement('style');
   st.textContent = '#emoBox .emo-card{background:#fff;border:1px solid #E6DCCF;border-left:3px solid #8FB39A;border-radius:0;padding:12px 14px;margin:0 0 12px;font-size:13px}'
