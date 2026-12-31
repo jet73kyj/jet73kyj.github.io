@@ -14,18 +14,20 @@
   .hd h1 { font-size:15px; font-weight:600; margin:0; }
   .hd .who { font-size:12px; color:var(--dim); }
   .hd .sp { flex:1 1 auto; }
-  .wrap { max-width:1000px; margin:0 auto; padding:16px; }
+  .wrap { max-width:1000px; margin:0 auto; padding:18px 16px 40px; }
   button { font:inherit; border-radius:8px; padding:6px 13px; font-size:13px; background:var(--sf); color:var(--tx); border:1px solid #E4E0DA; cursor:pointer; }
   button:hover { background:var(--camL); }
-  button.grey { border-color:#D9C3A7; color:#7E5530; }
-  .note { font-size:12.5px; color:var(--dim); margin:0 0 12px; line-height:1.7; }
-  table { width:100%; border-collapse:collapse; background:var(--sf); border:1px solid var(--line); border-radius:12px; overflow:hidden; }
-  th, td { padding:10px 12px; border-bottom:1px solid var(--line); font-size:14px; text-align:center; }
-  th { background:#FBF7F2; color:#7E5530; font-weight:600; font-size:13px; }
+  .note { font-size:12.5px; color:var(--dim); margin:0 0 14px; line-height:1.8; }
+  .card { background:var(--sf); border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { padding:12px 14px; border-bottom:1px solid var(--line); font-size:14px; text-align:center; }
+  th { background:var(--camL); color:#7E5530; font-weight:600; font-size:12.5px; border-bottom:1px solid var(--camB); }
+  tr:last-child td { border-bottom:none; }
   td.nm { text-align:left; font-weight:600; }
-  td.muted { color:var(--dim); }
-  .none { color:var(--dim); }
-  .err { background:var(--sf); border-left:3px solid var(--coral); padding:14px 16px; color:var(--coral); white-space:pre-wrap; }
+  td.nx { color:var(--dim); font-size:13px; }
+  .sub { font-size:12px; color:var(--dim); font-weight:400; margin-left:6px; }
+  .none { color:#C9C2BA; }
+  .err { background:var(--sf); border-left:3px solid var(--coral); padding:14px 16px; color:var(--coral); white-space:pre-wrap; border-radius:8px; }
   .load { text-align:center; padding:30px; color:var(--dim); }
 </style>
 </head>
@@ -40,7 +42,7 @@
 </div>
 <div class="wrap">
   <p class="note">학부모께 안내하는 치료사별 수업료입니다 (1회 기준 · 지금 적용 중인 금액). 고치기는 정산 화면 「학부모 수업료」에서 합니다.<br>
-  「적용 시작」은 이 금액이 처음 적용된 달입니다. 다음 달부터 바뀌는 금액이 있으면 「예정」 줄로 함께 보입니다.</p>
+  「적용 기간」은 이 금액이 처음 적용된 달입니다. 다음 달부터 바뀌는 금액이 있으면 「예정」 줄로 함께 보입니다.</p>
   <div id="body"><div class="load">불러오는 중…</div></div>
 </div>
 
@@ -59,7 +61,7 @@ function thisMonth() { return new Date(Date.now() + 9 * 3600e3).toISOString().sl
 function monTxt(m) { return m ? m.slice(0, 4) + '년 ' + Number(m.slice(5, 7)) + '월' : '—'; }
 
 // 치료사 단가표 (2026-12-31 은정님) — 대표 · 행정 · 데스크가 읽기만 · 행 = 치료사 한 사람
-//   지금 적용 중 = 이번 달 이전 가장 늦은 적용 시작 줄 · 그 뒤에 바뀌는 줄이 있으면 「예정」
+//   지금 적용 중 = 이번 달 이전 가장 늦은 적용 기간 줄 · 그 뒤에 바뀌는 줄이 있으면 「예정」
 async function load() {
   const [fees, ths] = await Promise.all([
     sb.from('nl_therapist_fees').select('therapist_id, from_month, fee_40, fee_50, fee_60, fee_group').order('from_month'),
@@ -77,15 +79,16 @@ async function load() {
     return { id, t: TH[id] || {}, cur, next };
   }).filter(r => r.cur && r.t.active !== false && !(r.t.left_on && String(r.t.left_on).slice(0, 10) <= new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10)));   // 퇴사자 뺌 (2026-12-31 은정님)
   rows.sort((a, b) => String(a.t.name || '').localeCompare(String(b.t.name || ''), 'ko'));
+  const won = v => (v == null || v === '') ? '<span class="none">—</span>' : Number(v).toLocaleString() + '원';
   $('body').innerHTML = !rows.length
     ? '<div class="load">등록된 치료사 단가가 없습니다.</div>'
-    : '<table><tr><th>치료사</th><th>적용 시작</th><th>40분</th><th>50분</th><th>60분</th><th>그룹 (1인당)</th></tr>'
-      + rows.map(r => '<tr><td class="nm">' + esc(r.t.name || ('번호 ' + r.id)) +  + '</td>'
+    : '<div class="card"><table><tr><th>치료사</th><th>적용 기간</th><th>40분</th><th>50분</th><th>60분</th><th>그룹 (1인당)</th></tr>'
+      + rows.map(r => '<tr><td class="nm">' + esc(r.t.name || ('번호 ' + r.id)) + '</td>'
         + '<td>' + esc(monTxt(String(r.cur.from_month).slice(0, 7))) + '</td>'
         + '<td>' + won(r.cur.fee_40) + '</td><td>' + won(r.cur.fee_50) + '</td><td>' + won(r.cur.fee_60) + '</td><td>' + won(r.cur.fee_group) + '</td></tr>'
-        + (r.next ? '<tr><td class="muted" style="text-align:left">↳ 예정</td><td class="muted">' + esc(monTxt(String(r.next.from_month).slice(0, 7))) + '부터</td>'
-          + '<td class="muted">' + won(r.next.fee_40) + '</td><td class="muted">' + won(r.next.fee_50) + '</td><td class="muted">' + won(r.next.fee_60) + '</td><td class="muted">' + won(r.next.fee_group) + '</td></tr>' : '')
-      ).join('') + '</table>';
+        + (r.next ? '<tr><td class="nx" style="text-align:left">↳ 예정<span class="sub">' + esc(monTxt(String(r.next.from_month).slice(0, 7))) + '부터</span></td><td class="nx"></td>'
+          + '<td class="nx">' + won(r.next.fee_40) + '</td><td class="nx">' + won(r.next.fee_50) + '</td><td class="nx">' + won(r.next.fee_60) + '</td><td class="nx">' + won(r.next.fee_group) + '</td></tr>' : '')
+      ).join('') + '</table></div>';
 }
 
 $('home').onclick = () => { location.href = 'index.html'; };
