@@ -58,6 +58,11 @@ const $ = id => document.getElementById(id);
 const esc = v => String(v == null ? '' : v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const won = v => (v == null || v === '') ? '<span class="none">—</span>' : Number(v).toLocaleString() + '원';
 // 위탁계약 기간 = 계약 시작일부터 1년 (끝은 1년째 전날) · 시작일만 있음
+// 그룹 1인당 = 위탁계약서 영역별 그룹 금액 (영역이 여럿이면 줄마다)
+function groupTxt(list) {
+  if (!list || !list.length) return '<span class="none">—</span>';
+  return list.map(x => '<div><span class="sub" style="margin:0 6px 0 0">' + esc(x.area) + '</span>' + Number(x.group_fee).toLocaleString() + '원</div>').join('');
+}
 const HIRE_BASED = ['예은혜', '신슬기', '안윤주'];
 function contractTxt(st) {
   if (!st) return '<span class="none">—</span>';
@@ -71,6 +76,8 @@ function monTxt(m) { return m ? m.slice(0, 4) + '년 ' + Number(m.slice(5, 7)) +
 // 치료사 단가표 (2026-12-31 은정님) — 대표 · 행정 · 데스크가 읽기만 · 행 = 치료사 한 사람
 //   지금 적용 중 = 이번 달 이전 가장 늦은 적용 기간 줄 · 그 뒤에 바뀌는 줄이 있으면 「예정」
 async function load() {
+  const gf = await sb.rpc('nl_th_group_fees');
+  const GROUP = {}; ((gf && gf.data) || []).forEach(x => (GROUP[x.therapist_id] = GROUP[x.therapist_id] || []).push(x));   // 위탁계약서 영역별 그룹 1인당 (기재된 치료사만)
   const cs = await sb.rpc('nl_th_contract_starts');
   const CSTART = {}; ((cs && cs.data) || []).forEach(x => CSTART[x.therapist_id] = String(x.started_on).slice(0, 10));
   const [fees, ths] = await Promise.all([
@@ -88,7 +95,7 @@ async function load() {
     const next = list.find(f => String(f.from_month).slice(0, 7) > td) || null;
     // 계약 시작 = 위탁계약 시작일 · 아래 명단은 입사일 기준 (2026-12-31 은정님 — 예은혜)
     const hb = HIRE_BASED.indexOf((TH[id] || {}).name) >= 0 && (TH[id] || {}).hired_on;
-    return { id, t: TH[id] || {}, cur, next, cstart: hb ? String(TH[id].hired_on).slice(0, 10) : (CSTART[id] || '') };
+    return { id, t: TH[id] || {}, cur, next, group: GROUP[id] || [], cstart: hb ? String(TH[id].hired_on).slice(0, 10) : (CSTART[id] || '') };
   }).filter(r => r.cur && r.t.active !== false && !(r.t.left_on && String(r.t.left_on).slice(0, 10) <= new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10)));   // 퇴사자 뺌 (2026-12-31 은정님)
   rows.sort((a, b) => String(a.t.name || '').localeCompare(String(b.t.name || ''), 'ko'));
   const won = v => (v == null || v === '') ? '<span class="none">—</span>' : Number(v).toLocaleString() + '원';
@@ -98,9 +105,9 @@ async function load() {
       + rows.map(r => '<tr><td class="nm">' + esc(r.t.name || ('번호 ' + r.id)) + '</td>'
         + '<td>' + contractTxt(r.cstart) + '</td>'
         + '<td>' + esc(monTxt(String(r.cur.from_month).slice(0, 7))) + '</td>'
-        + '<td>' + won(r.cur.fee_40) + '</td><td>' + won(r.cur.fee_50) + '</td><td>' + won(r.cur.fee_60) + '</td><td>' + won(r.cur.fee_group) + '</td></tr>'
+        + '<td>' + won(r.cur.fee_40) + '</td><td>' + won(r.cur.fee_50) + '</td><td>' + won(r.cur.fee_60) + '</td><td>' + groupTxt(r.group) + '</td></tr>'
         + (r.next ? '<tr><td class="nx" style="text-align:left">↳ 예정<span class="sub">' + esc(monTxt(String(r.next.from_month).slice(0, 7))) + '부터</span></td><td class="nx"></td><td class="nx"></td>'
-          + '<td class="nx">' + won(r.next.fee_40) + '</td><td class="nx">' + won(r.next.fee_50) + '</td><td class="nx">' + won(r.next.fee_60) + '</td><td class="nx">' + won(r.next.fee_group) + '</td></tr>' : '')
+          + '<td class="nx">' + won(r.next.fee_40) + '</td><td class="nx">' + won(r.next.fee_50) + '</td><td class="nx">' + won(r.next.fee_60) + '</td><td class="nx"></td></tr>' : '')
       ).join('') + '</table></div>';
 }
 
