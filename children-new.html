@@ -197,6 +197,8 @@
 .emAct{flex:none;display:flex;gap:4px;align-items:center;}
 .emAct button{width:auto!important;margin:0!important;padding:2px 8px!important;font-size:12px!important;font-weight:normal!important;background:#fff!important;color:#555!important;border:1px solid #d5dad2!important;border-radius:6px!important;}
 .emAct button.emMv{color:#B07A4A!important;border-color:#C9A27E!important;}
+.emAct button.cnTh{color:#999!important;}
+.emAct button.cnTh.on{background:#EAF3DE!important;color:#27500A!important;border-color:#97C459!important;}
 .emAct button.emLs{background:#2e7d32!important;color:#fff!important;border-color:#2e7d32!important;}
 .emSt{font-size:12px;color:#B07A4A;white-space:nowrap;}
 .emSt.done{color:#5a7a5e;}
@@ -490,32 +492,38 @@
       </div>
     </div>
 
-    <!-- ② 초기 상담 · 상담 메모 (2026-10-30 은정님) -->
-    <!--   초기 상담 = 신규 상담에서 적은 글(아동 표 memo) · 수정만 -->
-    <!--   상담 메모 = 치료 중 상담 · 안내(nl_child_notes) · 줄마다 상담목록이동 · 수정 · ✕ -->
-    <div style="background:#fff; border:1px solid #d5dad2; border-radius:10px;
+    <!-- ② 초기 상담 (글 + 상담지 + 문의 때 적은 글) · 상담 메모 (2027-01-01 은정님 — 한 상자로) -->
+    <!--   상담 글 = 아동 표 memo / 상담지 = nl_intake_notes (nl-intake.js) / 문의 글 = 서버 nl_inq_talk -->
+    <!--   상담 메모 = 치료 중 상담(nl_child_notes) · 「선생님께 보임」을 켠 것만 선생님 창에 나옴 -->
+    <div class="ikbx" id="ikBox" style="background:#fff; border:1px solid #d5dad2; border-radius:10px;
          padding:12px 14px; margin-bottom:12px;">
-      <div style="display:flex; align-items:flex-start; gap:10px;">
-        <div style="flex:1; min-width:0;">
-          <div style="font-size:12.5px; font-weight:700; color:#2c5c37; margin-bottom:6px;">📝 초기 상담
-            <span id="emDate" style="font-weight:normal;color:#aaa;font-size:11.5px;"></span></div>
-          <div id="emView" style="font-size:14px; line-height:1.7; white-space:pre-line;"></div>
-          <textarea id="e_memo" rows="7" style="display:none; font:inherit; font-size:14px;
-            padding:9px 11px; width:100%; box-sizing:border-box; resize:vertical; line-height:1.7;"></textarea>
-          <div id="emBtns" style="display:none; margin-top:8px;">
-            <button type="button" id="emSave" class="tab"
-              style="background:#2e7d32;color:#fff;font-weight:bold;padding:5px 14px;">저장</button>
-            <button type="button" id="emCancel" class="tab" style="padding:5px 14px;">취소</button>
-          </div>
-        </div>
-        <button type="button" id="emBtn" class="tab"
-                style="padding:5px 12px; white-space:nowrap;">✏️ 수정</button>
+      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+        <span style="font-size:12.5px; font-weight:700; color:#2c5c37;">📝 초기 상담</span>
+        <span style="flex:1 1 auto;"></span>
+        <button type="button" id="ikLinkBtn" class="tab ikwb">📨 질문지 문자 안내</button>
+        <button type="button" id="ikNewBtn" class="tab ikwb">✏️ 상담지 직접 쓰기</button>
+        <button type="button" id="emBtn" class="tab ikwb">✏️ 글 수정</button>
+      </div>
+      <div style="font-size:12.5px; color:#5F5E5A; font-weight:600;">상담 글
+        <span id="emDate" style="font-weight:normal;color:#aaa;font-size:11.5px;"></span></div>
+      <div id="emView" style="font-size:14px; line-height:1.7; white-space:pre-line;"></div>
+      <textarea id="e_memo" rows="7" style="display:none; font:inherit; font-size:14px;
+        padding:9px 11px; width:100%; box-sizing:border-box; resize:vertical; line-height:1.7;"></textarea>
+      <div id="emBtns" style="display:none; margin-top:8px;">
+        <button type="button" id="emSave" class="tab"
+          style="background:#2e7d32;color:#fff;font-weight:bold;padding:5px 14px;">저장</button>
+        <button type="button" id="emCancel" class="tab" style="padding:5px 14px;">취소</button>
       </div>
       <div id="emMsg" style="font-size:12.5px; margin-top:6px;"></div>
+      <div style="margin-top:8px; padding-top:8px; border-top:1px dashed #eceee9;
+           font-size:12.5px; color:#5F5E5A; font-weight:600;">상담지</div>
+      <div id="ikList" style="font-size:13.5px;line-height:1.8;"></div>
+      <div id="ikTalk"></div>
 
       <div style="border-top:1px solid #eceee9; margin-top:10px; padding-top:10px;">
         <div style="display:flex; align-items:center; gap:8px; margin-bottom:6px;">
           <span style="font-size:12.5px; font-weight:700; color:#2c5c37;">💬 상담 메모</span>
+          <span style="flex:1 1 auto;"></span>
           <button type="button" id="cnPlus" class="tab" style="margin-left:auto;padding:2px 12px;font-size:17px;line-height:1.3;"
             title="상담 메모 한 줄 더하기">＋</button>
         </div>
@@ -526,6 +534,8 @@
                    min-height:200px; resize:vertical; line-height:1.7; overflow-y:hidden;"
             placeholder="상담 메모 (예: 방과후 승인여부 확인) — Enter 는 다음 줄"></textarea>
           <span class="emAct" style="align-self:flex-end;">
+            <label style="display:inline-flex;align-items:center;gap:5px;margin:0 6px 0 0;font-size:12.5px;font-weight:normal;color:#555;cursor:pointer;">
+              <input type="checkbox" id="cn_th" style="width:auto;margin:0;">선생님께 보임</label>
             <button type="button" id="cnPut">넣기</button>
             <button type="button" id="cnPutMv" class="emMv">상담목록이동</button>
           </span>
@@ -533,8 +543,6 @@
         <div id="cnMsg" style="font-size:12.5px; margin-top:6px;"></div>
       </div>
 
-      <!-- 초기 상담지 — 질문지 문자 · 직접 쓰기 (신규 아동 관리와 같은 것 · nl-intake.js · 2026-11-09) -->
-      <div id="ikHere" style="border-top:1px solid #eceee9; margin-top:10px; padding-top:10px;"></div>
     </div>
 
     <!-- ③ 평가 · 상담 메모 -->
@@ -613,9 +621,9 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="nl-login.js"></script>
-<script src="nl-evaldocs.js"></script>
+<script src="nl-evaldocs.js?v=0101"></script>
 <script src="nl-trials.js"></script>
-<script src="nl-intake.js"></script>
+<script src="nl-intake.js?v=0101"></script>
 <script>
 // 저장 결과 확인 (2026-11-21) — 표 잠금에 걸리면 오류 없이 0줄이 바뀌므로 돌려받은 줄 수를 본다
 async function rowsOk(q) {
@@ -824,7 +832,6 @@ async function afterLogin(user) {
   if (window.NLTrials) NLTrials.init(sb, me.id);   // 체험 수업 칸 준비
   // 초기 상담지 (신규 아동 관리와 같은 것 · nl-intake.js · 2026-11-09)
   if (window.NLIntake) {
-    $('ikHere').innerHTML = NLIntake.box();
     NLIntake.init({ sb, me, kid: id => ALL.find(k => k.id === id) });
   }
 
@@ -1397,6 +1404,11 @@ function drawGRows(){
   });
 }
 
+// 창 제목 — 이름 · 생년월일 여섯 자리 · 번호 (2027-01-01 은정님)
+function edTitleSet(c) {
+  const b = String(c.birth || '').slice(0, 10).replace(/-/g, '');
+  $('edTitle').textContent = (c.name || '이름 없음') + (b.length === 8 ? ' ' + b.slice(2) : '') + ' · ' + c.id + '번 고치기';
+}
 function openEdit(id) {
   if (!CAN_EDIT) return;
   const c = ALL.find(x => x.id === id);
@@ -1406,7 +1418,7 @@ function openEdit(id) {
   if (window.NLDocs && NLDocs.seen) NLDocs.seen(id, '아동 상세 창');   // 열어 본 기록 (2026-12-23)
   try { sessionStorage.setItem('nl_cl_open', String(id)); } catch (e) {}   // 새로고침해도 이 아동 창 (2026-10-30)
   $('addBox').style.display = 'none';
-  $('edTitle').textContent = '아동 ' + c.id + '번 고치기';
+  edTitleSet(c);
   $('e_no').value         = c.manager_no || '';
   $('e_name').value       = c.name || '';
   $('e_birth').value      = c.birth || '';
@@ -1797,7 +1809,7 @@ function tdy() {
 function emShow(text, at) {
   const t = (text || '').trim();
   $('emView').innerHTML = t ? esc(t)
-    : '<span style="color:#999;">아직 적은 초기 상담이 없습니다. 「✏️ 수정」을 눌러 적으세요.</span>';
+    : '<span style="color:#999;">아직 적은 상담 글이 없습니다. 「✏️ 글 수정」을 눌러 적으세요.</span>';
   $('emDate').textContent = at ? '· ' + String(at).slice(0, 10) + ' 적음' : '';
   $('emView').style.display = 'block';
   $('e_memo').style.display = 'none';
@@ -1823,57 +1835,27 @@ $('emCancel').onclick = () => {
   emShow($('e_memo').dataset.orig || '', c ? c.memo_at : null);
 };
 
-// ── 상담 메모 줄마다 [상담목록이동] [수정] (2026-10-30) ──
-//   메모 글은 아동 표 memo 한 칸(줄바꿈으로 줄 구분) · 옮긴 줄은 nl_child_notes(follow)로 진행목록에
-function emLines(t) { return String(t || '').split(/\r?\n/); }
-function emLineState(line) {
-  const L = NOTES.filter(n => n.follow && n.content === line);
-  if (L.some(n => !n.closed_at)) return 'open';
-  if (L.length) return 'closed';
-  return '';
-}
-function emLinesHtml(t) {
-  return emLines(t).map((ln, i) => {
-    const x = ln.trim();
-    if (!x) return '<div class="emLine emBlank"></div>';
-    const st = emLineState(x);
-    return '<div class="emLine" data-i="' + i + '"><span class="emTx">' + esc(ln) + '</span>'
-      + '<span class="emAct">'
-      + (st === 'open' ? '<span class="emSt">진행 중</span>'
-         : st === 'closed' ? '<span class="emSt done">✓ 종료</span>'
-         : '<button type="button" class="emMv" data-i="' + i + '">상담목록이동</button>')
-      + '<button type="button" class="emEd" data-i="' + i + '">수정</button></span></div>';
-  }).join('');
-}
-function emRedraw() {
-  const t = ($('e_memo').dataset.orig || '').trim();
-  if (t && $('emView').style.display !== 'none') $('emView').innerHTML = emLinesHtml(t);
-}
-async function emSaveText(v) {
-  const { error } = await rowsOk(sb.from('nl_children')
-    .update({ memo: v || null, memo_at: tdy(), updated_at: new Date().toISOString() })
-    .eq('id', edId).select('id'));
-  if (error) throw error;
-  const c = ALL.find(x => x.id === edId);
-  if (c) { c.memo = v || null; c.memo_at = tdy(); }
-  emShow(v, tdy());
-  draw();
-}
-
 $('emSave').onclick = async () => {
   if (!edId) return;
   const v = $('e_memo').value.trim();
   $('emSave').disabled = true;
   $('emSave').textContent = '저장 중...';
+  const cid = edId;
   try {
+    if (!(await NLIntake.memoFresh(cid, $('e_memo').dataset.orig))) {
+      $('emMsg').style.color = '#c62828';
+      $('emMsg').textContent = '저장하지 않았습니다. 쓴 글은 칸에 그대로 있습니다.';
+      return;
+    }
     const { error } = await rowsOk(sb.from('nl_children')
       .update({ memo: v || null, memo_at: tdy(), updated_at: new Date().toISOString() })
-      .eq('id', edId).select('id'));
+      .eq('id', cid).select('id'));
     if (error) throw error;
-    const c = ALL.find(x => x.id === edId);
+    const c = ALL.find(x => x.id === cid);
     if (c) { c.memo = v || null; c.memo_at = tdy(); }
-    emShow(v, tdy());
     draw();
+    if (edId !== cid) return;   // 저장하는 사이 다른 아동을 열었으면 글자만 안 바꿈
+    emShow(v, tdy());
     $('emMsg').style.color = '#2e7d32';
     $('emMsg').textContent = '✅ 저장했습니다.';
   } catch (e) {
@@ -1889,7 +1871,7 @@ $('emSave').onclick = async () => {
 //   종류 상담 · 안내 / 「상담진행목록에 올리기」 → 담당(원장 · 행정) · 확인할 날
 //   종료하면 결과가 남고 목록 맨 위 상담진행목록에서 사라진다
 let NOTES = [];
-const CN_COLS = 'id, child_id, note_date, content, staff_id, kind, follow, owner, due_on, result, closed_at';
+const CN_COLS = 'id, child_id, note_date, content, staff_id, kind, follow, owner, due_on, result, closed_at, th_show';
 function cnOwner() { return MEID === 8 ? '원장' : '행정'; }   // 담당 = 적은 사람
 function md2(d) { if (!d) return ''; const p = String(d).split('-'); return Number(p[1]) + '/' + Number(p[2]); }
 function cnSay(t, ok) { $('cnMsg').style.color = ok ? '#2e7d32' : '#c62828'; $('cnMsg').textContent = t; }
@@ -1908,7 +1890,8 @@ async function cnAppend(alsoMove) {
   try {
     const res = await sb.from('nl_child_notes')
       .insert({ child_id: edId, staff_id: MEID, note_date: tdy(), content: txt,
-                follow: !!alsoMove, owner: alsoMove ? cnOwner() : null })
+                follow: !!alsoMove, owner: alsoMove ? cnOwner() : null,
+                th_show: $('cn_th').checked })
       .select('id');
     if (res.error) throw res.error;
     if (!res.data || !res.data.length) throw new Error('저장된 줄이 없습니다 (권한 확인)');
@@ -1940,12 +1923,14 @@ async function loadNotes(cid) {
   $('cnRows').innerHTML = '불러오는 중...';
   $('cnMsg').textContent = '';
   $('cn_text').value = '';
+  $('cn_th').checked = false;
   $('cnInRow').style.display = 'none';
   const { data, error } = await sb.from('nl_child_notes')
     .select(CN_COLS)
     .eq('child_id', cid)
     .order('note_date', { ascending: true })
     .order('id', { ascending: true });
+  if (edId !== cid) return;   // 그 사이 다른 아동을 열었으면 그리지 않음
   if (error) { $('cnRows').innerHTML = '메모를 불러오지 못했습니다. ' + esc(error.message); return; }
   NOTES = data || [];
   drawNotes();
@@ -1963,7 +1948,9 @@ function drawNotes() {
     return '<div class="emLine" data-id="' + n.id + '">'
       + '<span style="color:#999;font-size:12px;min-width:38px;">' + md2(n.note_date) + '</span>'
       + '<span class="emTx">' + esc(n.content) + '</span>'
-      + '<span class="emAct">' + st
+      + '<span class="emAct">'
+      + '<button type="button" class="cnTh' + (n.th_show ? ' on' : '') + '" data-id="' + n.id + '" title="누르면 바뀝니다 · 켜면 담당 선생님 화면에 나옵니다">'
+      + (n.th_show ? '✓ 선생님께 보임' : '선생님께 안 보임') + '</button>' + st
       + '<button type="button" class="emEd" data-id="' + n.id + '">수정</button>'
       + '<button type="button" class="cnDel" data-id="' + n.id + '" title="지우기">✕</button></span></div>';
   }).join('');
@@ -1975,6 +1962,23 @@ $('cnRows').addEventListener('click', async ev => {
   const id = Number(b.dataset.id || (b.closest('.emLine') && b.closest('.emLine').dataset.id));
   const n = NOTES.find(x => x.id === id);
   if (!n) return;
+  // 선생님께 보임 켜고 끄기 (2027-01-01) — 그 단추만 바꿈 (쓰던 다른 칸이 지워지지 않게)
+  if (b.classList.contains('cnTh')) {
+    if (b.disabled) return;
+    b.disabled = true;
+    const on = !n.th_show;
+    const up = await sb.from('nl_child_notes')
+      .update({ th_show: on, updated_at: new Date().toISOString() }).eq('id', id).select('id, th_show');
+    b.disabled = false;
+    if (up.error || !up.data || !up.data.length) {
+      cnSay('❌ 바꾸지 못했습니다: ' + (up.error ? up.error.message : '권한 확인'), false); return;
+    }
+    n.th_show = up.data[0].th_show;
+    b.classList.toggle('on', n.th_show);
+    b.textContent = n.th_show ? '✓ 선생님께 보임' : '선생님께 안 보임';
+    cnSay(n.th_show ? '✅ 담당 선생님 화면에 나옵니다.' : '✅ 선생님 화면에서 감췄습니다.', true);
+    return;
+  }
   if (b.classList.contains('emMv')) {
     if (b.disabled) return;
     b.disabled = true; b.textContent = '…';
@@ -2081,87 +2085,12 @@ function drawProgress() {
 }
 
 // ── 치료사 계정 — 초기 상담·평가보고서 보기 전용 창 (2026-09-15) ──
-// 선생님 목록의 맨 오른쪽 칸에 단추. 초기 상담이나 보고서가 있는 아동에만 붙는다
+// 선생님 목록의 맨 오른쪽 칸에 단추. 창은 공용 nl-evaldocs.js 하나
 function thBtn(c) {
   if (!CAN_TH) return '';
   const n = DOCN[c.id] || 0;
-  const memo = String(c.memo == null ? '' : c.memo).trim();
-  if (!memo && !n) return '';
   return '<button type="button" class="thview" data-thv="' + c.id + '">📋 상담 · 보고서'
        + (n ? ' ' + n : '') + '</button>';
-}
-
-function thClose() {
-  const w = document.getElementById('thvWrap');
-  if (w) w.remove();
-}
-
-async function thOpen(cid) {
-  thClose();
-  const c = ALL.find(x => x.id === cid);
-  if (!c) return;
-  const kid = cid + '번 ' + (c.name || '');
-  const memo = String(c.memo == null ? '' : c.memo).trim();
-  const wrap = document.createElement('div');
-  wrap.id = 'thvWrap';
-  wrap.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9000;'
-    + 'display:flex;align-items:flex-start;justify-content:center;overflow:auto;'
-    + 'padding:30px 12px;box-sizing:border-box;';
-  const ag = c.birth ? ageOf(c.birth) : '';
-  wrap.innerHTML =
-    '<div style="background:#fff;border-radius:12px;max-width:720px;width:100%;'
-    + 'padding:18px 20px;box-sizing:border-box;font-size:14px;color:#333;">'
-    + '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">'
-    +   '<div style="font-size:16px;font-weight:bold;color:#1a468f;">' + esc(kid)
-    +     (ag ? ' <span style="font-weight:normal;color:#777;font-size:13px;">· ' + esc(ag) + '</span>' : '')
-    +   '</div>'
-    +   '<button type="button" data-x="1" class="thview" style="background:#fff;color:#444;border-color:#cfd6cc;">닫기</button>'
-    + '</div>'
-    + '<div style="margin-top:14px;font-weight:bold;">초기 상담'
-    +   (c.memo_at ? ' <span style="font-weight:normal;color:#777;font-size:12.5px;">· ' + esc(c.memo_at) + ' 적음</span>' : '')
-    + '</div>'
-    + '<div style="background:#f5f7f4;border-radius:8px;padding:10px 12px;margin-top:5px;'
-    +   'white-space:pre-wrap;word-break:break-all;line-height:1.6;">'
-    +   (memo ? esc(memo) : '<span style="color:#999;">적힌 내용이 없습니다.</span>')
-    + '</div>'
-    + '<div style="margin-top:16px;font-weight:bold;">평가보고서</div>'
-    + '<div id="thvDocs" style="margin-top:4px;">불러오는 중...</div>'
-    + '<div style="margin-top:12px;color:#999;font-size:12px;">보기 전용입니다. 고칠 내용은 행정실에 말씀해 주세요.</div>'
-    + '</div>';
-  document.body.appendChild(wrap);
-  wrap.addEventListener('click', ev => {
-    if (ev.target === wrap || ev.target.closest('[data-x]')) thClose();
-  });
-
-  const box = wrap.querySelector('#thvDocs');
-  const { data, error } = await sb.from('nl_eval_docs')
-    .select('eval_id, source, title, doc_date').eq('child_id', cid);
-  if (!document.getElementById('thvWrap')) return;
-  if (error) { box.textContent = '❌ 보고서를 불러오지 못했습니다. ' + error.message; return; }
-  // 우리 센터 것은 평가마다, 타기관 것은 한 묶음
-  const G = {};
-  (data || []).forEach(r => {
-    const k = r.source === '타기관' ? 'other' : 'ev' + r.eval_id;
-    if (!G[k]) G[k] = { src: r.source === '타기관' ? '타기관' : '센터', ev: r.eval_id,
-                       title: r.title || '', date: r.doc_date || '', n: 0 };
-    G[k].n++;
-    if ((r.doc_date || '') > G[k].date) { G[k].date = r.doc_date || ''; G[k].title = r.title || G[k].title; }
-  });
-  const keys = Object.keys(G).sort((a, b) => (G[b].date || '').localeCompare(G[a].date || ''));
-  if (!keys.length) { box.innerHTML = '<div style="color:#999;padding:4px 0;">올린 보고서가 없습니다.</div>'; return; }
-  box.innerHTML = keys.map(k => {
-    const g = G[k];
-    const nm = g.src === '타기관' ? '타기관 평가보고서' : (g.title || '우리 센터 평가보고서');
-    return '<div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid #eee;">'
-      + '<span style="flex:1;">' + esc(g.date || '날짜 없음') + ' · ' + esc(nm) + ' · 파일 ' + g.n + '개</span>'
-      + '<button type="button" class="thview" data-k="' + k + '">보기</button></div>';
-  }).join('');
-  box.querySelectorAll('[data-k]').forEach(b => {
-    const g = G[b.dataset.k];
-    b.onclick = () => NLDocs.open(g.src === '타기관'
-      ? { cid: cid, kid: kid, source: '타기관' }
-      : { cid: cid, kid: kid, source: '센터', evalId: Number(g.ev), title: g.title, date: g.date });
-  });
 }
 
 // 목록의 단추 — 줄 전체에 묶지 않고 단추만 받는다
@@ -2169,7 +2098,7 @@ document.addEventListener('click', ev => {
   const b = ev.target.closest('[data-thv]');
   if (!b) return;
   ev.stopPropagation();
-  thOpen(Number(b.dataset.thv));
+  NLDocs.openIntake(Number(b.dataset.thv));   // 기록지 · 아동 자료 모음과 같은 창 (2027-01-01)
 });
 
 // ── 평가보고서 (2026-09-11) ──────────────────
@@ -2371,16 +2300,29 @@ function trialPendingN() {
   if ($('edBox').style.display === 'none') return 0;
   return window.NLTrials ? NLTrials.pendingN() : 0;
 }
+// 쓰다 만 초기 상담 글 · 상담 메모 (2027-01-01) — 전에는 다른 아동을 열면 말없이 사라졌음
+function talkPending() {
+  const out = [];
+  if ($('edBox').style.display === 'none' || !edId) return out;
+  const m = $('e_memo');
+  if (m.style.display !== 'none' && m.value.trim() !== (m.dataset.orig || '')) out.push('초기 상담 글');
+  const li = Array.from(document.querySelectorAll('#cnRows .emLi')).some(el => {
+    const n = NOTES.find(x => x.id === Number(el.closest('.emLine').dataset.id));
+    return n && el.value.trim() !== String(n.content || '').trim();
+  });
+  if (li || ($('cnInRow').style.display !== 'none' && $('cn_text').value.trim())) out.push('상담 메모');
+  return out;
+}
 function cardLeaveOk() {
   const n = cardPendingN(), t = trialPendingN();
-  if (!n && !t) return true;
-  const what = [];
+  const what = talkPending();
+  if (!n && !t && !what.length) return true;
   if (n) what.push('카드번호 칸 ' + n + '개');
   if (t) what.push('체험 수업 ' + t + '줄');
   return confirm(what.join(' · ') + '을(를) 아직 저장하지 않았습니다.\n\n그래도 나갈까요? (적어 둔 것은 사라집니다)');
 }
 window.addEventListener('beforeunload', e => {
-  if (!cardPendingN() && !trialPendingN()) return;
+  if (!cardPendingN() && !trialPendingN() && !talkPending().length) return;
   e.preventDefault();
   e.returnValue = '';
 });
@@ -2811,9 +2753,16 @@ $('saveEdit').onclick = async () => {
     guardian:   ((GROWS.find(g => String(g.phone || '').trim()) || {}).name || '').trim() || null,
     diagnosis:  $('e_diagnosis').value.trim() || null,
     disability: $('e_disability').value.trim() || null,
-    memo:       $('e_memo').value.trim() || null,
     updated_at: new Date().toISOString()
   };
+  // 초기 상담 글은 바뀌었을 때만 보낸다 — 전에는 늘 보내, 다른 화면에서 고친 글을 옛 글로 덮었음 (2027-01-01)
+  const mv = $('e_memo').value.trim();
+  const memoCh = mv !== ($('e_memo').dataset.orig || '');
+  if (memoCh) {
+    try { if (!(await NLIntake.memoFresh(edId, $('e_memo').dataset.orig))) { show4('저장하지 않았습니다.', false); return; } }
+    catch (e) { show4('❌ 초기 상담 글을 확인하지 못했습니다.\n' + e.message, false); return; }
+    up.memo = mv || null; up.memo_at = tdy();
+  }
   // 학교·학년·반·번호는 바뀌었을 때만 보낸다 — 옛 화면 값으로 학부모가 적은 새 학년을 덮지 않게 (2026-11-22)
   const sch = {
     school:       $('e_school').value.trim() || null,
@@ -2854,7 +2803,7 @@ $('saveEdit').onclick = async () => {
     catch (ce) { gmsg += '\n⚠️ 카드번호는 저장하지 못했습니다. ' + (ce.message || ce); }
 
     const cNow = ALL.find(x => x.id === edId);
-    if (cNow) drawBasic(cNow);
+    if (cNow) { drawBasic(cNow); edTitleSet(cNow); if (memoCh) emShow(cNow.memo || '', cNow.memo_at || null); }
     drawMobile(edId);
     openBasicForm(false);   // 저장하면 글자 화면으로 돌아간다
     show4('✅ 저장했습니다.'
@@ -2884,6 +2833,7 @@ $('saveEdit').onclick = async () => {
 $('q').addEventListener('input', () => {
   // 고치기 창이 열려 있으면 목록이 아래로 밀려 안 보인다. 닫아준다 (2026-09-09)
   if ($('edBox') && $('edBox').style.display !== 'none') {
+    if (!cardLeaveOk()) { $('q').value = ''; return; }
     $('edBox').style.display = 'none';
     edId = null;
     clOpenOff();

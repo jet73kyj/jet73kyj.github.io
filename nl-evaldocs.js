@@ -482,11 +482,15 @@
       +   '<button type="button" data-x="1" style="width:auto;margin:0;padding:6px 12px;border-radius:7px;'
       +     'border:1px solid #cfd6cc;background:#fff;color:#444;font-size:13px;cursor:pointer;">닫기</button>'
       + '</div>'
-      + '<div class="ik-m" style="margin-top:14px;">불러오는 중...</div>'
+      // 초기 상담 한 묶음 — 상담 글 · 상담지 · 문의 때 적은 글 (2027-01-01 은정님)
+      + '<div style="margin-top:14px;font-weight:bold;">초기 상담</div>'
+      + '<div class="ik-m" style="margin-top:5px;">불러오는 중...</div>'
+      + '<div style="margin-top:10px;font-size:13px;font-weight:600;color:#555;">상담지</div>'
+      + '<div class="ik-q" style="margin-top:4px;">불러오는 중...</div>'
+      + '<div class="ik-t"></div>'
+      + '<div class="ik-n"></div>'
       + '<div style="margin-top:16px;font-weight:bold;">평가 일정</div>'
       + '<div class="ik-e" style="margin-top:4px;">불러오는 중...</div>'
-      + '<div style="margin-top:16px;font-weight:bold;">초기 상담지</div>'
-      + '<div class="ik-q" style="margin-top:4px;">불러오는 중...</div>'
       + '<div style="margin-top:16px;font-weight:bold;">평가보고서</div>'
       + '<div class="ik-d" style="margin-top:4px;">불러오는 중...</div>'
       + '<div style="margin-top:12px;color:#999;font-size:12px;">보기 전용입니다. 고칠 내용은 행정실에 말씀해 주세요.</div>'
@@ -503,17 +507,17 @@
     if (!document.getElementById('nlIntakeWrap')) return;
 
     const c = ch.data;
-    const kid = cid + '번 ' + (c && c.name ? c.name : '');
-    // 제목 — 143번 이름 2021.03.05 만 5년 6개월 (66개월) (2026-09-16)
+    const kid = (c && c.name ? c.name + ' · ' : '') + cid + '번';
+    // 제목 — 이름 2021.03.05 만 5년 6개월 (66개월) · 143번 (2027-01-01)
     const ag = c ? [birthDot(c.birth), ageOf(c.birth)].filter(Boolean).join(' ') : '';
-    wrap.querySelector('.ik-h').innerHTML = esc(kid)
-      + (ag ? ' <span style="font-weight:normal;color:#777;font-size:13px;">' + esc(ag) + '</span>' : '');
+    wrap.querySelector('.ik-h').innerHTML = esc(c && c.name ? c.name : kid)
+      + ' <span style="font-weight:normal;color:#777;font-size:13px;">' + esc([ag, c && c.name ? cid + '번' : ''].filter(Boolean).join(' · ')) + '</span>';
     const mBox = wrap.querySelector('.ik-m');
     if (ch.error) mBox.textContent = '❌ 초기 상담을 불러오지 못했습니다. ' + ch.error.message;
     else if (!c) mBox.textContent = '이 아동의 정보를 볼 수 없습니다.';
     else {
       const memo = String(c.memo == null ? '' : c.memo).trim();
-      mBox.innerHTML = '<div style="font-weight:bold;">초기 상담'
+      mBox.innerHTML = '<div style="font-size:13px;font-weight:600;color:#555;">상담 글'
         + (c.memo_at ? ' <span style="font-weight:normal;color:#777;font-size:12.5px;">· ' + esc(c.memo_at) + ' 적음</span>' : '')
         + '</div>'
         + '<div style="background:#f5f7f4;border-radius:8px;padding:10px 12px;margin-top:5px;'
@@ -524,6 +528,7 @@
 
     drawEvals(wrap.querySelector('.ik-e'), cid);
     drawIntakeNotes(wrap.querySelector('.ik-q'), cid, c ? c.birth : null);
+    drawTalk(wrap.querySelector('.ik-t'), wrap.querySelector('.ik-n'), cid);
 
     const box = wrap.querySelector('.ik-d');
     if (dc.error) { box.textContent = '❌ 보고서를 불러오지 못했습니다. ' + dc.error.message; return; }
@@ -552,6 +557,26 @@
         ? { cid: cid, kid: kid, source: '타기관', view: true }
         : { cid: cid, kid: kid, source: '센터', evalId: Number(g.ev), title: g.title, date: g.date, view: true });
     });
+  }
+
+  // ---------- 문의 때 적은 글 · 상담 메모 (2027-01-01) — 보기 전용 ----------
+  //   문의 글은 서버 nl_inq_talk (선생님께는 상담 내용만) · 상담 메모는 「선생님께 보임」을 켠 것만
+  async function drawTalk(tBox, nBox, cid) {
+    const [q, n] = await Promise.all([
+      SB.rpc('nl_inq_talk', { p_child: cid }),
+      SB.from('nl_child_notes').select('id, note_date, content').eq('child_id', cid).eq('th_show', true)
+        .order('note_date', { ascending: false }).order('id', { ascending: false })
+    ]);
+    if (!document.body.contains(tBox)) return;
+    const row = (d, t) => '<div style="background:#f5f7f4;border-radius:8px;padding:8px 11px;margin-top:5px;white-space:pre-wrap;word-break:break-all;line-height:1.6;">'
+      + '<span style="color:#777;font-size:12.5px;">' + esc(d || '날짜 없음') + '</span>\n' + esc(t) + '</div>';
+    if (q.error) tBox.innerHTML = '<div style="color:#999;margin-top:8px;">문의 때 적은 글을 불러오지 못했습니다.</div>';
+    else if ((q.data || []).length) tBox.innerHTML = '<div style="margin-top:10px;font-size:13px;font-weight:600;color:#555;">문의 때 적은 글</div>'
+      + q.data.map(x => row(x.inquiry_date, x.body)).join('');
+    nBox.innerHTML = '<div style="margin-top:16px;font-weight:bold;">상담 메모</div>'
+      + (n.error ? '<div style="color:#999;padding:4px 0;">상담 메모를 불러오지 못했습니다.</div>'
+        : (n.data || []).length ? n.data.map(x => row(x.note_date, x.content)).join('')
+        : '<div style="color:#999;padding:4px 0;">선생님께 전하는 상담 메모가 없습니다.</div>');
   }
 
   // ---------- 평가 일정 (2026-11-06) — 보기 전용 ----------

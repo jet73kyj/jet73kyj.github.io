@@ -97,8 +97,35 @@ async function ikReadForms() {
   return true;
 }
 
+// 문의 때 적은 글 (2027-01-01) — 이미 등록된 아동으로 새 문의를 넣으면 상담 내용이 문의 메모로 들어가 안 보였음
+//   셈은 서버 창구 nl_inq_talk 한 곳 · 상자(ikTalk)가 있는 화면만 그림
+async function ikTalk(cid) {
+  const box = ik$('ikTalk');
+  if (!box) return;
+  box.innerHTML = '';
+  const { data, error } = await IKC.sb.rpc('nl_inq_talk', { p_child: cid });
+  if (IK_CID !== cid) return;
+  if (error) { box.innerHTML = '<div style="color:#993C1D;font-size:13px;margin-top:8px;">문의 때 적은 글을 읽지 못했습니다.</div>'; return; }
+  box.innerHTML = (data || []).map(x =>
+    '<div style="margin-top:10px;padding-top:8px;border-top:1px dashed #eceee9;">'
+    + '<div style="font-size:12.5px;color:#5F5E5A;font-weight:600;">문의 때 적은 글 <span style="font-weight:normal;color:#A39C95;">· '
+    + ikEsc(x.inquiry_date || '날짜 없음') + '</span></div>'
+    + '<div style="font-size:14px;line-height:1.7;white-space:pre-line;">' + ikEsc(x.body) + '</div></div>').join('');
+}
+// 초기 상담 글을 저장하기 전 — 그 사이 다른 화면에서 고쳤으면 묻는다 (2027-01-01)
+//   돌려주는 값: 참 = 저장해도 됨 / 거짓 = 그만
+async function ikMemoFresh(cid, orig) {
+  const { data, error } = await IKC.sb.from('nl_children').select('memo').eq('id', cid).single();
+  if (error) throw error;
+  if (String((data && data.memo) || '').trim() === String(orig || '').trim()) return true;
+  return confirm('이 아동의 초기 상담 글이 그 사이 다른 화면에서 고쳐졌습니다.\n\n'
+    + '지금 서버에 있는 글:\n' + String((data && data.memo) || '(비어 있음)').slice(0, 300) + '\n\n'
+    + '확인 — 내가 쓴 글로 바꿉니다 (위 글은 사라집니다)\n취소 — 저장하지 않습니다');
+}
+
 async function ikLoad(cid) {
   IK_CID = cid;
+  ikTalk(cid);
   const wr = ikCanWrite();
   ik$('ikLinkBtn').style.display = wr ? '' : 'none';
   ik$('ikNewBtn').style.display = wr ? '' : 'none';
@@ -249,7 +276,7 @@ function ikShow(note, answers) {
   const k = ikKid();
   const f = IK_FORMS.find(x => x.id === note.form_id);
   const items = IK_ITEMS[note.form_id] || [];
-  ik$('ikTitle').textContent = '초기 상담지 — ' + IK_CID + '번 ' + (k.name || '') + ' · ' + ikAgeTxt(ikMonths(k.birth, note.consult_on));
+  ik$('ikTitle').textContent = '초기 상담지 — ' + (k.name || '') + ' (' + IK_CID + '번) · ' + ikAgeTxt(ikMonths(k.birth, note.consult_on));
   ik$('ikSub').textContent = (f ? f.name : '') + ' · '
     + (note.source === '학부모' ? '학부모가 적음' : note.source === '구글' ? '구글 자료' : '센터에서 적음')
     + (note.created_at ? ' · ' + ikDayKo(note.created_at) : '');
@@ -421,6 +448,7 @@ window.NLIntake = {
   },
   bindBox() { ikBindBox(); },
   load(cid) { return ikLoad(cid); },
+  memoFresh(cid, orig) { return ikMemoFresh(cid, orig); },
   canWrite() { return ikCanWrite(); },
   box() {
     return '<div class="logbox ikbx" id="ikBox">'

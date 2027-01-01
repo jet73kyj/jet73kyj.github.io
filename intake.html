@@ -153,7 +153,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="nl-login.js"></script>
-<script src="nl-evaldocs.js"></script>
+<script src="nl-evaldocs.js?v=0101"></script>
 <script>
 const URL_ = 'https://mrezaqgfyvgdtukzkidb.supabase.co';
 const KEY_ = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1yZXphcWdmeXZnZHR1a3praWRiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE3MjMxNjEsImV4cCI6MjA5NzI5OTE2MX0.xNWlRG9XajOg4cE6SgeVne8kFiO8ZiQCatJHRymT6nc';
@@ -210,14 +210,20 @@ async function fetchAll(q) {
 async function loadAll() {
   $('rows').innerHTML = '<tr><td colspan="7" class="empty">불러오는 중...</td></tr>';
   try {
-    const [kids, ths, scs, tts, trs, evs, docs] = await Promise.all([
+    const d120 = new Date(Date.now() + 9 * 3600000 - 120 * 86400000).toISOString().slice(0, 10);
+    const [kids, ths, scs, tts, trs, evs, docs, sheets, mks] = await Promise.all([
       fetchAll(() => sb.from('nl_children').select('id, name, birth, status, memo, memo_at').order('id')),
       fetchAll(() => sb.from('nl_therapies').select('id, child_id, therapy_type_id, support_type_id, started_on, ended_on')),
       fetchAll(() => sb.from('nl_therapy_schedules').select('id, therapy_id, weekday, start_time, therapist_id, from_date, to_month, to_date')),
       fetchAll(() => sb.from('nl_therapy_types').select('id, name')),
       fetchAll(() => sb.from('nl_trial_lessons').select('child_id, lesson_date, therapist_id, status')),
       fetchAll(() => sb.from('nl_evaluations').select('child_id, eval_date, therapist_id, status')),
-      fetchAll(() => sb.from('nl_eval_docs').select('child_id, source'))
+      fetchAll(() => sb.from('nl_eval_docs').select('child_id, source')),
+      // 상담지만 있는 아동이 「없음」으로 나오던 것 (2027-01-01)
+      fetchAll(() => sb.from('nl_intake_notes').select('child_id, consult_on').order('id')),
+      // 보강만 맡은 아동도 목록에 (2027-01-01) — 넉 달 안 자기 회기
+      ADMIN ? Promise.resolve([]) : fetchAll(() => sb.from('nl_sessions').select('id, child_id, plan_date')
+        .eq('therapist_id', MEID).neq('status', '취소').gte('plan_date', d120).order('id'))
     ]);
     const TT = {}; tts.forEach(t => TT[t.id] = t.name);
     const today = todayStr(), thisMon = today.slice(0, 7);
@@ -264,6 +270,10 @@ async function loadAll() {
       if (!ADMIN && Number(r.therapist_id) !== MEID) return;
       pickNear(evl, r.child_id, r.eval_date);
     });
+    const mk = {};
+    mks.forEach(r => pickNear(mk, r.child_id, r.plan_date));
+    const sh = {};
+    sheets.forEach(x => { const d = String(x.consult_on || ''); if (sh[x.child_id] == null || d > sh[x.child_id]) sh[x.child_id] = d; });
     const dc = {};
     docs.forEach(d => {
       const o = dc[d.child_id] = dc[d.child_id] || { c: 0, o: 0 };
@@ -273,12 +283,13 @@ async function loadAll() {
     LIST = kids.filter(k => {
       if (ADMIN) return k.status === '치료중' || k.status === '대기중';
       // 선생님 — 서버가 준 아동 중 맡은 수업·체험·평가가 있는 아동
-      return cls[k.id] || trial[k.id] || evl[k.id];
+      return cls[k.id] || trial[k.id] || evl[k.id] || mk[k.id];
     }).map(k => {
       const f = (ADMIN ? first[k.id] : (tfirst[k.id] || first[k.id])) || '';
       return {
         id: k.id, name: k.name, birth: k.birth, status: k.status,
-        memoAt: k.memo_at || '', hasMemo: !!String(k.memo || '').trim(),
+        memoAt: k.memo_at || '', hasMemo: !!String(k.memo || '').trim(), sheet: sh[k.id],
+        mk: !cls[k.id] && !trial[k.id] && !evl[k.id] ? (mk[k.id] || '') : '',
         cls: cls[k.id] || [], first: f,
         isNew: !!f && f >= thisMon + '-01',
         trial: trial[k.id] || '', ev: evl[k.id] || '',
@@ -313,7 +324,8 @@ function draw() {
   $('rows').innerHTML = list.map(r => {
     const tags = []
       .concat(r.trial ? ['<span class="tag t-tr">체험 ' + md(r.trial) + '</span>'] : [])
-      .concat(r.ev ? ['<span class="tag t-ev">평가 ' + md(r.ev) + '</span>'] : []);
+      .concat(r.ev ? ['<span class="tag t-ev">평가 ' + md(r.ev) + '</span>'] : [])
+      .concat(r.mk ? ['<span class="tag t-tr">대신 수업 ' + md(r.mk) + '</span>'] : []);
     const firstTxt = r.first
       ? (r.isNew
           ? '<span class="tag t-new">' + md(r.first) + (r.first >= today ? ' 예정' : '') + '</span>'
@@ -322,9 +334,9 @@ function draw() {
     const docTxt = (r.dc.c + r.dc.o)
       ? [r.dc.c ? '센터 ' + r.dc.c : '', r.dc.o ? '타기관 ' + r.dc.o : ''].filter(Boolean).join(' · ')
       : '<span class="dim">없음</span>';
-    const memoTxt = r.hasMemo
-      ? (r.memoAt ? md(r.memoAt) + ' 적음' : '있음')
-      : '<span class="dim">없음</span>';
+    const memoTxt = [r.hasMemo ? '글' + (r.memoAt ? ' ' + md(r.memoAt) : '') : '',
+                     r.sheet != null ? '상담지' + (r.sheet ? ' ' + md(r.sheet) : '') : ''].filter(Boolean).join(' · ')
+      || '<span class="dim">없음</span>';
     return '<tr class="' + (r.isNew ? 'new' : '') + '">'
       + '<td class="no" data-l="번호">' + r.id + '</td>'
       + '<td><span class="nm">' + esc(r.name) + '</span> '

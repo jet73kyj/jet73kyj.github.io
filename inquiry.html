@@ -714,6 +714,21 @@
       <input id="d_endreason" type="hidden">
     </div>
 
+    <!-- 초기 상담 (2027-01-01 은정님) — 상담 글 · 상담지 · 문의 때 적은 글을 한 상자로 · 아동 목록과 같은 모양 -->
+    <div class="logbox" id="ikBox" style="margin-bottom:12px;">
+      <div class="logbox-t" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <span>📝 초기 상담</span>
+        <span style="flex:1 1 auto;"></span>
+        <button type="button" id="ikLinkBtn" class="tab" style="font-size:12.5px;padding:5px 11px;">📨 질문지 문자 안내</button>
+        <button type="button" id="ikNewBtn" class="tab" style="font-size:12.5px;padding:5px 11px;">✏️ 상담지 직접 쓰기</button>
+        <button type="button" id="kmEditBtn" class="tab" style="font-size:12.5px;padding:5px 11px;">✏️ 글 수정</button>
+      </div>
+      <div id="ikMemo"></div>
+      <div style="margin-top:8px;padding-top:8px;border-top:1px dashed #eceee9;font-size:12.5px;color:#5F5E5A;font-weight:600;">상담지</div>
+      <div id="ikList" style="font-size:13.5px;line-height:1.8;"></div>
+      <div id="ikTalk"></div>
+    </div>
+
     <div class="logbox">
       <div class="logbox-t">기록
         <span style="font-weight:normal;color:#888;font-size:12.5px;">— 날짜 차례</span>
@@ -721,17 +736,6 @@
               padding:4px 10px; border-radius:12px; margin-left:8px;"></span>
       </div>
       <div id="tl"></div>
-    </div>
-
-    <!-- 초기 상담지 (2026-10-08 은정님) -->
-    <div class="logbox" id="ikBox" style="margin-top:12px;">
-      <div class="logbox-t" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-        <span>초기 상담지</span>
-        <span style="flex:1 1 auto;"></span>
-        <button type="button" id="ikLinkBtn" class="tab" style="font-size:12.5px;padding:5px 11px;">📨 질문지 문자 안내</button>
-        <button type="button" id="ikNewBtn" class="tab" style="font-size:12.5px;padding:5px 11px;">✏️ 직접 쓰기</button>
-      </div>
-      <div id="ikList" style="font-size:13.5px;line-height:1.8;"></div>
     </div>
 
     <!-- 콘텐츠 주제 (2026-11-15 은정님) — 부모님 걱정을 일반 질문으로 · 자라는나무 콘텐츠로 나감 (아동 · 상담 번호는 안 나감) -->
@@ -763,7 +767,7 @@
         <button type="button" id="tabEv"  class="tab">＋ 평가 줄</button>
         <button type="button" id="tabTr"  class="tab"
                 style="background:#eef6fb;border:1px solid #9cc8e6;color:#0c447c;">＋ 체험 수업</button>
-        <button type="button" id="tabKm"  class="tab" style="display:none;">✏️ 아동 메모</button>
+        <button type="button" id="tabKm"  class="tab" style="display:none;">✏️ 초기 상담 글</button>
         <button type="button" id="dvOther" class="tab"
                 style="background:#e3f0fb;border:1px solid #85b7eb;color:#0c447c;
                        font-weight:600;">📎 평가보고서 <span id="dvOtherN"></span></button>
@@ -798,7 +802,7 @@
 
       <div id="kmHome"></div>
       <div id="kmForm" style="display:none;">
-        <div style="font-size:12.5px; color:#666; margin-bottom:4px;">아동 메모
+        <div style="font-size:12.5px; color:#666; margin-bottom:4px;">상담 글
           <span id="dkmDate" style="color:#999;"></span></div>
         <textarea id="d_kmemo" rows="7" style="font:inherit; font-size:14px; padding:9px 11px;
           width:100%; box-sizing:border-box; resize:vertical; line-height:1.7;"></textarea>
@@ -887,9 +891,9 @@
 <!-- 초기 상담지 창은 nl-intake.js 가 넣음 (2026-11-09) -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="nl-login.js"></script>
-<script src="nl-evaldocs.js"></script>
+<script src="nl-evaldocs.js?v=0101"></script>
 <script src="nl-trials.js"></script>
-<script src="nl-intake.js"></script>
+<script src="nl-intake.js?v=0101"></script>
 <script>
 // 저장 결과 확인 (2026-11-21) — 표 잠금에 걸리면 오류 없이 0줄이 바뀌므로 돌려받은 줄 수를 본다
 async function rowsOk(q) {
@@ -1356,6 +1360,7 @@ async function openDetail(id) {
   // 아동 메모 — 등록 때 적은 상담 내용은 아동 표에 있다
   const kk = KIDS.find(k => k.id === r.child_id);
   dkmShow(kk && kk.memo ? kk.memo : '', kk ? kk.memo_at : null);
+  drawKm(kk);   // 앞 아동 글이 잠깐 보이지 않게
   const _bd = kk && kk.birth ? String(kk.birth).slice(0, 10) : '';
   $('d_birth').value = _bd; $('d_birth').dataset.orig = _bd; drawDAge();
   drawDTel(r.child_id, kk);
@@ -1633,7 +1638,7 @@ function detPending() {
   if ($('detBox').style.display === 'none' || !openId) return out;
   const km = $('d_kmemo');
   const db = $('d_birth');
-  if (DET_DIRTY || (km.value.trim() !== (km.dataset.orig || '')) || (db.value && db.value !== (db.dataset.orig || ''))) out.push('윗칸 · 평가 줄 · 아동 메모 (아래 「저장」)');
+  if (DET_DIRTY || (km.value.trim() !== (km.dataset.orig || '')) || (db.value && db.value !== (db.dataset.orig || ''))) out.push('윗칸 · 평가 줄 · 초기 상담 글 (아래 「저장」)');
   const lc = $('l_content');
   if (lc.value.trim() && lc.value.trim() !== (lc.dataset.orig || '')) out.push('상담 기록 (「기록 추가」)');
   if (logInlineDirty()) out.push('고치던 상담 기록 (그 줄 「저장」)');
@@ -1782,7 +1787,7 @@ async function loadLogs(id) {
   drawTimeline();
 }
 
-// ── 한 줄기 기록 — 아동 메모 · 평가 · 상담 기록을 날짜 차례로 ──
+// ── 한 줄기 기록 — 평가 · 상담 기록을 날짜 차례로 ──
 function tlTag(txt, bg, fg) {
   return '<span style="font-size:12px; background:' + bg + '; color:' + fg
        + '; padding:2px 8px; border-radius:10px; white-space:nowrap;">' + txt + '</span>';
@@ -1797,10 +1802,22 @@ function tlRow(date, tag, body, btn) {
        + ' white-space:pre-line;">' + body + '</div>' + btn + '</div>';
 }
 
+// 초기 상담 상자의 「상담 글」 (아동 표 memo) — 수정 중이면 그 자리에 쓰는 칸 (2027-01-01)
+function drawKm(kk) {
+  const at = kk && kk.memo_at ? ' · ' + String(kk.memo_at).slice(0, 10) + ' 적음' : '';
+  $('ikMemo').innerHTML = (KMEDIT ? '<div id="kmSlot"></div>'
+    : '<div style="font-size:12.5px;color:#5F5E5A;font-weight:600;">상담 글<span style="font-weight:normal;color:#A39C95;">' + esc(at) + '</span></div>'
+      + '<div style="font-size:14px;line-height:1.7;white-space:pre-line;">'
+      + (kk && kk.memo ? esc(kk.memo) : '<span style="color:#999;">아직 적은 상담 글이 없습니다. 「✏️ 글 수정」을 눌러 적으세요.</span>') + '</div>');
+  $('kmEditBtn').style.display = KMEDIT ? 'none' : '';
+  const slot = $('kmSlot');
+  if (slot) { slot.appendChild($('kmForm')); $('kmForm').style.display = 'block'; }
+}
+
 function drawTimeline() {
   kmGoHome();
   const r = ALL.find(x => x.id === openId);
-  if (!r) { $('tl').innerHTML = ''; return; }
+  if (!r) { $('tl').innerHTML = ''; $('ikMemo').innerHTML = ''; return; }
   const kk = KIDS.find(k => k.id === r.child_id);
   const parts = [];
 
@@ -1865,36 +1882,14 @@ function drawTimeline() {
     });
   });
 
-  // 아동 메모
-  if (kk && kk.memo) {
-    parts.push({
-      d: kk.memo_at ? String(kk.memo_at) : String(r.inquiry_date || ''),
-      html: tlRow(kk.memo_at ? String(kk.memo_at) : '날짜 없음',
-        tlTag('아동 메모', '#fff8e1', '#8a6116'), KMEDIT ? '<div id="kmSlot" style="white-space:normal;"></div>' : esc(kk.memo),
-        '<button type="button" class="tab tlKmEdit' + (KMEDIT ? ' on' : '') + '" style="padding:3px 9px; font-size:12px;">'
-        + (KMEDIT ? '수정 중' : '수정') + '</button>')
-    });
-  }
-  // 아동 메모가 없는 아동 — 맨 위에 적기 줄
-  let kmTop = '';
-  if (kk && !kk.memo) {
-    kmTop = tlRow('', tlTag('아동 메모', '#fff8e1', '#8a6116'),
-      KMEDIT ? '<div id="kmSlot" style="white-space:normal;"></div>' : '<span style="color:#999;">아직 적힌 아동 메모가 없습니다.</span>',
-      '<button type="button" class="tab tlKmEdit' + (KMEDIT ? ' on' : '') + '" style="padding:3px 9px; font-size:12px;">'
-      + (KMEDIT ? '적는 중' : '＋ 아동 메모 적기') + '</button>');
-  }
-
-  if (!parts.length && !kmTop) {
+  drawKm(kk);
+  if (!parts.length) {
     $('tl').innerHTML = '<div class="lognone">아직 기록이 없습니다. 아래에서 적어 주세요.</div>';
     return;
   }
   parts.sort((a, b) => String(a.d).localeCompare(String(b.d)));
-  $('tl').innerHTML = kmTop + (parts.length ? parts.map(x => x.html).join('')
-    : '<div class="lognone">아직 기록이 없습니다. 아래에서 적어 주세요.</div>');
-  const slot = $('kmSlot');
-  if (KMEDIT && slot) { slot.appendChild($('kmForm')); $('kmForm').style.display = 'block'; }
+  $('tl').innerHTML = parts.map(x => x.html).join('');
 
-  $('tl').querySelectorAll('.tlKmEdit').forEach(b => b.onclick = () => kmEditStart());
   $('tl').querySelectorAll('.tlEvEdit').forEach(b => b.onclick = () => tlTab('ev'));
   $('tl').querySelectorAll('.tlTrEdit').forEach(b => b.onclick = () => tlTab('tr'));
   $('tl').querySelectorAll('.tlLogEdit').forEach(b => b.onclick = () => logEdit(Number(b.dataset.id)));
@@ -1958,6 +1953,7 @@ function tlTab(which, noScroll) {
 }
 $('tabLog').onclick = () => tlTab('log');
 $('tabKm').onclick  = () => kmEditStart();
+$('kmEditBtn').onclick = () => kmEditStart();
 $('tabEv').onclick  = () => tlTab('ev');
 $('tabTr').onclick  = () => tlTab('tr');
 
@@ -1971,7 +1967,7 @@ function logEdit(lid) {
   LOGDRAFT = Object.assign({}, LOGORIG);
   if (KMEDIT) {
     const m = $('d_kmemo');
-    if (m.value.trim() !== (m.dataset.orig || '') && !confirm('고치던 아동 메모가 저장되지 않았습니다. 버리고 이 줄을 고칠까요?')) return;
+    if (m.value.trim() !== (m.dataset.orig || '') && !confirm('고치던 초기 상담 글이 저장되지 않았습니다. 버리고 이 줄을 고칠까요?')) return;
     m.value = m.dataset.orig || ''; KMEDIT = false;
   }
   LOGEDIT  = lid;
@@ -2024,7 +2020,7 @@ function dkmShow(text, at) {
 
 $('dkmCancel').onclick = () => {
   const m = $('d_kmemo');
-  if (m.value.trim() !== (m.dataset.orig || '') && !confirm('고친 아동 메모를 버리고 나갈까요?')) return;
+  if (m.value.trim() !== (m.dataset.orig || '') && !confirm('고친 초기 상담 글을 버리고 나갈까요?')) return;
   const r = ALL.find(x => x.id === openId);
   const kk = r ? KIDS.find(k => k.id === r.child_id) : null;
   dkmShow(m.dataset.orig || '', kk ? kk.memo_at : null);
@@ -2042,7 +2038,7 @@ function kmGoHome() {
 }
 function kmEditStart() {
   if (KMEDIT) { const m0 = $('d_kmemo'); m0.focus(); return; }
-  if (logInlineDirty() && !confirm('고치던 상담 기록이 저장되지 않았습니다. 버리고 아동 메모를 고칠까요?')) return;
+  if (logInlineDirty() && !confirm('고치던 상담 기록이 저장되지 않았습니다. 버리고 초기 상담 글을 고칠까요?')) return;
   LOGEDIT = LOGDRAFT = LOGORIG = null;
   KMEDIT = true;
   $('dkmMsg').textContent = '';
@@ -2062,6 +2058,11 @@ $('dkmSave').onclick = async () => {
   $('dkmSave').disabled = true;
   $('dkmSave').textContent = '저장 중...';
   try {
+    if (!(await NLIntake.memoFresh(r.child_id, $('d_kmemo').dataset.orig))) {
+      $('dkmMsg').style.color = '#c62828';
+      $('dkmMsg').textContent = '저장하지 않았습니다. 쓴 글은 칸에 그대로 있습니다.';
+      return;
+    }
     const { data: kd, error } = await sb.from('nl_children')
       .update({ memo: v || null, memo_at: today(), updated_at: new Date().toISOString() })
       .eq('id', r.child_id).select('id');
@@ -2323,13 +2324,16 @@ $('saveDet').onclick = async () => {
     // 아동 메모가 바뀌었으면 아동 표에도 저장한다
     const km = $('d_kmemo').value.trim();
     if (km !== ($('d_kmemo').dataset.orig || '')) {
+      if (!(await NLIntake.memoFresh(data.child_id, $('d_kmemo').dataset.orig)))
+        throw new Error('초기 상담 글은 저장하지 않았습니다. (문의 칸은 저장됨 · 쓴 글은 칸에 그대로 있습니다)');
       const { error: ek } = await rowsOk(sb.from('nl_children')
-        .update({ memo: km || null, updated_at: new Date().toISOString() })
+        .update({ memo: km || null, memo_at: today(), updated_at: new Date().toISOString() })
         .eq('id', data.child_id).select('id'));
-      if (ek) throw new Error('아동 메모 저장 실패: ' + ek.message);
+      if (ek) throw new Error('초기 상담 글 저장 실패: ' + ek.message);
       const kk = KIDS.find(k => k.id === data.child_id);
-      if (kk) kk.memo = km || null;
-      $('d_kmemo').dataset.orig = km;
+      if (kk) { kk.memo = km || null; kk.memo_at = today(); }
+      dkmShow(km, today());
+      drawKm(kk);
     }
 
     // 생년월일이 바뀌었으면 아동 표에도 저장한다 (2026-10-14)
