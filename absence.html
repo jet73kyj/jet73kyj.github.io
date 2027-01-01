@@ -117,7 +117,7 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="nl-login.js"></script>
+<script src="nl-login.js?v=0101r"></script>
 <script src="nl-live-alert.js"></script>
 <script>
 const URL_ = 'https://mrezaqgfyvgdtukzkidb.supabase.co';
@@ -655,11 +655,11 @@ async function afterLogin(user) {
     try { await sb.auth.signOut({ scope: 'local' }); } catch (e) {}
     show($('msg'), '⚠️ 직원 표에 이 이메일이 없습니다.\n관리자에게 문의하세요.', false); return;
   }
-  nlKeep(me.id);   // 대표(8번)만 로그인을 브라우저에 남긴다
+  nlMe(me); nlKeep(me.id);   // 대표(8번)만 로그인을 브라우저에 남긴다
 
-  const can = [8, 19].includes(Number(me.id)) || /관리자|행정/.test(me.role || '') || me.role === '치료사';
+  const can = nlIs('office', me) || me.role === '치료사';
   // 담당 선생님도 자기 수업 요청을 확정 · 반려 (2026-10-05 은정님 · 서버 nl_abs_can · nl_x8_can 이 다시 따짐)
-  TEACHER = !([8, 19].includes(Number(me.id)) || /관리자|행정/.test(me.role || ''));
+  TEACHER = !(nlIs('office', me));
   if (!can) {
     show($('msg'), '⚠️ 관리자·행정 · 담당 선생님만 볼 수 있습니다.', false);
     nlKeepOff();

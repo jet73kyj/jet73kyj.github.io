@@ -262,7 +262,7 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="nl-login.js"></script>
+<script src="nl-login.js?v=0101r"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script>
 const URL_ = 'https://mrezaqgfyvgdtukzkidb.supabase.co';
@@ -1005,9 +1005,9 @@ async function afterLogin(user) {
     .eq('login_email', user.email.toLowerCase()).maybeSingle();
   if (e1)  { show($('msg'), '❌ 직원 조회 실패\n' + e1.message, false); return; }
   if (!me) { show($('msg'), '⚠️ 직원 표에 이 이메일이 없습니다.', false); return; }
-  nlKeep(me.id);   // 대표(8번)만 로그인을 브라우저에 남긴다
+  nlMe(me); nlKeep(me.id);   // 대표(8번)만 로그인을 브라우저에 남긴다
 
-  const can = [8, 19].includes(Number(me.id)) || /관리자|행정/.test(me.role || '');
+  const can = nlIs('office', me);
   if (!can) {
     show($('msg'), '⚠️ 관리자·행정 선생님만 볼 수 있습니다.', false);
     nlKeepOff();

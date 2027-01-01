@@ -193,7 +193,7 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="nl-login.js"></script>
+<script src="nl-login.js?v=0101r"></script>
 <script src="nl-printfit.js?v=1222"></script>
 <script>NLFit.add('.sheet', { mode:'tail', w:186, h:273 });</script>   <!-- 서명 · 직인 · 로고가 다음 장으로 넘어가지 않게 (2026-12-22) -->
 <script>
@@ -284,7 +284,7 @@ const LVNM = { 1: '심각하지 않다', 2: '심각하다', 3: '매우 심각하
 
 let ITEMSALL = {};
 let ME = null, KIDS = [], RESULTS = [], ITEMS = {}, PICK = null, ANS = [], DIRTY = false, CURVIEW = null;
-function CAN_EDIT() { return ME && [8, 19, 11].includes(Number(ME.id)); }
+function CAN_EDIT() { return ME && nlIs('admin', ME); }
 async function readAll(mk) {
   let out = [];
   for (let from = 0; ; from += 1000) {
@@ -348,7 +348,7 @@ function restoreState() {
   if (!st) return;
   if (st.t && st.t !== TCODE) { setTest(st.t); drawList(); }
   if (st.scr === 'viewBox' && st.vid && RESULTS.some(r => Number(r.id) === Number(st.vid))) { openView(st.vid); return; }
-  if (st.scr === 'itemsBox' && [8, 19].includes(Number(ME.id))) { $('itemsBtn').onclick(); return; }
+  if (st.scr === 'itemsBox' && nlIs('office', ME)) { $('itemsBtn').onclick(); return; }
   if (st.scr === 'takeBox' && st.cid && kidOf(st.cid) && itemsReady()) {
     openTake(st.cid);
     if (st.date) $('t_date').value = st.date;
@@ -529,7 +529,7 @@ function parseItems(t) {
   return { map: out, bad: bad };
 }
 $('itemsBtn').onclick = () => {
-  if (![8, 19].includes(Number(ME.id))) { show('문항 넣기는 원장 · 행정만 할 수 있습니다.', false); return; }
+  if (!nlIs('office', ME)) { show('문항 넣기는 원장 · 행정만 할 수 있습니다.', false); return; }
   hideMsg();
   $('itemsTitle').textContent = '문항 넣기 — ' + T().nm;
   $('itemsSub').innerHTML = '센터가 가지고 있는 ' + esc(T().nm) + ' 검사지의 문항을 <b>한 줄에 한 문항씩</b> 붙여넣으세요. 앞의 번호(「1.」)는 있어도 없어도 됩니다.'
@@ -581,7 +581,7 @@ async function afterLogin(user) {
   const { data: me, error } = await sb.from('nl_therapists').select('id, name, role')
     .eq('login_email', user.email.toLowerCase()).maybeSingle();
   if (error || !me) { location.replace('index.html'); return; }
-  nlKeep(me.id);
+  nlMe(me); nlKeep(me.id);
   ME = me;
   $('mainBox').style.display = '';
   $('who').textContent = me.name + ' (' + (me.role || '') + ')';

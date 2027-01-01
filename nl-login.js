@@ -23,6 +23,45 @@
   var BOSS = 8;                    // 대표(은정님) 번호
   var DAYS = 30;                   // 휴대폰에서 로그인을 유지하는 날 수
 
+  // ── 역할 판단 한 곳 (2027-01-01) — 화면마다 직원 번호를 적지 않고 여기에 묻는다 ──
+  //   화면은 로그인 뒤 nlMe(me) 로 자기 줄(id · role)을 알려 주고, nlIs('office') 처럼 묻는다
+  //   nlIs(종류, 누구) — 누구를 비우면 로그인한 사람 · 직원 줄(id · role)이나 번호를 넣어도 됨
+  //   역할을 못 읽은 때(옛 화면이 번호만 넘길 때)만 아래 번호 표를 쓴다
+  var NLME = null;
+  var ROLE_NUM = { 8: '관리자', 19: '행정', 11: '데스크', 10: '홍보' };
+  var ROLE_SET = {
+    boss:   ['관리자'],
+    office: ['관리자', '행정'],
+    admin:  ['관리자', '행정', '데스크'],
+    news:   ['관리자', '행정', '홍보'],
+    promo:  ['관리자', '홍보'],
+    guide:  ['관리자', '행정', '홍보', '데스크'],
+    clerk:  ['행정'],
+    desk:   ['데스크']
+  };
+  w.nlMe = function (row) {
+    if (row && row.id != null) {
+      var r = String(row.role || '').trim();
+      if (!NLME || NLME.id !== Number(row.id) || r) NLME = { id: Number(row.id), role: r || (NLME && NLME.id === Number(row.id) ? NLME.role : '') };
+    }
+    return NLME;
+  };
+  w.nlRoleOf = function (who) {
+    if (who == null) who = NLME;
+    if (who && typeof who === 'object') {
+      var r = String(who.role || '').trim();
+      if (r) return r;
+      who = who.id;
+    }
+    var n = Number(who);
+    if (NLME && NLME.id === n && NLME.role) return NLME.role;
+    return ROLE_NUM[n] || '';
+  };
+  w.nlIs = function (kind, who) {
+    var set = ROLE_SET[kind] || [];
+    return set.indexOf(w.nlRoleOf(who)) >= 0;
+  };
+
   // 휴대폰·태블릿인가
   //   화면 너비와 손가락으로 만지는 기기인지를 함께 본다
   w.nlIsMobile = function () {
@@ -173,12 +212,12 @@
   w.nlKeep = function (id) {
     if (leftGate(id)) return;
     if (blockIfMobile(id)) return;
-    var keep = (Number(id) === BOSS) || w.nlIsMobile();
+    var keep = w.nlIs('boss', id) || w.nlIsMobile();
     if (!keep) { w.nlKeepOff(); return; }
     try {
       w.localStorage.setItem(KEEP, '1');
       // 대표는 기한 없이, 휴대폰은 30일
-      if (Number(id) === BOSS) w.localStorage.removeItem(TILL);
+      if (w.nlIs('boss', id)) w.localStorage.removeItem(TILL);
       else w.localStorage.setItem(TILL,
              String(Date.now() + DAYS * 24 * 60 * 60 * 1000));
       // 이미 탭에 담긴 로그인 정보를 브라우저 쪽으로 옮겨 둔다
@@ -381,8 +420,8 @@
   function menuItems() {
     var out = [];
     (w.NL_MENU || []).forEach(function (g) {
-      if (g.boss && ME.id !== 8) return;
-      var its = (g.items || []).filter(function (it) { return (it.roles || []).indexOf(ME.role) >= 0 && (!it.boss || ME.id === 8); });
+      if (g.boss && !w.nlIs('boss', ME)) return;
+      var its = (g.items || []).filter(function (it) { return (it.roles || []).indexOf(ME.role) >= 0 && (!it.boss || w.nlIs('boss', ME)); });
       if (its.length) out.push({ grp: g.grp, items: its });
     });
     return out;
@@ -571,6 +610,7 @@
     client.from('nl_therapists').select('id, role').eq('id', id).maybeSingle().then(function (r) {
       if (!r || !r.data) return;
       ME = { id: Number(id), role: String(r.data.role || '').trim() };
+      w.nlMe(ME);
       if (w.NL_MENU) putMenu(); else loadScript('nl-menu.js?v=1111', putMenu);
       try { new MutationObserver(function (ms) {
               // 띠 안에서만 바뀐 것은 건너뜀 (돌고 돌지 않게)
