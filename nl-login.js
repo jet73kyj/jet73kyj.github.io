@@ -153,17 +153,17 @@
     return true;
   }
 
-  // 퇴사 뒤 14일 — 기록지 화면만 (2026-10-03)
+  // 퇴사 뒤 — 기록지(치료사 1개월) · 내 정산 · 내 급여명세서(퇴사한 달의 다음 달 10일까지)만 (2027-01-01)
   //   홈(index.html)이 로그인할 때 「nl_left_mode = 번호|퇴사일」을 남긴다
-  //   그 직원이면 기록지 · 홈 말고는 홈으로 돌려보낸다 (15일째부터는 서버가 자료를 막음)
+  //   그 직원이면 위 화면 · 홈 말고는 홈으로 돌려보낸다 (기한은 서버 nl_me · nl_me_pay · nl_me_salary 가 정함)
   function leftGate(id) {
     try {
       var v = String(w.localStorage.getItem('nl_left_mode') || '');
       if (!v || v.split('|')[0] !== String(id)) return false;
       var f = String(w.location.pathname || '').split('/').pop() || 'index.html';
       // 내 급여명세서도 열림 — 퇴사한 직원도 자기 명세서는 봐야 함 (2026-10-08)
-      if (/^record-/.test(f) || f === 'my-salary.html' || f === 'index.html' || f === '') return false;
-      w.alert('퇴사 처리된 계정입니다.\n기록지 화면만 열 수 있습니다.');
+      if (/^record-/.test(f) || f === 'my-salary.html' || f === 'my-pay.html' || f === 'index.html' || f === '') return false;
+      w.alert('퇴사 처리된 계정입니다.\n기록지 · 내 정산 · 내 급여명세서만 열 수 있습니다.');
       w.location.replace('index.html');
       return true;
     } catch (e) { return false; }

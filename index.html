@@ -257,10 +257,17 @@ async function afterLogin(user) {
     try { await sb.auth.signOut({ scope: 'local' }); } catch (e) {}
     show($('msg'), '⚠️ 직원 표에 이 이메일이 없습니다.\n관리자에게 문의하세요.', false); return;
   }
-  // 퇴사 뒤 14일 — 기록지만 (2026-10-03 은정님 · 서버 nl_me 는 15일째부터 막음)
+  // 퇴사 뒤 — 기록지 1개월 · 내 정산 · 급여명세서는 퇴사한 달의 다음 달 10일까지 (2027-01-01 은정님 · 기한은 서버가 막음)
   const _t0 = new Date();
   const _today = _t0.getFullYear() + '-' + String(_t0.getMonth() + 1).padStart(2, '0') + '-' + String(_t0.getDate()).padStart(2, '0');
   const LEFT = !!(me.left_on && _today > me.left_on);
+  // 내 정산 · 내 급여명세서 메뉴 — 퇴사한 달의 다음 달 10일까지만 보인다
+  let PAYOPEN = true;
+  if (LEFT) {
+    const _l = String(me.left_on).slice(0, 10).split('-').map(Number);
+    const _ny = _l[1] === 12 ? _l[0] + 1 : _l[0], _nm = _l[1] === 12 ? 1 : _l[1] + 1;
+    PAYOPEN = _today <= _ny + '-' + String(_nm).padStart(2, '0') + '-10';
+  }
   try {
     if (LEFT) localStorage.setItem('nl_left_mode', me.id + '|' + me.left_on);
     else localStorage.removeItem('nl_left_mode');
@@ -324,7 +331,7 @@ async function afterLogin(user) {
   MENU.forEach(g => {
     if (g.boss && !isBoss) return;      // 대표만 보는 묶음
     const list = g.items.filter(it => it.roles.includes(role) && (!it.boss || isBoss)
-      && (!LEFT || /^record-/.test(it.f) || it.f === 'my-salary.html'));   // 퇴사 뒤에는 기록지 · 내 급여명세서만 (2026-10-08)
+      && (!LEFT || /^record-/.test(it.f) || (PAYOPEN && (it.f === 'my-salary.html' || it.f === 'my-pay.html'))));   // 퇴사 뒤에는 기록지 · 내 정산 · 내 급여명세서만 (2027-01-01)
     if (!list.length) return;
     html += '<div class="grp" style="--gc:' + (GCOLOR[g.grp] || '#C9A27E') + '"><h2>' + esc(g.grp) + '</h2>'
       + '<div class="cards' + (g.grp === '일정' ? ' two' : '') + '">'
