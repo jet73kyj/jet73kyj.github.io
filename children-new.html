@@ -620,7 +620,7 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="nl-login.js?v=0101g"></script>
+<script src="nl-login.js?v=0101r"></script>
 <script src="nl-evaldocs.js?v=0101"></script>
 <script src="nl-trials.js?v=0101g"></script>
 <script src="nl-intake.js?v=0101g"></script>
@@ -827,7 +827,7 @@ async function afterLogin(user) {
   if (e1)  { show('❌ 직원 조회 실패\n' + e1.message, false); return; }
   if (!me) { show('⚠️ 직원 표에 이 이메일이 없습니다.\n관리자에게 문의하세요.', false); return; }
   MEID = Number(me.id);
-  nlKeep(me.id);   // 대표(8번)만 로그인을 브라우저에 남긴다
+  nlMe(me); nlKeep(me.id);   // 대표(8번)만 로그인을 브라우저에 남긴다
   NLDocs.init(sb, me.id);   // 평가보고서 창구 준비 (8·9번만 올리고 봄)
   if (window.NLTrials) NLTrials.init(sb, me.id);   // 체험 수업 칸 준비
   // 초기 상담지 (신규 아동 관리와 같은 것 · nl-intake.js · 2026-11-09)
@@ -950,8 +950,8 @@ async function afterLogin(user) {
 
   // 3) 권한 정하기 — 8번 관리자, 9번 행정만 고치기·등록
   //    11번 데스크는 보기 전용 + 연락처까지 (전화 응대 자리)
-  CAN_EDIT = [8, 19].includes(Number(me.id)) || /관리자|행정/.test(me.role || '');
-  CAN_TEL  = CAN_EDIT || Number(me.id) === 11;
+  CAN_EDIT = nlIs('office', me);
+  CAN_TEL  = CAN_EDIT || nlIs('desk', me);
   CAN_TH   = !CAN_EDIT && me.role === '치료사';   // 2026-10-22 1~7번 고정 → 역할
   DOCN = {};
   if (CAN_TH) {
@@ -1890,7 +1890,7 @@ $('emSave').onclick = async () => {
 //   종료하면 결과가 남고 목록 맨 위 상담진행목록에서 사라진다
 let NOTES = [];
 const CN_COLS = 'id, child_id, note_date, content, staff_id, kind, follow, owner, due_on, result, closed_at, th_show';
-function cnOwner() { return MEID === 8 ? '원장' : '행정'; }   // 담당 = 적은 사람
+function cnOwner() { return nlIs('boss') ? '원장' : '행정'; }   // 담당 = 적은 사람
 function md2(d) { if (!d) return ''; const p = String(d).split('-'); return Number(p[1]) + '/' + Number(p[2]); }
 function cnSay(t, ok) { $('cnMsg').style.color = ok ? '#2e7d32' : '#c62828'; $('cnMsg').textContent = t; }
 
@@ -2182,7 +2182,7 @@ async function drawDocs(cid) {
 function drawTrials(cid) {
   const box = $('e_trials');
   if (!box) return;
-  if (!window.NLTrials || ![8, 19, 11].includes(MEID)) {
+  if (!window.NLTrials || !nlIs('admin')) {
     box.style.display = 'none'; box.innerHTML = ''; return;
   }
   box.style.display = 'block';
@@ -2194,7 +2194,7 @@ function drawTrials(cid) {
 //   칸마다 따로 저장. 수정 전 글자 화면·목록에는 보이지 않는다
 const CARD_KINDS = ['치료지원', '방과후'];
 let CARD_ORIG = {};   // 갈래 -> 저장된 메모
-function cardCan() { return MEID === 8 || MEID === 19; }
+function cardCan() { return nlIs('office'); }
 async function drawCards(cid) {
   const box = $('e_cards');
   if (!box) return;
@@ -2382,7 +2382,7 @@ async function drawAcc(cid) {
       + ' style="width:auto;margin:0;padding:8px 16px;background:#2c5c37;'
       + 'color:#fff;font-size:13px;font-weight:700;border:none;border-radius:8px;'
       + 'cursor:pointer;">' + (/^p[0-9]{4}$/.test(String(a.login_id)) ? '휴대폰 번호로 바꾸기' : '번호 바꾸기') + '</button>'
-      + ([8, 19].includes(Number(MEID)) && a.active !== false
+      + (nlIs('office') && a.active !== false
           ? '<button type="button" class="accreset" data-acc="' + a.id + '"'
             + ' data-cid="' + cid + '" data-lid="' + esc(a.login_id) + '"'
             + ' style="width:auto;margin:0;padding:8px 16px;background:#fff;'
@@ -2394,7 +2394,7 @@ async function drawAcc(cid) {
       + '<div style="font-size:12px;color:#9aa19c;">'
       + '한 계정으로 형제·자매를 함께 봅니다. 번호를 바꾸면 그 집 전체에 적용됩니다.<br>'
       + '비밀번호는 그대로입니다. 새 번호와 쓰시던 비밀번호로 들어오십니다.'
-      + ([8, 19].includes(Number(MEID))
+      + (nlIs('office')
           ? '<br>비밀번호를 잊으셨을 때 — 등록된 보호자 번호에서 온 연락인지 확인한 뒤 「비밀번호 초기화」.'
             + ' 다른 번호로 요청하시면 등록된 번호로 다시 걸어 확인합니다.'
           : '')
@@ -2409,7 +2409,7 @@ async function drawAcc(cid) {
 
 // 임시 비번 줄 (2026-09-22)
 function tpwLine(a, pw, at) {
-  if (![8, 19].includes(Number(MEID))) return '';
+  if (!nlIs('office')) return '';
   let h = '<div style="margin:0 0 8px;font-size:13px;color:#5a6156;">';
   if (a.must_change === false) {
     h += '학부모가 비밀번호를 바꾸셨습니다.';
@@ -2453,7 +2453,7 @@ async function copyAccGuide(btn) {
 //   같은 보호자 번호 계정이 있으면 형제로 묶을지 묻는다
 async function drawNoAcc(box, cid) {
   let h = '이 아동에게 이어진 계정이 없습니다.';
-  if ([8, 19].includes(Number(MEID))) {
+  if (nlIs('office')) {
     h += '<div style="margin-top:8px;"><button type="button" id="accAttach"'
        + ' style="width:auto;margin:0;padding:8px 16px;background:#2c5c37;color:#fff;'
        + 'font-size:13px;font-weight:700;border:none;border-radius:8px;cursor:pointer;">'
