@@ -4123,7 +4123,8 @@ async function plGuardSync(pName, pTel) {
       const old = plTelDigits(gl.phone);
       for (const g of gl.gs.filter(x => plTelDigits(x.phone) === old)) {
         const patch = { phone: up.phone }; if (up.guardian) patch.name = up.guardian;
-        await sb.from('nl_guardians').update(patch).eq('id', g.id).select('id');
+        const gu = await sb.from('nl_guardians').update(patch).eq('id', g.id).select('id');   // 결과를 본다 (2027-01-01)
+        if (gu.error || !(gu.data || []).length) throw new Error('아동 대표 번호는 바뀌었지만 보호자 연락처 줄은 바꾸지 못했습니다.\n아동 목록 → 그 아동 → 연락처에서 번호를 확인해 주세요.' + (gu.error ? '\n' + gu.error.message : ''));
       }
     }
     PL_GL = await plGuardLoad(cid);
@@ -4924,7 +4925,10 @@ async function saveRecord(opts) {
     const ins = await sb.from('nl_session_items').insert(items);
     if (ins.error) {
       const back = (old.data || []).map(r => { const c = Object.assign({}, r); delete c.id; return c; });
-      if (back.length) await sb.from('nl_session_items').insert(back);
+      if (back.length) {
+        const bk = await sb.from('nl_session_items').insert(back);   // 되돌리기도 실패하면 다르게 알린다 (2027-01-01)
+        if (bk.error) throw new Error('⚠ 저장하지 못했고, 전에 적은 내용도 되돌리지 못했습니다.\n이 화면을 닫지 말고 센터(원장님)에 바로 알려 주세요. 지워진 내용은 서버에 보관되어 있어 되살릴 수 있습니다.\n' + ins.error.message);
+      }
       throw new Error('저장하지 못해 전에 적은 내용으로 되돌렸습니다.\n' + ins.error.message);
     }
 

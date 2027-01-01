@@ -487,7 +487,8 @@ async function putOne(r){
   if (ins2.error || (ins2.data || []).length !== items.length) {
     if (oldItems.length) {
       const back = oldItems.map(x => { const c = Object.assign({}, x); delete c.id; return c; });
-      await sb.from('nl_session_items').insert(back);
+      const bk = await sb.from('nl_session_items').insert(back);   // 되돌리기도 실패하면 다르게 알린다 (2027-01-01)
+      if (bk.error) throw new Error('⚠ 회차를 넣지 못했고, 전에 있던 회차도 되돌리지 못했습니다. 이 화면을 닫지 말고 Claude 에게 알려 주세요. (지워진 회차는 서버에 보관되어 있습니다) ' + (ins2.error ? ins2.error.message : ''));
     }
     if (made) await sb.from('nl_session_logs').delete().eq('id', logId);
     throw new Error('회차를 넣지 못해 되돌렸습니다. ' + (ins2.error ? ins2.error.message : ''));
