@@ -152,7 +152,7 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="nl-login.js"></script>
+<script src="nl-login.js?v=0101r"></script>
 <script src="nl-evaldocs.js?v=0101"></script>
 <script>
 const URL_ = 'https://mrezaqgfyvgdtukzkidb.supabase.co';
@@ -378,9 +378,9 @@ async function afterLogin(user) {
     .maybeSingle();
   if (e1)  { show($('msg'), '❌ 직원 조회 실패\n' + e1.message, false); return; }
   if (!me) { show($('msg'), '⚠️ 직원 표에 이 이메일이 없습니다.\n관리자에게 문의하세요.', false); return; }
-  nlKeep(me.id);
+  nlMe(me); nlKeep(me.id);
   ME = me; MEID = Number(me.id);
-  ADMIN = [8, 19, 11].includes(MEID);
+  ADMIN = nlIs('admin', me);
   if (window.NLDocs) NLDocs.init(sb, MEID);
 
   $('who').textContent = me.name + ' (' + me.role + ') 님'

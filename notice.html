@@ -175,7 +175,7 @@ body.ro .addbox, body.ro button[data-del], body.ro button[data-pin] { display:no
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="nl-login.js?v=0101g"></script>
+<script src="nl-login.js?v=0101r"></script>
 <script>
 const URL_ = 'https://mrezaqgfyvgdtukzkidb.supabase.co';
 const KEY_ = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1yZXphcWdmeXZnZHR1a3praWRiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE3MjMxNjEsImV4cCI6MjA5NzI5OTE2MX0.xNWlRG9XajOg4cE6SgeVne8kFiO8ZiQCatJHRymT6nc';
@@ -484,9 +484,9 @@ async function afterLogin(user) {
 
   if (e1)  { show($('msg'), '❌ 직원 조회 실패\n' + e1.message, false); return; }
   if (!me) { show($('msg'), '⚠️ 직원 표에 이 이메일이 없습니다.\n관리자에게 문의하세요.', false); return; }
-  nlKeep(me.id);   // 대표(8번)만 로그인을 브라우저에 남긴다
+  nlMe(me); nlKeep(me.id);   // 대표(8번)만 로그인을 브라우저에 남긴다
 
-  const can = [8, 19].includes(Number(me.id)) || /관리자|행정/.test(me.role || '');
+  const can = nlIs('office', me);
   const viewOnly = !can && !!me.work_of;   // 개인 계정 — 올라간 공지를 보기만 (2026-11-05)
   if (viewOnly) document.body.classList.add('ro');
   if (!can && !viewOnly) {

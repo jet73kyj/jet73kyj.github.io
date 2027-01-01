@@ -58,7 +58,7 @@
 <div class="wrap" id="body"><div class="dim">불러오는 중…</div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="nl-login.js"></script>
+<script src="nl-login.js?v=0101r"></script>
 <script src="nl-guide-img.js"></script>
 <script>
 const URL_ = 'https://mrezaqgfyvgdtukzkidb.supabase.co';
@@ -239,11 +239,11 @@ $('home').onclick = () => { if (!leaveOk()) return; location.href = 'index.html'
 (async () => {
   const { data } = await sb.auth.getSession();
   if (!data || !data.session) { location.replace('index.html'); return; }
-  const { data: me, error } = await sb.from('nl_therapists').select('id, name').eq('login_email', data.session.user.email.toLowerCase()).maybeSingle();
+  const { data: me, error } = await sb.from('nl_therapists').select('id, name, role').eq('login_email', data.session.user.email.toLowerCase()).maybeSingle();
   if (error || !me) { $('body').innerHTML = '<div class="card err">직원 표에 이 이메일이 없습니다.</div>'; return; }
-  nlKeep(me.id);
-  if (CAN_SEE.indexOf(Number(me.id)) < 0) { $('body').innerHTML = '<div class="card err">이 화면을 볼 권한이 없습니다.</div>'; return; }
-  IS_BOSS = Number(me.id) === 8;
+  nlMe(me); nlKeep(me.id);
+  if (!nlIs('guide', me)) { $('body').innerHTML = '<div class="card err">이 화면을 볼 권한이 없습니다.</div>'; return; }
+  IS_BOSS = nlIs('boss', me);
   $('whoami').textContent = me.name + ' 님으로 로그인됨';
   const m = /^#g(\d+)$/.exec(location.hash || '');
   if (m) { OPEN.add(Number(m[1])); HIT = Number(m[1]); }
