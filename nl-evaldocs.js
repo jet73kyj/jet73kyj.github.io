@@ -704,7 +704,7 @@
     });
   }
 
-  function canUse() { return MEID === 8 || MEID === 19; }
+  function canUse() { return window.nlIs ? window.nlIs('office', MEID) : (MEID === 8 || MEID === 19); }
   // 열어 본 기록 (2026-12-23 은정님) — 누가 · 언제 · 어느 아동. 화면에는 아무것도 안 나오고, 못 적어도 하던 일은 그대로
   //   같은 것을 30분 안에 다시 열면 한 줄 (서버 nl_view_log) · 보는 곳은 view-log.html (원장님만)
   function seen(cid, what) {

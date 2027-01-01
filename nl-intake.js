@@ -60,7 +60,7 @@ let IK_CUR = null, IK_DIRTY = false, IK_SAVING = false;
 const IK_CHOICE = ['가능', '부분', '어려움'];
 const IK_AREAS = ['사회정서', '언어', '인지', '운동'];
 const IK_DAYS = 14;
-function ikCanWrite() { return IKC.me && [8, 19].indexOf(Number(IKC.me.id)) >= 0; }
+function ikCanWrite() { return IKC.me && (window.nlIs ? window.nlIs('office', IKC.me) : [8, 19].indexOf(Number(IKC.me.id)) >= 0); }
 function ikMonths(birth, at) {
   if (!birth) return null;
   const d = new Date(String(birth).slice(0, 10) + 'T00:00:00');

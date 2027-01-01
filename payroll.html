@@ -569,7 +569,7 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="nl-login.js"></script>
+<script src="nl-login.js?v=0101r"></script>
 <script>
 
 // ===== 연락처 칸 (2026-10-08) — 숫자만 · 자리 수만큼 · 줄표 저절로 =====
@@ -1793,8 +1793,8 @@ async function afterLogin(user){
     .select('id, name, role').eq('login_email', user.email.toLowerCase()).maybeSingle();
   if (e1)  { show('❌ 직원 조회 실패\n'+e1.message, false); return; }
   if (!me) { show('⚠️ 직원 표에 이 이메일이 없습니다.', false); return; }
-  nlKeep(me.id);   // 대표(8번)만 로그인을 브라우저에 남긴다
-  if (CAN_SEE.indexOf(me.id) < 0) {
+  nlMe(me); nlKeep(me.id);   // 대표(8번)만 로그인을 브라우저에 남긴다
+  if (!nlIs('boss', me)) {
     show('이 화면은 관리자만 볼 수 있습니다.', false); return;
   }
 
@@ -1906,7 +1906,7 @@ let SUMROWS = [], TAXROWS = [], EDU = { amount: null, memo: '' };
 let PSH = {}, SSH = {}, DM = {};   // 위탁 공개 · 급여명세서 발송 가장 늦은 판 / 입금일 메모 (2026-10-05)
 function sumBadge(r){
   if (r.emp) {
-    if (Number(r.id) === 8) return '<span class="stb gr" title="대표 본인 명세서는 보내지 않습니다">대표 · 발송 안 함</span>';
+    if (nlIs('boss', r.id)) return '<span class="stb gr" title="대표 본인 명세서는 보내지 않습니다">대표 · 발송 안 함</span>';
     const x = SSH[r.id];
     return !x ? '<span class="stb no" title="급여명세서를 아직 보내지 않았습니다">미발송</span>'
          : x.seen_at ? '<span class="stb ok">발송 · 확인</span>' : '<span class="stb ok" title="보냈지만 아직 확인 안 함">발송</span>';

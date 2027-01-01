@@ -193,7 +193,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="nl-menu.js?v=1111"></script>
 <script src="nl-install.js"></script>
-<script src="nl-login.js?v=1111"></script>
+<script src="nl-login.js?v=0101r"></script>
 <script src="nl-live-alert.js"></script>
 <script>
 const URL_ = 'https://mrezaqgfyvgdtukzkidb.supabase.co';
@@ -272,21 +272,21 @@ async function afterLogin(user) {
     if (LEFT) localStorage.setItem('nl_left_mode', me.id + '|' + me.left_on);
     else localStorage.removeItem('nl_left_mode');
   } catch (e) {}
-  nlKeep(me.id);   // 대표(8번)만 로그인을 브라우저에 남긴다
+  nlMe(me); nlKeep(me.id);   // 대표(8번)만 로그인을 브라우저에 남긴다
   // 첫 로그인 · 초기화 뒤 — 비밀번호부터 정한다 (2026-09-26)
   if (me.must_change) { showStaffPw(user); return; }
   // 학부모 결석 요청을 실시간으로 띄운다 (2026-09-22)
   if (window.NLLive) NLLive.start(sb, me.id, { onRead: () => loadAlerts(false), onNew: () => loadAlerts(false) });
 
   // 시스템 점검 중이면 화면을 덮는다 (대표 8번은 통과)  2026-09-08
-  if (Number(me.id) !== 8) await nlMaintCheck();
+  if (!nlIs('boss', me)) await nlMaintCheck();
 
   const role = String(me.role || '').trim();
   $('who').textContent = me.name + ' (' + role + ') 님';
 
   // 대표(8번)만 — 이 컴퓨터를 센터 컴퓨터로 등록하거나 뺄 수 있다
   //   등록해 둔 컴퓨터에서만 행정(9번)이 로그인할 수 있다
-  if (Number(me.id) === 8) {
+  if (nlIs('boss', me)) {
     const pk = $('pcKey');
     // 서버에 등록됐는지까지 본다 (2027-01-01) — 옛 표시만 있는 컴퓨터는 「다시 등록」
     let srvOn = false;
@@ -327,7 +327,7 @@ async function afterLogin(user) {
   try { if (nlPcSecret()) sb.rpc('nl_pc_seen').then(() => {}, () => {}); } catch (e) {}
 
   let html = '';
-  const isBoss = (Number(me.id) === 8);
+  const isBoss = nlIs('boss', me);
   MENU.forEach(g => {
     if (g.boss && !isBoss) return;      // 대표만 보는 묶음
     const list = g.items.filter(it => it.roles.includes(role) && (!it.boss || isBoss)
@@ -393,7 +393,7 @@ let CHK_SHOWN = false;
 
 async function calcCheck(meId){
   CHKHTML = ''; CHKN = 0;
-  if (CHK_SEE.indexOf(Number(meId)) < 0) return;
+  if (!nlIs('admin', meId)) return;
   const now = new Date();
   const mk = now.getFullYear() + '-' + String(now.getMonth()+1).padStart(2,'0');
   let rows = [];

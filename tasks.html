@@ -185,7 +185,7 @@ body.ro #body .cb, body.ro #body input, body.ro #body textarea, body.ro #body se
 <div class="wrap" id="body"><div class="dim">불러오는 중…</div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="nl-login.js"></script>
+<script src="nl-login.js?v=0101r"></script>
 <script src="nl-guide-img.js"></script>
 <script>
 const URL_ = 'https://mrezaqgfyvgdtukzkidb.supabase.co';
@@ -1013,19 +1013,19 @@ $('home').onclick = () => { location.href = 'index.html'; };
 (async () => {
   const { data } = await sb.auth.getSession();
   if (!data || !data.session) { location.replace('index.html'); return; }
-  const { data: me, error } = await sb.from('nl_therapists').select('id, name, work_of').eq('login_email', data.session.user.email.toLowerCase()).maybeSingle();
+  const { data: me, error } = await sb.from('nl_therapists').select('id, name, role, work_of').eq('login_email', data.session.user.email.toLowerCase()).maybeSingle();
   if (error || !me) { $('body').innerHTML = '<div class="card err">직원 표에 이 이메일이 없습니다.</div>'; return; }
-  nlKeep(me.id);
+  nlMe(me); nlKeep(me.id);
   ME_ID = Number(me.id);
-  if (CAN_SEE.indexOf(Number(me.id)) < 0) {
+  if (!nlIs('news', me)) {
     // 개인 계정 — 업무 계정의 할 일을 보기만 (끝냄 체크는 사무실 컴퓨터에서 · 2026-11-05)
     if (!me.work_of) { $('body').innerHTML = '<div class="card err">이 화면을 볼 권한이 없습니다.</div>'; return; }
     VIEW_ONLY = true;
     document.body.classList.add('ro');
     $('body').insertAdjacentHTML('beforebegin', '<div class="robar">' + me.work_of + '번 업무 계정의 할 일을 <b>보기만</b> 합니다. 끝냄 체크 · 메모는 사무실 컴퓨터에서 해 주세요.</div>');
   }
-  IS_BOSS = ME_ID === 8;
-  RULE_EDIT = !VIEW_ONLY && ME_ID === 19;
+  IS_BOSS = nlIs('boss', me);
+  RULE_EDIT = !VIEW_ONLY && nlIs('clerk', me);
   if (!IS_BOSS) WHO = String(VIEW_ONLY ? me.work_of : ME_ID);   // 선생님은 내 것만 · 개인 계정은 업무 계정 것
   $('whoami').textContent = me.name + ' 님으로 로그인됨' + (VIEW_ONLY ? ' · 보기 전용' : '');
   const { data: st } = await sb.from('nl_therapists').select('id, name, role, left_on').order('id');
