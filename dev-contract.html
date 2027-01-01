@@ -127,7 +127,7 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="nl-login.js"></script>
+<script src="nl-login.js?v=0101r"></script>
 <script src="nl-printfit.js?v=1222"></script>
 <script>NLFit.add('.sheet:not(.skip):not(.hsheet)', { mode:'tail', w:182, h:269 });</script>   <!-- 서명 · 직인 · 로고가 다음 장으로 넘어가지 않게 (2026-12-22) -->
 <script>
@@ -337,9 +337,9 @@ function bind() {
 async function afterLogin(user) {
   const { data: me, error } = await sb.from('nl_therapists').select('id, name, role').eq('login_email', user.email.toLowerCase()).maybeSingle();
   if (error || !me) { location.replace('index.html'); return; }
-  nlKeep(me.id); ME = me;
+  nlMe(me); nlKeep(me.id); ME = me;
   $('mainBox').style.display = ''; $('who').textContent = me.name + ' (' + (me.role || '') + ')';
-  if (![8, 19, 11].includes(Number(me.id))) { $('sheets').innerHTML = '<div class="note" style="text-align:center;padding:40px;">이 화면은 관리자 · 행정 · 데스크만 씁니다.</div>'; document.querySelector('.ctl').style.display = 'none'; return; }
+  if (!nlIs('admin', me)) { $('sheets').innerHTML = '<div class="note" style="text-align:center;padding:40px;">이 화면은 관리자 · 행정 · 데스크만 씁니다.</div>'; document.querySelector('.ctl').style.display = 'none'; return; }
   const r = await readAll(() => sb.from('nl_children').select('id, name, birth, status, phone, guardian, disability, diagnosis').eq('status', '치료중').order('id'));
   if (r.error) { $('sheets').innerHTML = '<div class="note" style="color:#c62828;">아동을 읽지 못했습니다 — ' + esc(r.error.message) + '</div>'; return; }
   // 발달재활(2) 수업이 살아 있는 아동만 (2026-12-16 은정님 — 센터 아동은 넣지 않음)

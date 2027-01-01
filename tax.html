@@ -281,7 +281,7 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="nl-login.js"></script>
+<script src="nl-login.js?v=0101r"></script>
 <script>
 // 저장 결과 확인 (2026-11-21) — 표 잠금에 걸리면 오류 없이 0줄이 바뀌므로 돌려받은 줄 수를 본다
 async function rowsOk(q) {
@@ -1624,8 +1624,8 @@ async function afterLogin(user){
     .select('id, name, role').eq('login_email', user.email.toLowerCase()).maybeSingle();
   if (e1)  { show('❌ 직원 조회 실패\n' + e1.message, false); return; }
   if (!me) { show('⚠️ 직원 표에 이 이메일이 없습니다.', false); return; }
-  nlKeep(me.id);
-  if (CAN_SEE.indexOf(me.id) < 0) {
+  nlMe(me); nlKeep(me.id);
+  if (!nlIs('boss', me)) {
     show('이 화면은 대표만 볼 수 있습니다.', false); return;
   }
 

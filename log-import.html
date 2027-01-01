@@ -73,7 +73,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="nl-login.js"></script>
+<script src="nl-login.js?v=0101r"></script>
 <script>
 // ── 구글 발달 기록지 엑셀 읽기 (화면 log-import.html 과 같은 글) ──
 function lgParseBook(X, wb) {
@@ -533,8 +533,8 @@ $('home').onclick = () => { if (RUNNING && !confirm('넣는 중입니다. 나갈
   const { data: me, error } = await sb.from('nl_therapists')
     .select('id, name, role').eq('login_email', user.email.toLowerCase()).maybeSingle();
   if (error || !me) { $('body').innerHTML = '<div class="err">직원 표에 이 이메일이 없습니다.\n관리자에게 문의하세요.</div>'; return; }
-  nlKeep(me.id);
-  if (CAN_SEE.indexOf(Number(me.id)) < 0) { $('body').innerHTML = '<div class="err">이 화면은 원장님 · 행정 선생님만 볼 수 있습니다.</div>'; return; }
+  nlMe(me); nlKeep(me.id);
+  if (!nlIs('office', me)) { $('body').innerHTML = '<div class="err">이 화면은 원장님 · 행정 선생님만 볼 수 있습니다.</div>'; return; }
   ME = me;
   $('who').textContent = me.name + ' 님으로 로그인됨';
   KIDS = [];

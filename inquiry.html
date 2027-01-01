@@ -890,7 +890,7 @@
 
 <!-- 초기 상담지 창은 nl-intake.js 가 넣음 (2026-11-09) -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="nl-login.js?v=0101g"></script>
+<script src="nl-login.js?v=0101r"></script>
 <script src="nl-evaldocs.js?v=0101"></script>
 <script src="nl-trials.js?v=0101g"></script>
 <script src="nl-intake.js?v=0101g"></script>
@@ -4653,8 +4653,8 @@ async function afterLogin(user) {
 
   if (e1)  { show('❌ 직원 조회 실패\n' + e1.message, false); return; }
   if (!me) { show('⚠️ 직원 표에 이 이메일이 없습니다.\n관리자에게 문의하세요.', false); return; }
-  nlKeep(me.id);   // 대표(8번)만 로그인을 브라우저에 남긴다
-  if (CAN_SEE.indexOf(me.id) < 0) {
+  nlMe(me); nlKeep(me.id);   // 대표(8번)만 로그인을 브라우저에 남긴다
+  if (!nlIs('office', me)) {
     show('이 화면은 관리자와 행정만 볼 수 있습니다.', false); return;
   }
   ME = me;

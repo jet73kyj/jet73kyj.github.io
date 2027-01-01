@@ -97,7 +97,7 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="nl-login.js"></script>
+<script src="nl-login.js?v=0101r"></script>
 <script>
 const URL_ = 'https://mrezaqgfyvgdtukzkidb.supabase.co';
 const KEY_ = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1yZXphcWdmeXZnZHR1a3praWRiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE3MjMxNjEsImV4cCI6MjA5NzI5OTE2MX0.xNWlRG9XajOg4cE6SgeVne8kFiO8ZiQCatJHRymT6nc';
@@ -836,8 +836,8 @@ $('yr').onchange = () => { YEAR = Number($('yr').value); PMON = null; PROF = {};
   const { data: me, error } = await sb.from('nl_therapists')
     .select('id, name, role').eq('login_email', user.email.toLowerCase()).maybeSingle();
   if (error || !me) { $('body').innerHTML = '<div class="err">직원 표에 이 이메일이 없습니다.\n관리자에게 문의하세요.</div>'; return; }
-  nlKeep(me.id);
-  if (CAN_SEE.indexOf(Number(me.id)) < 0) { $('body').innerHTML = '<div class="err">이 화면을 볼 권한이 없습니다.</div>'; return; }
+  nlMe(me); nlKeep(me.id);
+  if (!nlIs('boss', me)) { $('body').innerHTML = '<div class="err">이 화면을 볼 권한이 없습니다.</div>'; return; }
   $('who').textContent = me.name + ' 님으로 로그인됨';
   const [s, t, tt] = await Promise.all([
     sb.from('nl_support_types').select('id, name, short_name'),

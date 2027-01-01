@@ -336,7 +336,7 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="nl-login.js"></script>
+<script src="nl-login.js?v=0101r"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script>
 const URL_ = 'https://mrezaqgfyvgdtukzkidb.supabase.co';
@@ -434,10 +434,10 @@ async function afterLogin(user) {
     .eq('login_email', user.email.toLowerCase()).maybeSingle();
   if (e1)  { show($('msg'), '❌ 직원 조회 실패\n' + e1.message, false); return; }
   if (!me) { show($('msg'), '⚠️ 직원 표에 이 이메일이 없습니다.', false); return; }
-  nlKeep(me.id);   // 대표(8번)만 로그인을 브라우저에 남긴다
+  nlMe(me); nlKeep(me.id);   // 대표(8번)만 로그인을 브라우저에 남긴다
   ME_ID = Number(me.id);
   // 전체 보관용 PDF 단추는 8번만 볼 수 있다
-  if (ME_ID === 8) { const b = $('pdfAllBtn'); if (b) b.style.display = ''; }
+  if (nlIs('boss')) { const b = $('pdfAllBtn'); if (b) b.style.display = ''; }
   loadReports();
 
   const [c, v, tp, sc, th] = await Promise.all([
@@ -796,7 +796,7 @@ async function loadReports() {
     const { data, error } = await sb.from('nl_audit_reports').select('id, kind, month_key, saved_at')
       .order('month_key', { ascending: false }).range(0, 199);
     if (error) throw error;
-    REPS = (data || []).filter(r => ME_ID === 8 || r.kind !== '보관용');
+    REPS = (data || []).filter(r => nlIs('boss') || r.kind !== '보관용');
     if (!REPS.length) { box.textContent = '아직 저장된 보고서가 없습니다.'; return; }
     const by = {};
     REPS.forEach(r => { (by[r.month_key] = by[r.month_key] || []).push(r); });
