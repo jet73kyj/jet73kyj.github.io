@@ -604,6 +604,23 @@ const PW_TAIL   = 'nl26';   // 4자리를 6자 이상으로 채우는 표시
 const DAYS = ['일','월','화','수','목','금','토'];
 
 let KIDS = [];      // 내 자녀 [{id, name}]
+let KIDEND = {};    // 수업이 모두 끝난 자녀 → 마지막 수업 달 'YYYY-MM' (2027-01-01)
+// 수업이 종결된 뒤의 달인가 — 그 달에는 일정도 낼 교육비도 없다
+function endedAfter(kid, mk) { return !!KIDEND[kid] && String(mk) > KIDEND[kid]; }
+async function loadKidEnd() {
+  KIDEND = {};
+  try {
+    const ids = KIDS.map(k => k.id);
+    const { data: ts } = await sb.from('nl_therapies').select('child_id, ended_on').in('child_id', ids);
+    const live = {}, last = {};
+    (ts || []).forEach(t => {
+      if (!t.ended_on) { live[t.child_id] = true; return; }
+      const m = String(t.ended_on).slice(0, 7);
+      if (!last[t.child_id] || m > last[t.child_id]) last[t.child_id] = m;
+    });
+    ids.forEach(id => { if (!live[id] && last[id]) KIDEND[id] = last[id]; });
+  } catch (e) { KIDEND = {}; }
+}
 let ACCID = null;   // 내 계정 번호 (공지 읽음 표시에 쓴다)
 let CURKID = null;  // 지금 보고 있는 자녀
 let CURMK = '';     // 지금 보고 있는 달 'YYYY-MM'
@@ -819,6 +836,7 @@ async function afterLogin() {
   }
 
   KIDS = kids;
+  await loadKidEnd();
   CURKID = kids[0].id;
   CURMK = thisMonth();
   // 지난번에 보던 달·갈래가 있으면 그대로 연다
@@ -1759,7 +1777,8 @@ async function loadMonth() {
   } catch (e) {}
   if (!data || !data.length) {
     await drawNeed();
-    $('list').innerHTML = '<div class="none">이 달에는 수업이 없습니다.'
+    $('list').innerHTML = '<div class="none">'
+      + (endedAfter(CURKID, CURMK) ? '수업이 종결되어 일정이 없습니다.' : '이 달에는 수업이 없습니다.')
       + (CURMK < '2026-08'
          ? '<br><span style="font-size:12.5px;">시간표는 2026년 8월부터 기록되어 있습니다.</span>'
          : '')
@@ -2976,7 +2995,10 @@ async function loadPay() {
   });
 
   if (!html) {
-    $('paylist').innerHTML = pendHtml || '<div class="none">이 달에는 교육비 내역이 없습니다.</div>';
+    // 수업이 종결된 뒤의 달 — 자녀가 모두 종결이면 종결 안내 (2027-01-01)
+    const allEnd = KIDS.length && KIDS.every(k => endedAfter(k.id, CURMK));
+    $('paylist').innerHTML = pendHtml || '<div class="none">'
+      + (allEnd ? '수업이 종결되어 내실 교육비가 없습니다.' : '이 달에는 교육비 내역이 없습니다.') + '</div>';
     return;
   }
   html += pendHtml;
