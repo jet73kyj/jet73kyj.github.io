@@ -564,6 +564,13 @@
   .fb.s5 { background:#FAECE7; color:#712B13; border-color:#D85A30; }
   .fb.s6, .fb.s7 { background:#FBEAF0; color:#72243E; border-color:#D4537E; }
   .fb.s8 { background:#FAEEDA; color:#633806; border-color:#BA7517; }
+  .fzz { display:inline-block; font-size:10px; font-weight:bold; line-height:1; padding:2px 4px; margin-right:4px;
+         border-radius:4px; background:#1565c0; color:#fff; vertical-align:1px; }
+  .fzd, .fb .fzh { color:#0d47a1; font-weight:600; opacity:1; }
+  .fzd { white-space:nowrap; }
+  .fzx { text-decoration:line-through; }
+  .fzl { font-style:normal; color:#a1662f; font-weight:600; }
+  .fx8sp { font-size:10.5px; color:#633806; margin-left:3px; }
   .fb.fpv { background:#E1F5EE; color:#085041; border-color:#1D9E75; border-style:dashed; }
   .fb.fdn { background:#fff; }
   .fb.off { background:#F1EFE8; color:#5F5E5A; border-color:#B4B2A9; }
@@ -2801,7 +2808,8 @@ function gsubHtml(x){
   const nm = (absLike(x) || x.status === '휴무') ? '<span class="ln-cut">' + nm0 + '</span>' : nm0;
   return '<div class="gsub" data-sid="' + x.id + '" data-kid="' + esc(x._name || '') + '" data-cid="' + (x.child_id || '') + '">'
     + '<span class="gn">' + nm + '<span class="rno">' + (!x.run_no ? '' : monNo(mon) + '-' + x.run_no) + '</span>'
-    + splitTag(x) + minTag(x) + fillTag(x) + '</span>'
+    + splitPieces(x, x._parts, x.child_id, true) + splitTag(x) + minTag(x) + fillTag(x)
+    + splitPieces(x, x._parts, x.child_id, false) + '</span>'
     + '<span class="gs">' + stWord(x) + '</span></div>';
 }
 function waitHtml(wd, no, thId, day){
@@ -3507,6 +3515,18 @@ function isArtOpen(x){
   const r = ROWS_ALL.find(r0 => Number(r0.therapy_id) === Number(x.therapy_id));
   return !!(r && Number(r._tt) === 9);
 }
+// 「쪼」 스티커 + 쪼갠 날 — 「쪼 센 12-4 26일 / 5일+20, 12일+10」 (2027-01-01 은정님)
+//   못 한 날은 줄을 긋는다
+const ZTAG = '<b class="fzz">쪼</b>';
+function fDayList(ps){
+  return ps.map(v => '<span class="fzd' + (pCount(v) ? '' : ' fzx') + '"' + (pCount(v) ? '' : ' title="못 한 쪼개기 (결석)"') + '>'
+    + esc(mkDay(v)) + '+' + Number(v.minutes || 0) + '</span>').join(', ');
+}
+function fZEnd(ps, full, done){
+  const sum = ps.reduce((t, v) => pCount(v) ? t + Number(v.minutes || 0) : t, 0);
+  if (!done && sum < full) return '<i class="fzl">' + (full - sum) + '분 남음</i>';
+  return (done || ps.every(v => !pCount(v) || v.status === '완료')) ? '완료' : '예정';
+}
 let FRN = {};   // 합친 줄에서 다시 센 회차 (회기 번호 → 회차)
 // 다른 달 수업의 보강 단추 — 같은 요일 · 시각 줄의 그 날 칸 (2026-12-28 은정님)
 function fMkIn(x){
@@ -3556,22 +3576,15 @@ function fBtn(x, mkOf, PARTS, HOSTADD){
   const word = x.no_makeup ? '쉼'
              : ({ '예정':'예정', '완료':'완료', '결석':'결석' }[x.status] || '');
   let info = '';
-  if (ps.length) {
-    const m0 = Number(ps[0].minutes);
-    const same = ps.every(function(v){ return Number(v.minutes) === m0; });
-    info = (same ? '+' + m0 + ' ' + ps.map(function(v){ return mkDay(v).replace('일', ''); }).join('·')
-                 : ps.map(function(v){ return '+' + Number(v.minutes) + ' ' + mkDay(v); }).join(' '))
-         + ((psum < fullOf(x.id) && x.status !== '완료') ? ' · ' + (fullOf(x.id) - psum) + '분 남음' : '');
-  } else if (mk && (x.status === '결석' || x.status === '휴무')) {
+  if (!ps.length && mk && (x.status === '결석' || x.status === '휴무')) {
     // 보강 날짜 뒤에 그 보강의 상태도 적는다 — 아직 안 했으면 예정, 했으면 완료 (2026-09-11)
     info = '→' + mkDay(mk) + ' ' + (mk.status === '완료' ? '완료' : mk.status === '결석' ? '결석(안 함)' : '예정');
   }
   const hz = HOSTADD[x.id];
-  if (hz) {
-    const ht = (hz.sum ? ['+' + hz.sum] : []).concat(hz.oth).join(' ');
-    if (ht) info = (info ? info + ' ' : '') + ht;
-  }
-  const sm = [word, info].filter(Boolean).join(' ');
+  // 이 수업에 붙은 쪼개기 — 「+10 (12-4)」 · 못 했으면 줄긋기 (시간표 칸과 같은 글)
+  const hzH = hz ? hz.map(h => '<small class="fzh' + (h.off ? ' fzx' : '') + '">' + esc(h.t) + '</small>').join('') : '';
+  const zz = ps.length ? '<small> / ' + fDayList(ps) + ' · ' + fZEnd(ps, fullOf(x.id), x.status === '완료') + '</small>' : '';
+  const sm = [ps.length && !x.no_makeup ? '' : word, info].filter(Boolean).join(' ');
   // 아직 하지 않은 보강은 날짜를 옮길 수 있게 ✎ (2026-09-19)
   //   전에는 날짜만 바꾸려 해도 길이 없어 「결석」을 눌러야 했다 (102번 8월분 21일)
   const mvBtn = canMoveMk(mk)
@@ -3592,8 +3605,8 @@ function fBtn(x, mkOf, PARTS, HOSTADD){
   const grey = !filled && (!on || x.status === '결석');
   const ovl = ovlTag(x.id) || ((mk && (x.status === '결석' || x.status === '휴무')) ? ovlTag(mk.id) : '');
   const cls = 'fb s' + sp + (grey ? ' off' : ((x.status === '완료' || filled) ? ' fdn' : '')) + (ovl ? ' fovl' : '');
-  return '<span class="' + cls + '" data-sid="' + x.id + '">' + esc(txt)
-    + (sm ? '<small>' + esc(sm) + '</small>' : '')
+  return '<span class="' + cls + '" data-sid="' + x.id + '">' + (ps.length ? ZTAG : '') + esc(txt)
+    + (sm ? '<small>' + esc(sm) + '</small>' : '') + zz + hzH
     + ovl
     + mvBtn + dlBtn
     + (plus ? ' <b class="fplus">＋</b>' : '') + '</span>';
@@ -3667,14 +3680,16 @@ function fPartGroup(list, origId){
   const need = got < fullOf(origId);
   const parts = list.map(x => {
     const cut = (x.status === '결석');
-    return '<span class="fpart" data-psid="' + x.id + '" style="cursor:pointer;'
-      + (cut ? 'text-decoration:line-through;' : '') + '">'
-      + esc(mkDay(x)) + '(+' + Number(x.minutes || 0) + ')</span>'
-      + (cut ? '<small>결석</small>' : (x.status === '보강' ? '<small>예정</small>' : ''))
+    return '<span class="fpart fzd' + (cut ? ' fzx' : '') + '" data-psid="' + x.id + '" style="cursor:pointer;">'
+      + esc(mkDay(x)) + '+' + Number(x.minutes || 0) + '</span>'
       + ((cut && need && CAN_EDIT && !mkDead(origId)) ? '<b class="fplus fpplus" data-orig="' + origId + '">＋</b>' : '');
   }).join(', ');
-  return '<span class="fb fpv' + (allDone ? ' fdn' : '') + '">'
-    + esc(lb) + ' - ' + parts + delTag(list.find(canDelMk)) + '</span>';
+  // 어느 수업 몫인지 — 「쪼 센 11-4 25일 / …」. 원래 줄을 못 찾으면 「11월분」
+  const o = findSess(origId);
+  const nm = (o && !isAnchor(o)) ? (FABBR[o.support_type_id] || STYPE[o.support_type_id] || '') + ' '
+      + (Number(o.run_no) > 0 ? monNo(o.month_key || mon) + '-' + o.run_no + ' ' : '') + mkDay(o) : lb;
+  return '<span class="fb fpv' + (allDone ? ' fdn' : '') + '">' + ZTAG
+    + esc(nm) + '<small> / ' + parts + ' · ' + fZEnd(list, fullOf(origId), !need && allDone) + '</small>' + delTag(list.find(canDelMk)) + '</span>';
 }
 
 // 요일줄이 없는 이 달 일정 — 평가 · 체험 · 추가 수업 (2026-09-30) · 누르면 초기 상담 창
@@ -3915,19 +3930,26 @@ function drawFind(){
       .sort(function(a,b){ return String(b.start_time).localeCompare(String(a.start_time)); });
     const aft = own.filter(function(v){ return String(v.start_time) > String(p.start_time); })
       .sort(function(a,b){ return String(a.start_time).localeCompare(String(b.start_time)); });
-    const host = bef[0] || aft[0];
-    // 다른 달 몫 조각은 「+10 11-4」처럼 메우는 회차를 함께 적는다 (2026-11-26 은정님)
-    //   전에는 「11월분 - 1일(+10)」 단추를 따로 그려 회기가 하나 더 있는 것처럼 보였다
+    let host = bef[0] || aft[0];
+    // 살아 있는 수업이 없으면 결석한 그 수업 단추에 — 보강을 잡으면 이 +10 도 따라간다 (2027-01-01 은정님)
+    const live = !!host;
+    if (!host) {
+      const pm2 = toMin(String(p.start_time || '').slice(0, 5));
+      host = SESS.filter(function(v){
+        return String(v.plan_date) === String(p.plan_date) && Number(v.child_id) === Number(p.child_id)
+            && Number(v.therapist_id) === Number(p.therapist_id) && Number(v.minutes || 40) === 40 && v.start_time
+            && (v.status === '결석' || v.status === '휴무') && v.id !== p.makeup_for && !isAnchor(v);
+      }).sort(function(a, b){
+        const g = function(v){ return Math.abs(toMin(String(v.start_time).slice(0, 5)) - pm2); };
+        return g(a) - g(b); })[0];
+    }
     if (host) {
-      const hz = HOSTADD[host.id] = HOSTADD[host.id] || { sum: 0, oth: [] };
-      const pm = p.month_key && String(p.month_key) !== String(mon);
-      if (!pm) hz.sum += Number(p.minutes || 0);
-      else {
-        const o = SESS.concat(PREV || []).find(function(v){ return v.id === p.makeup_for; });
-        const rn = o && Number(o.run_no) > 0 ? monNo(p.month_key) + '-' + o.run_no : monNo(p.month_key) + '월';
-        hz.oth.push('+' + Number(p.minutes || 0) + ' ' + rn);
-      }
-      HOSTED[p.id] = 1;
+      const o = findSess(p.makeup_for);
+      const rn = Number(o && o.run_no) || Number(p.run_no) || 0;
+      const mk0 = String((o && o.month_key) || p.month_key || mon);
+      (HOSTADD[host.id] = HOSTADD[host.id] || []).push({
+        t: '+' + Number(p.minutes || 0) + (rn ? ' (' + monNo(mk0) + '-' + rn + ')' : ''), off: !pCount(p) });
+      if (live) HOSTED[p.id] = 1;
     }
   });
   Object.values(PARTS).forEach(function(a){
@@ -4093,11 +4115,10 @@ function drawFind(){
       // 발추 쪼개기 자리표는 단추로 그리지 않고 그 날 발달 단추 뒤에 조각만 「이 +10 +10 +10 +10」
       const anc = all.filter(isAnchor), xs = all.filter(x => !isAnchor(x));
       const ancTxt = anc.map(a => {
-        const ps = (PARTS[a.id] || []).filter(pCount);
-        const sum = ps.reduce((t, v) => t + Number(v.minutes || 0), 0);
-        return '<small class="fx8sp" style="color:#8a6a9a;margin-left:2px;" title="발추를 10분씩 나눠 진행 (자리표는 시간표에 안 보임)">이 '
-          + (ps.length ? ps.map(v => '+' + Number(v.minutes || 0)).join(' ') : '쪼개기')
-          + (sum < 40 ? ' (' + (40 - sum) + '분 남음)' : '') + '</small>';
+        const ps = PARTS[a.id] || [];
+        return '<small class="fx8sp" title="발추를 나눠 진행">' + ZTAG + '이 '
+          + (Number(a.run_no) > 0 ? monNo(a.month_key || mon) + '-' + a.run_no + ' ' : '')
+          + (ps.length ? '/ ' + fDayList(ps) + ' · ' + fZEnd(ps, 40, a.status === '완료') : '쪼개기') + '</small>';
       }).join('');
       if (!xs.length) return anc.length ? '<span class="fb fbl"></span>' + ancTxt : '<span class="fb fbl"></span>';
       nOn++;
@@ -4497,10 +4518,9 @@ function cellSlot(s){
   SESS.forEach(h => {
     if (h === s || isAnchor(h) || String(h.plan_date) !== String(s.plan_date)) return;
     if (Number(h.child_id) !== Number(s.child_id) || Number(h.therapist_id) !== Number(s.therapist_id)) return;
-    if (Number(h.minutes || 40) < 40 || !['예정', '완료', '보강', '결석'].includes(h.status)) return;
+    if (Number(h.minutes || 40) < 40 || !['예정', '완료', '보강', '결석', '휴무'].includes(h.status)) return;
     const gap = Math.abs(toMin(String(h.start_time || '').slice(0,5)) - pm);
-    if (gap > 90) return;
-    const d = gap + ((h.status === '결석' || pieceFilled(h)) ? 1000 : 0);
+    const d = gap + ((h.status === '결석' || h.status === '휴무' || pieceFilled(h)) ? 1000 : 0);
     if (d < bd) { bd = d; best = h; }
   });
   return best ? slotNoOf(best) : slotNoOf(s);
@@ -4510,8 +4530,8 @@ function foldParts(list){
   const parts = list.filter(x => x.makeup_for && Number(x.minutes || 40) < 40);
   if (!parts.length) return list;
   const hosts = list.filter(x => Number(x.minutes || 40) >= 40
-    && ['예정', '완료', '보강', '결석'].includes(x.status) && !isAnchor(x))
-    .sort((a, b) => (absLike(a) ? 1 : 0) - (absLike(b) ? 1 : 0));   // 살아 있는 수업 먼저 · 없으면 결석 수업 안에 (2027-01-01)
+    && ['예정', '완료', '보강', '결석', '휴무'].includes(x.status) && !isAnchor(x))
+    .sort((a, b) => (absLike(a) || a.status === '휴무' ? 1 : 0) - (absLike(b) || b.status === '휴무' ? 1 : 0));   // 살아 있는 수업 먼저 · 없으면 결석 수업 안에 (2027-01-01)
   const used = new Set();
   parts.forEach(p => {
     const h = hosts.find(h0 => Number(h0.child_id) === Number(p.child_id));
@@ -5766,6 +5786,8 @@ function drawDay(){
             if (L2.kind !== 'run' || !absLike(L2.x)) return;
             const dd = L2.d;
             const used = lines.some(function(v){
+              // 못 한(결석) 쪼개기는 자리를 차지하지 않는다 (2027-01-01)
+              if (v.x && v.x.makeup_for && Number(v.x.minutes || 40) < 40 && !pCount(v.x)) return false;
               return (v.kind === 'mk' || v.kind === 'mn' || v.kind === 'open') && v.d === dd; });
             if (used) return;
             lines.push({ d: dd, kind: 'open', x: { plan_date: dd } });
