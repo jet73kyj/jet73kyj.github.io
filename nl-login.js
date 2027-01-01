@@ -68,6 +68,46 @@
   //   휴대폰에서도, 열쇠가 없는 컴퓨터에서도 열리지 않게 한다
   // 2026-10-05 — 행정 업무 계정 19번으로 옮김 (9번은 개인 계정 · 휴대폰 됨 · 내 급여명세서만)
   var PC_ONLY = [19];
+
+  // ── 컴퓨터 열쇠 (2027-01-01) ─────────────────────────────
+  //   「이 컴퓨터 등록」을 누르면 이 컴퓨터에만 긴 무작위 열쇠를 심고 서버에 등록한다
+  //   서버로 가는 자료 요청마다 열쇠를 실어 보내, 서버가 「등록된 컴퓨터인지」 알 수 있게 한다
+  //   (새 머리글을 만들면 브라우저가 막을 수 있어, 원래 보내던 x-client-info 끝에 붙인다)
+  var PCSECRET = 'nl_pc_key';
+  var SBHOST = 'https://mrezaqgfyvgdtukzkidb.supabase.co/rest/v1/';
+  w.nlPcSecret = function () {
+    try { var k = String(w.localStorage.getItem(PCSECRET) || ''); return /^[0-9a-f]{64}$/.test(k) ? k : ''; }
+    catch (e) { return ''; }
+  };
+  w.nlPcSecretMake = function () {
+    var a = new Uint8Array(32), s = '';
+    w.crypto.getRandomValues(a);
+    for (var i = 0; i < a.length; i++) s += ('0' + a[i].toString(16)).slice(-2);
+    w.localStorage.setItem(PCSECRET, s);
+    return s;
+  };
+  w.nlPcSecretDrop = function () { try { w.localStorage.removeItem(PCSECRET); } catch (e) {} };
+  try {
+    if (w.fetch && !w.__nlPcFetch) {
+      var _of = w.fetch;
+      w.__nlPcFetch = true;
+      w.fetch = function (input, init) {
+        try {
+          var key = w.nlPcSecret();
+          var url = (typeof input === 'string') ? input : ((input && input.url) || String(input || ''));
+          if (key && url.indexOf(SBHOST) === 0) {
+            var src = (init && init.headers) || ((typeof input !== 'string' && input && input.headers) ? input.headers : {});
+            var h = new Headers(src);
+            var ci = h.get('x-client-info') || 'nl-web';
+            if (ci.indexOf('pc=') < 0) h.set('x-client-info', ci + ' pc=' + key);
+            init = Object.assign({}, init || {}, { headers: h });
+          }
+        } catch (e) {}
+        return _of.call(w, input, init);
+      };
+    }
+  } catch (e) {}
+
   var PCKEY   = 'nl_office_pc';    // 이 컴퓨터가 센터 컴퓨터라는 표시
 
   // 이 컴퓨터에 열쇠가 심어져 있는가

@@ -281,30 +281,43 @@ async function afterLogin(user) {
   //   등록해 둔 컴퓨터에서만 행정(9번)이 로그인할 수 있다
   if (Number(me.id) === 8) {
     const pk = $('pcKey');
+    // 서버에 등록됐는지까지 본다 (2027-01-01) — 옛 표시만 있는 컴퓨터는 「다시 등록」
+    let srvOn = false;
+    const ask = async () => {
+      try { const { data } = await sb.rpc('nl_pc_ok'); srvOn = data === true; } catch (e) { srvOn = false; }
+    };
     const draw = () => {
       const on = nlHasPcKey();
-      pk.textContent = on ? '✅ 센터 컴퓨터' : '이 컴퓨터 등록';
-      pk.title = on
-        ? '이 컴퓨터에서는 행정 선생님이 로그인할 수 있습니다. 누르면 뺍니다.'
-        : '이 컴퓨터를 센터 컴퓨터로 등록합니다. 행정 선생님이 여기서 로그인할 수 있게 됩니다.';
+      pk.textContent = (on && srvOn) ? '✅ 센터 컴퓨터' : (on ? '⚠ 다시 등록 필요' : '이 컴퓨터 등록');
+      pk.title = (on && srvOn)
+        ? '이 컴퓨터에서는 데스크 · 행정 계정으로 로그인할 수 있습니다. 누르면 뺍니다.'
+        : '이 컴퓨터를 센터 컴퓨터로 등록합니다. 데스크 · 행정 계정은 등록한 컴퓨터에서만 쓸 수 있게 됩니다.';
       pk.style.display = '';
     };
-    draw();
-    pk.onclick = () => {
+    await ask(); draw();
+    pk.onclick = async () => {
       const on = nlHasPcKey();
-      if (on) {
+      if (on && srvOn) {
         if (!confirm('이 컴퓨터를 센터 컴퓨터에서 뺍니다.\n\n'
-          + '행정 선생님이 여기서 로그인할 수 없게 됩니다.\n계속할까요?')) return;
-        nlSetPcKey(false);
+          + '데스크 · 행정 계정으로 여기서 로그인할 수 없게 됩니다.\n계속할까요?')) return;
+        const { error } = await sb.rpc('nl_pc_unregister');
+        if (error) { alert('빼지 못했습니다.\n' + (error.message || '')); return; }
+        nlSetPcKey(false); nlPcSecretDrop();
       } else {
-        if (!confirm('이 컴퓨터를 센터 컴퓨터로 등록합니다.\n\n'
-          + '행정 선생님이 여기서 로그인할 수 있게 됩니다.\n'
-          + '개인 컴퓨터라면 등록하지 마세요.\n\n계속할까요?')) return;
+        const label = prompt('이 컴퓨터를 센터 컴퓨터로 등록합니다.\n개인 컴퓨터라면 등록하지 마세요.\n\n'
+          + '컴퓨터 이름을 적어 주세요 (예: 데스크 컴퓨터, 행정 컴퓨터)', '');
+        if (label === null) return;
+        if (!nlPcSecret()) nlPcSecretMake();
+        const { error } = await sb.rpc('nl_pc_register', { p_label: label });
+        if (error) { alert('등록하지 못했습니다.\n' + (error.message || '')); return; }
         nlSetPcKey(true);
       }
-      draw();
+      await ask(); draw();
+      if (nlHasPcKey() && !srvOn) alert('서버 등록을 확인하지 못했습니다.\n새로고침한 뒤 다시 눌러 주세요.');
     };
   }
+  // 등록된 컴퓨터면 마지막으로 쓴 때를 서버에 남긴다 (2027-01-01)
+  try { if (nlPcSecret()) sb.rpc('nl_pc_seen').then(() => {}, () => {}); } catch (e) {}
 
   let html = '';
   const isBoss = (Number(me.id) === 8);
