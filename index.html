@@ -471,7 +471,7 @@ async function alDraw(list, title) {
     $('alOk').textContent = '닫기';
   } else {
     $('alList').innerHTML = list.map(a =>
-      '<div class="alrow">'
+      '<div class="alrow" style="white-space:pre-line;">'
       + '<span class="alkind' + (a.kind === '결석신청' ? ' w' : '') + '">'
       + esc(a.kind) + '</span>'
       + esc(a.body) + '</div>').join('');
