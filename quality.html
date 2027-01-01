@@ -155,7 +155,7 @@
 <div id="pr"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="nl-login.js"></script>
+<script src="nl-login.js?v=0101r"></script>
 <script src="nl-printfit.js?v=1222"></script>
 <script>NLFit.add('#pr > .pp:not(.pland)', { mode:'tail', w:182, h:269 });</script>   <!-- 서명 · 직인 · 로고가 다음 장으로 넘어가지 않게 (2026-12-22) -->
 <script src="nl-survey.js"></script>
@@ -222,7 +222,7 @@ function formState(k){
 }
 function draw(){
   sessionStorage.setItem('nl_qe_form', FORM); sessionStorage.setItem('nl_qe_per', Y + '-' + Q);
-  const FS = FORMS.filter(f => (!f[3] || f[3].indexOf(Q) >= 0) && (f[0] !== 'certs' || Y % 2 === 0) && (f[0] !== 'bhv' || Y >= 2027) && ((f[0] !== 'payslip' && f[0] !== 'contract') || ME_ID === 8));   // 급여명세서 · 계약서는 원장님만
+  const FS = FORMS.filter(f => (!f[3] || f[3].indexOf(Q) >= 0) && (f[0] !== 'certs' || Y % 2 === 0) && (f[0] !== 'bhv' || Y >= 2027) && ((f[0] !== 'payslip' && f[0] !== 'contract') || nlIs('boss')));   // 급여명세서 · 계약서는 원장님만
   if (FORM && FORM !== 'score' && !FS.some(f => f[0] === FORM)) { FORM = ''; SH = null; }
   if (FORM !== 'moni') MO = null;
   if (FORM !== 'srule' && typeof RS !== 'undefined' && RS) { RS.ed = null; RS.dirty = false; }
@@ -322,8 +322,8 @@ async function cardPrefetch(){
   need(loadHealth, ks.indexOf('health') >= 0 && (!HL || HL.y !== Y));
   need(loadLabor, ks.indexOf('labor') >= 0 && (!LB || LB.y !== Y));
   need(loadBz, ks.indexOf('bizev') >= 0 && (!BZ || BZ.y !== Y));
-  need(loadPayslip, ks.indexOf('payslip') >= 0 && ME_ID === 8 && (!PS || PS.y !== Y));
-  need(loadContracts, ks.indexOf('contract') >= 0 && ME_ID === 8 && (!CN || CN.y !== Y));
+  need(loadPayslip, ks.indexOf('payslip') >= 0 && nlIs('boss') && (!PS || PS.y !== Y));
+  need(loadContracts, ks.indexOf('contract') >= 0 && nlIs('boss') && (!CN || CN.y !== Y));
   if (job.length) await Promise.all(job);
   if (Y + '-' + Q !== key || y !== Y) return;
   document.querySelectorAll('.fc[data-f]').forEach(b => { b.querySelectorAll('.fcx, .fm, .fmi').forEach(x => x.remove()); b.insertAdjacentHTML('beforeend', cardFoot(b.dataset.f)); });
@@ -4446,10 +4446,10 @@ window.addEventListener('beforeunload', e => { if (DIRTY.size || mfDirty()) { e.
 (async () => {
   const { data } = await sb.auth.getSession();
   if (!data || !data.session) { location.replace('index.html'); return; }
-  const { data: me, error } = await sb.from('nl_therapists').select('id, name').eq('login_email', data.session.user.email.toLowerCase()).maybeSingle();
+  const { data: me, error } = await sb.from('nl_therapists').select('id, name, role').eq('login_email', data.session.user.email.toLowerCase()).maybeSingle();
   if (error || !me) { $('body').innerHTML = '<div class="card err">직원 표에 이 이메일이 없습니다.</div>'; return; }
-  nlKeep(me.id); ME_ID = Number(me.id); ME_NAME = me.name || '';
-  if (CAN_SEE.indexOf(ME_ID) < 0) { $('body').innerHTML = '<div class="card err">이 화면을 볼 권한이 없습니다.</div>'; return; }
+  nlMe(me); nlKeep(me.id); ME_ID = Number(me.id); ME_NAME = me.name || '';
+  if (!nlIs('office', me)) { $('body').innerHTML = '<div class="card err">이 화면을 볼 권한이 없습니다.</div>'; return; }
   $('whoami').textContent = me.name + ' 님으로 로그인됨';
   const kr = await readAll(() => sb.from('nl_children').select('id, name, birth, gender, status, phone').order('id'));
   KIDS = kr.data || []; KIDS.forEach(k => { KMAP[k.id] = k; });
