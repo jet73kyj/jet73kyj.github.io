@@ -6559,6 +6559,14 @@ async function renumOk(mk, tid){
     alert('⚠ 회차 번호를 다시 매기지 못했습니다.\n' + (e.message || e) + '\n\n저장은 되었습니다. 새로고침(F5) 뒤 찾기 창에서 회차를 확인해 주세요.');
   }
 }
+// 평가 · 체험 칸을 못 읽으면 그 칸이 조용히 비어 보인다 → 한 번 알림 (2027-01-01)
+let SIDE_FAIL_AT = 0;
+function sideReadFail(what, err){
+  try { console.error('읽기 실패 — ' + what, err); } catch (e) {}
+  if (Date.now() - SIDE_FAIL_AT < 60000) return;   // 1분 안에 여러 번 뜨지 않게
+  SIDE_FAIL_AT = Date.now();
+  alert('⚠ ' + what + ' 일정을 읽지 못했습니다.\n시간표에 평가 · 체험 칸이 빠져 보일 수 있습니다. 새로고침(F5)해 주세요.');
+}
 async function refreshRuns(scheduleId){
   try {
     // 예정·쉼·휴무를 지운다. 나눠 진행하는 발추 줄([분산5회])은 남긴다
@@ -7230,9 +7238,10 @@ $('edRest').onclick = async () => {
   $('edRest').disabled = true; $('edRest').textContent = '쉼 처리 중...';
   try {
     // (1) 이 달 회기를 먼저 세어 묻는다 (완료·결석 등 표시한 것이 있으면 알린다)
-    const { data: had } = await sb.from('nl_sessions')
+    const { data: had, error: eHad } = await sb.from('nl_sessions')
       .select('id, status, support_type_id')
       .eq('schedule_id', edRow.id).eq('month_key', mon);
+    if (eHad) throw new Error('이 달 수업을 읽지 못했습니다. 아무것도 바꾸지 않았습니다 — 잠시 뒤 다시 해 주세요.\n' + eHad.message);
     const done = (had || []).filter(v =>
       v.status === '완료' || v.status === '결석' || v.status === '보강');
     // 지울 회기가 있으면 언제나 한 번 물어본다
@@ -7880,9 +7889,11 @@ async function changeTherapistFrom(th, du, applyD){
   $('edSave').disabled = true; $('edSave').textContent = '바꾸는 중...';
   try {
     // 그날 앞에 이 줄 회기가 있는가 — 없으면 줄을 나누지 않고 담당만 바꾼다
-    const { count: pastN } = await sb.from('nl_sessions')
+    const { count: pastN, error: ePast } = await sb.from('nl_sessions')
       .select('id', { count: 'exact', head: true })
       .eq('schedule_id', old.id).lt('plan_date', from);
+    // 못 읽으면 「지난 수업 없음」으로 알고 줄을 통째로 바꾸게 된다 → 멈춤 (2027-01-01)
+    if (ePast) throw new Error('지난 수업이 있는지 읽지 못했습니다. 아무것도 바꾸지 않았습니다 — 잠시 뒤 다시 해 주세요.\n' + ePast.message);
     let ns;
     if (!pastN) {
       const { data, error } = await sb.from('nl_therapy_schedules')
@@ -8037,9 +8048,9 @@ async function changeFromThisMonth(nw, slot, th, du, hm, applyD){
       const { data: sibs } = await sb.from('nl_therapy_schedules')
         .select('id').eq('therapy_id', edRow.therapy_id).neq('id', edRow.id);
       for (const sb2 of (sibs || [])) {
-        const { count } = await sb.from('nl_sessions')
+        const { count, error: eCn } = await sb.from('nl_sessions')
           .select('id', { count: 'exact', head: true }).eq('schedule_id', sb2.id);
-        if (!count) await sb.from('nl_therapy_schedules').delete().eq('id', sb2.id);
+        if (!eCn && !count) await sb.from('nl_therapy_schedules').delete().eq('id', sb2.id);   // 못 읽으면 지우지 않는다 (2027-01-01)
       }
     }
 
@@ -8144,11 +8155,13 @@ async function changeFromThisMonth(nw, slot, th, du, hm, applyD){
         .is('makeup_for', null).gte('plan_date', _cut);
       if (eF) throw eF;
       for (const a of (fab || [])) {
-        const { count: mkN } = await sb.from('nl_sessions')
+        const { count: mkN, error: eMkN } = await sb.from('nl_sessions')
           .select('id', { count: 'exact', head: true }).eq('makeup_for', a.id);
-        const { count: rqN } = await sb.from('nl_absence_requests')
+        const { count: rqN, error: eRqN } = await sb.from('nl_absence_requests')
           .select('id', { count: 'exact', head: true }).eq('session_id', a.id)
           .not('state', 'in', '("반려","취소")');
+        // 못 읽으면 지우지 않고 남긴다 (2027-01-01)
+        if (eMkN || eRqN) { _keptAbs.push(String(a.plan_date).slice(5).replace('-', '/') + ' (확인 못 함)'); continue; }
         if (mkN || rqN) {
           _keptAbs.push(String(a.plan_date).slice(5).replace('-', '/')
             + (mkN ? ' (보강 딸림)' : ' (학부모 요청)'));
@@ -8188,8 +8201,9 @@ async function changeFromThisMonth(nw, slot, th, du, hm, applyD){
       for (const q of (sib2 || [])) {
         if (q.id === ns.id) continue;
         const bad = q.from_date && q.to_date && String(q.from_date) > String(q.to_date);
-        const { count } = await sb.from('nl_sessions')
+        const { count, error: eCn } = await sb.from('nl_sessions')
           .select('id', { count: 'exact', head: true }).eq('schedule_id', q.id);
+        if (eCn) continue;   // 못 읽으면 지우지 않는다 (2027-01-01)
         if (!count || bad) {
           if (!count) await sb.from('nl_therapy_schedules').delete().eq('id', q.id);
         }
@@ -8211,9 +8225,9 @@ async function changeFromThisMonth(nw, slot, th, du, hm, applyD){
     // 옛 줄이 변경 시작일부터 시작했으면 (아직 한 번도 안 쓴 줄) 끝날이 시작일보다 앞이 된다 — 딸린 회기가 없으면 지운다 (2026-11-23 · 143번)
     let _oldGone = false;
     if (newFrom && edRow.from_date && String(edRow.from_date) >= String(newFrom)) {
-      const { count: _oc } = await sb.from('nl_sessions')
+      const { count: _oc, error: _oe } = await sb.from('nl_sessions')
         .select('id', { count: 'exact', head: true }).eq('schedule_id', edRow.id);
-      if (!_oc) {
+      if (!_oe && !_oc) {
         const { error: _de } = await sb.from('nl_therapy_schedules').delete().eq('id', edRow.id);
         if (!_de) _oldGone = true;
       }
@@ -8433,18 +8447,21 @@ $('edEnd').onclick = async () => {
   // 「수업 전체 종결」이면 그 수업의 모든 요일줄 회기를 함께 가린다 · 「이 요일만」이면 누른 줄만
   const _schIds = (_mode === 'all') ? [edRow.id].concat(_sibIds) : [edRow.id];
   try {
-    const { data: after } = await sb.from('nl_sessions')
+    const { data: after, error: eAf } = await sb.from('nl_sessions')
       .select('id, plan_date, start_time, status, minutes, makeup_for')
       .in('schedule_id', _schIds).is('makeup_for', null).gte('plan_date', d)
       .order('plan_date');
-    const { data: allMine } = await sb.from('nl_sessions')
+    const { data: allMine, error: eAm } = await sb.from('nl_sessions')
       .select('id').in('schedule_id', _schIds).is('makeup_for', null);
+    // 못 읽으면 「지울 수업 없음」으로 알고 종결만 하게 된다 → 멈춤 (2027-01-01)
+    if (eAf || eAm) throw new Error('종결일 뒤 수업을 읽지 못했습니다. 종결하지 않았습니다 — 잠시 뒤 다시 해 주세요.\n' + (eAf || eAm).message);
     const ids = (allMine || []).map(x => x.id);
     let mks = [];
     for (let i = 0; i < ids.length; i += 200) {
-      const { data: m } = await sb.from('nl_sessions')
+      const { data: m, error: eMm } = await sb.from('nl_sessions')
         .select('id, plan_date, start_time, status, minutes, makeup_for')
         .in('makeup_for', ids.slice(i, i + 200));
+      if (eMm) throw new Error('딸린 보강을 읽지 못했습니다. 종결하지 않았습니다 — 잠시 뒤 다시 해 주세요.\n' + eMm.message);
       mks = mks.concat(m || []);
     }
     // 종결일 전에 잡힌 보강은 이미 했거나 오늘 하는 것으로 본다
@@ -12038,9 +12055,10 @@ async function loadMonthRun(){
   // 평가 일정도 시간표에 얹는다 (nl_evaluations 는 따로 있는 표라 회기가 아니다)
   EVALS = [];
   try {
-    const { data: ev } = await sb.from('nl_evaluations')
+    const { data: ev, error: eEv } = await sb.from('nl_evaluations')
       .select('id, child_id, eval_date, eval_time, eval_type_id, therapist_id, status')
       .gte('eval_date', mon + '-01').lte('eval_date', monEnd(mon));
+    if (eEv) sideReadFail('평가', eEv);
     (ev || []).forEach(function(e){
       if (!e.eval_date || !e.eval_time) return;
       if (e.status === '취소') return;   // 취소한 평가는 안 그린다 → 그 자리가 빈다 (2026-09-11)
@@ -12069,9 +12087,10 @@ async function loadMonthRun(){
   // 체험 수업도 평가처럼 얹는다 (2026-09-16) — 번호 앞에 T · 지원유형 10
   //   평가 칸 모양을 그대로 빌려 쓰고(_isEval), 색·글만 체험으로 바꾼다
   try {
-    const { data: tl } = await sb.from('nl_trial_lessons')
+    const { data: tl, error: eTl } = await sb.from('nl_trial_lessons')
       .select('id, child_id, lesson_date, lesson_time, therapist_id, status, duration_min, kind, is_group, th_confirmed_at')
       .gte('lesson_date', mon + '-01').lte('lesson_date', monEnd(mon));
+    if (eTl) sideReadFail('체험 · 추가 수업', eTl);
     (tl || []).forEach(function(t){
       if (!t.lesson_date || !t.lesson_time) return;
       if (t.status === '취소') return;
@@ -13346,7 +13365,8 @@ $('grpList').addEventListener('click', async e => {
 
         if ((t.nl_therapy_schedules || []).length) continue;
 
-        await sb.from('nl_therapies').update({ started_on: d }).eq('id', t.id).is('started_on', null);
+        { const _su = await sb.from('nl_therapies').update({ started_on: d }).eq('id', t.id).is('started_on', null);
+          if (_su.error) throw new Error('수업 시작일을 적지 못했습니다 — ' + _su.error.message); }
 
         const r = await gMakeSched(t.id, g, d);
 
