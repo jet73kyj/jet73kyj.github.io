@@ -8078,13 +8078,15 @@ async function changeFromThisMonth(nw, slot, th, du, hm, applyD){
                       week3: edWk[2], week4: edWk[3] })
             .eq('id', same[0].id).select().single();
           if (e3b) {
-            await sb.from('nl_therapy_schedules').update(backUpd).eq('id', edRow.id);
+            const bk = await sb.from('nl_therapy_schedules').update(backUpd).eq('id', edRow.id).select('id');
+            if (bk.error || !(bk.data || []).length) throw new Error('⚠ 저장하지 못했고, 원래 수업 줄도 되돌리지 못했습니다.\n이 아동 수업이 시간표에서 빠져 보일 수 있습니다. 창을 닫지 말고 원장님께 바로 알려 주세요.\n\n' + e3b.message);
             throw new Error('옛 수업 줄을 되살리지 못했습니다.\n'
               + '(자료는 원래대로 되돌렸습니다)\n\n' + e3b.message);
           }
           ns = d3;
         } else {
-          await sb.from('nl_therapy_schedules').update(backUpd).eq('id', edRow.id);
+          const bk = await sb.from('nl_therapy_schedules').update(backUpd).eq('id', edRow.id).select('id');
+          if (bk.error || !(bk.data || []).length) throw new Error('⚠ 저장하지 못했고, 원래 수업 줄도 되돌리지 못했습니다.\n이 아동 수업이 시간표에서 빠져 보일 수 있습니다. 창을 닫지 말고 원장님께 바로 알려 주세요.\n\n' + e2.message);
           throw new Error('새 수업 줄을 만들지 못했습니다.\n'
             + '(자료는 원래대로 되돌렸습니다)\n\n' + e2.message);
         }
