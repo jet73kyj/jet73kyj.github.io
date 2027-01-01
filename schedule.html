@@ -2086,7 +2086,7 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="nl-login.js"></script>
+<script src="nl-login.js?v=0101r"></script>
 <script src="nl-evaldocs.js?v=0101"></script>
 <script src="nl-live-alert.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -10398,7 +10398,7 @@ function splitBusy(h, side){
     && nearest(toMin(x.start_time)).no === no);
 }
 // ── 보강 선생님 바꾸기 (2026-09-15) ────────────────
-function mkThCanChange() { return ME_ID === 8 || ME_ID === 19; }
+function mkThCanChange() { return nlIs('office'); }
 function mkTtOf(s) {
   const r = ROWS_ALL.find(x => Number(x.id) === Number(s.schedule_id))
          || ROWS_ALL.find(x => Number(x.therapy_id) === Number(s.therapy_id));
@@ -12510,17 +12510,17 @@ async function afterLogin(user){
     .select('id, name, role, active').eq('login_email', user.email.toLowerCase()).maybeSingle();
   if (e1)  { show('❌ 직원 조회 실패\n'+e1.message, false); return; }
   if (!me) { show('⚠️ 직원 표에 이 이메일이 없습니다.\n관리자에게 문의하세요.', false); return; }
-  nlKeep(me.id);   // 대표(8번)만 로그인을 브라우저에 남긴다
+  nlMe(me); nlKeep(me.id);   // 대표(8번)만 로그인을 브라우저에 남긴다
   const IS_TH = (me.role === '치료사' && me.active === true);   // 2026-10-22 1~7번 고정 → 역할 치료사
-  if (CAN_SEE.indexOf(me.id) < 0 && !IS_TH) { show('이 화면을 볼 권한이 없습니다.', false); return; }
+  if (!nlIs('admin', me) && !IS_TH) { show('이 화면을 볼 권한이 없습니다.', false); return; }
 
   // 권한을 먼저 정한다 (아래에서 걸러낼 때 쓰이므로 순서가 중요)
-  CAN_EDIT = (me.id === 8 || me.id === 19 || me.id === 11);   // 관리자·행정·데스크
+  CAN_EDIT = nlIs('admin', me);   // 관리자·행정·데스크
   document.body.classList.toggle('canedit', CAN_EDIT);
   try { $('grpBtn').style.display = CAN_EDIT ? '' : 'none'; } catch (e) {}   // 그룹 관리 (2026-10-02)
   MY_TH = IS_TH ? me.id : null;  // 치료사는 자기 것만 (2026-10-22 역할로)
   if (MY_TH) document.body.classList.add('isth');   // 선생님 계정은 상자 대신 맨 위 줄 (2026-10-03)
-  IS_BOSS = (me.id === 8);
+  IS_BOSS = nlIs('boss', me);
   ME_ID = Number(me.id);
   // 학부모 결석 요청을 실시간으로 띄운다 (2026-09-22)
   if (window.NLLive) NLLive.start(sb, me.id, {
