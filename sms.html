@@ -1146,7 +1146,10 @@ async function markSent(it, on) {
       SENTNEWS[sentKey(it)] = it.news;
     }
     SENT[sentKey(it)] = true;
-    if (it.kind === '모니터링' && it.link) await sb.from('nl_survey_links').update({ sent_at: new Date().toISOString() }).eq('id', it.link.id);
+    if (it.kind === '모니터링' && it.link) {
+      const lk = await sb.from('nl_survey_links').update({ sent_at: new Date().toISOString() }).eq('id', it.link.id).select('id');
+      if (lk.error || !(lk.data || []).length) alert('「보냄」 표시는 됐지만 설문 링크에는 보낸 때를 적지 못했습니다.\n새로고침 뒤 「보냄 취소」 → 「보냄」을 다시 눌러 주세요.');
+    }
   } else {
     if (!confirm('「보냄」 표시를 지울까요?')) return;
     let q = sb.from('nl_sms_sent').delete()
@@ -1161,7 +1164,10 @@ async function markSent(it, on) {
       delete SENT[subKey(it, x)];
     }
     delete SENT[sentKey(it)];
-    if (it.kind === '모니터링' && it.link) await sb.from('nl_survey_links').update({ sent_at: null }).eq('id', it.link.id);
+    if (it.kind === '모니터링' && it.link) {
+      const lk = await sb.from('nl_survey_links').update({ sent_at: null }).eq('id', it.link.id).select('id');
+      if (lk.error || !(lk.data || []).length) alert('「보냄」 표시는 지웠지만 설문 링크의 보낸 때는 지우지 못했습니다.');
+    }
     HIST = HIST.filter(h => h.key !== sentKey(it));
     delete SENTNEWS[sentKey(it)];
   }
