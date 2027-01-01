@@ -1588,7 +1588,14 @@ $('e_birth').addEventListener('input',  drawAgeEd);
 const STNM = { 1:'센터비용', 2:'발달재활', 3:'치료지원(언어)', 4:'치료지원(작업)',
                5:'방과후활동비', 6:'방과후치료지원(언어)', 7:'방과후치료지원(작업)',
                8:'발달추가비용', 9:'평가비' };
-const TTNM = { 1:'언어', 2:'작업', 3:'전산화인지', 4:'감각통합', 5:'음악', 6:'일상자립', 7:'심리' };
+let TTNM = { 1:'언어', 2:'작업', 3:'전산화인지', 4:'감각통합', 5:'음악', 6:'일상자립', 7:'심리' };
+// 월 회수 글 — 저장된 숫자(monthly_count)가 아니라 회기 방식으로 (2027-01-01 · 「4회만」인데 월 5회로 나오던 것)
+function moTxt(t) {
+  const m = String(t.count_mode || '').trim();
+  if (m === '4회만') return '월 4회';
+  if (m === '주차선택' || !m) return t.monthly_count ? '월 ' + t.monthly_count + '회' : '';
+  return m;
+}
 const STCL = { 1:'#e6f1fb;#0c447c', 2:'#eaf3de;#27500a', 3:'#fbeaf0;#993556', 4:'#fbeaf0;#993556',
                5:'#faeeda;#854f0b', 6:'#faeeda;#854f0b', 7:'#faeeda;#854f0b',
                8:'#eeedfe;#3c3489', 9:'#f1efe8;#444441' };
@@ -1598,14 +1605,17 @@ let KIDEND = null;   // 아동 종결 사유 (수업 없이 끝난 아동 · 202
 async function loadTherapies(cid) {
   $('e_ths').innerHTML = '불러오는 중...';
   $('e_thMsg').textContent = '';
-  const [t, sc, th] = await Promise.all([
+  const [t, sc, th, tt] = await Promise.all([
     sb.from('nl_therapies')
-      .select('id, support_type_id, therapy_type_id, duration_min, monthly_count, started_on, ended_on, end_reason, end_cat, group_id')
+      .select('id, support_type_id, therapy_type_id, duration_min, monthly_count, count_mode, started_on, ended_on, end_reason, end_cat, group_id')
       .eq('child_id', cid).order('id'),
     sb.from('nl_therapy_schedules')
       .select('id, therapy_id, weekday, start_time, therapist_id, to_date, to_month'),
-    sb.from('nl_therapists').select('id, name')
+    sb.from('nl_therapists').select('id, name'),
+    sb.from('nl_therapy_types').select('id, name')
   ]);
+  // 치료 종류 이름은 표에서 — 새 종류(심리운동 등)가 빈칸으로 나오던 것 (2027-01-01)
+  (tt.data || []).forEach(x => { TTNM[x.id] = String(x.name || '').replace(/재활$/, ''); });
   if (t.error) { $('e_ths').innerHTML = '불러오지 못했습니다. ' + esc(t.error.message); return; }
   THLIST = t.data || [];
   // 아동 종결 사유 — 따로 읽는다 (못 읽어도 수업 목록은 그대로 그림)
@@ -1643,7 +1653,7 @@ function drawTherapies(SC, TH) {
       + '<span style="flex:1; min-width:0; line-height:1.7;">'
       + esc(TTNM[t.therapy_type_id] || '') + (t.duration_min ? ' ' + t.duration_min + '분' : '')
       + (rows ? ' · ' + esc(rows) : '')
-      + (t.monthly_count ? ' · 월 ' + t.monthly_count + '회' : '')
+      + (moTxt(t) ? ' · ' + esc(moTxt(t)) : '')
       + '<br><span style="color:#888;">' + esc(t.started_on || '시작일 없음')
       + ' ~ ' + (t.ended_on ? esc(t.ended_on) : '') + '</span>'
       + ((t.end_cat || t.end_reason) ? '<span style="color:#888;"> · 사유: '
