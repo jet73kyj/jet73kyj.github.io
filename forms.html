@@ -126,7 +126,7 @@
   .gmno { font-weight:700; color:#7E5530; }
   .gml { font-family:'Batang','바탕','Malgun Gothic',serif; font-size:13px; line-height:1.75; }
   .gml .lg { text-align:center; margin:4px 0 14px; } .gml .lg img { height:62px; }
-  /* 공문 로고는 맨 아래 (2026-11-20 은정님) */
+  /* 공문 로고 맨 아래 (2026-11-20) — 2027-01-01 부터 공문은 모두 맨 위(.gmst .lgt) */
   .gml .lgb { margin:14px 0 0; } .gml .lgb img { height:46px; }
   .gml input, .gml textarea { border:1px dashed #d8c7b3; background:#fffdf9; font-family:inherit; font-size:13px; padding:1px 4px; }
   .gml textarea { width:100%; box-sizing:border-box; resize:vertical; overflow:hidden; line-height:1.5; min-height:2.2em; }
@@ -136,7 +136,7 @@
   .gml .sign img { position:absolute; left:52%; top:-14px; width:62px; opacity:.92; display:none; }
   .gml .ft { display:grid; grid-template-columns:1fr 1fr; gap:2px 20px; font-size:12.5px; }
   .gml .ft .w { grid-column:1 / span 2; }
-  /* 제공인력 공문(등록 · 퇴사 · 일반) — 예전 공문 비율로 (2027-01-01 은정님)
+  /* 공문 모두(제공인력 · 발달의뢰서 · 예외지급 청구) — 예전 공문 비율로 (2027-01-01 은정님)
      로고는 맨 위 크게 · 글자 키움 · 직인은 이름 바로 옆 · 칸은 글자만큼만 */
   .gmst { font-size:15px; }
   .gmst input, .gmst textarea { font-size:15px; }
@@ -149,6 +149,7 @@
   .gmst .gsn img { left:100%; top:50%; width:78px; margin-left:-2px; transform:translateY(-50%); }
   .gmst .ft, .gmst .ft input { font-size:14px; }
   @supports (field-sizing:content) { .gmst input[data-g] { field-sizing:content; width:auto !important; min-width:24px; max-width:100%; } }
+  @supports (field-sizing:content) { .gmst td input[data-g] { field-sizing:fixed; width:100% !important; } }   /* 청구사유서 표 칸은 칸 너비대로 */
   .gmchk { cursor:pointer; user-select:none; }
   .gml .gpr { display:none; white-space:pre-wrap; }
   .gml.locked .gattrow.empty { display:none !important; }
@@ -251,9 +252,10 @@
     body.print-doc #gmLetter .ft, body.print-doc #gmLetter .ft input { font-size:13px; }
     body.print-doc #gmLetter .gsp { flex:1; }
     body.print-doc #gmLetter.gmst, body.print-doc #gmLetter.gmst input { font-size:16px; }
-    body.print-doc #gmLetter.gmst .gsn input { font-size:30px; }
+    body.print-doc #gmLetter.gmst .gsn, body.print-doc #gmLetter.gmst .gsn input { font-size:30px; }
     body.print-doc #gmLetter.gmst .ft, body.print-doc #gmLetter.gmst .ft input { font-size:15px; }
     body.print-doc #gmLetter.gmst .hr2:last-child { margin-bottom:12mm; }
+    body.print-doc #gmLetter.gmref .gsp { min-height:16px; } body.print-doc #gmLetter.gmref .sign { margin:22px 0 32px; } body.print-doc #gmLetter.gmref .hr2:last-child { margin-bottom:0; }
     body.print-doc #gmLetter.gmlong, body.print-doc #gmLetter.gmlong input { font-size:14px; line-height:1.75; }
     body.print-doc #gmLetter.gmlong .lgt { margin:0; } body.print-doc #gmLetter.gmlong .lgt img { width:197px; }
     body.print-doc #gmLetter.gmlong .gsp { min-height:10px; } body.print-doc #gmLetter.gmlong .sign { margin:14px 0 22px; }
@@ -1335,10 +1337,13 @@ function gmClaimDefaults(date) {
     att: '제공기록지 1부.\n미결제사유서 1부.  끝.', who2: ME ? ME.name || '' : ''
   }, r, { boss: GM_BASE.boss || '', addr: GM_BASE.addr || '', tel: GM_BASE.tel || '042 488 6011', fax: GM_BASE.fax || '', mail: GM_BASE.mail || '' }, { date });
 }
+// 본문 · 붙임이 종이에서 몇 줄인지 (한 줄 약 48자)
+function gmLines(d) { return [d.p2, d.att].reduce((n, t) => n + String(t || '').split('\n').reduce((m, x) => m + Math.max(1, Math.ceil(x.length / 48)), 0), 0); }
 function gmClaimLetter(d) {
   const v = k => esc(d[k] || '');
   const i = (k, w) => '<input type="text" data-g="' + k + '" value="' + v(k) + '" style="width:' + (w || '60%') + ';">';
   const c = k => '<td><input type="text" data-g="' + k + '" value="' + v(k) + '" style="width:100%;font-size:11px;"></td>';
+  const long = gmLines(d) > 6;   // 글이 길면 한 장에 들어가게 조금 줄임
   const date = d.date || '';
   const noTxt = gmNoText() || '대가 ' + (date ? date.slice(0, 4) : '') + ' - ___호';
   let rows = '';
@@ -1349,29 +1354,29 @@ function gmClaimLetter(d) {
       + c('c' + n + '_org') + c('c' + n + '_bno') + c('c' + n + '_biz') + c('c' + n + '_type') + c('c' + n + '_grade')
       + c('c' + n + '_point') + c('c' + n + '_mon') + c('c' + n + '_why') + '</tr>';
   }
-  return '<div class="dsheet gsheet gml" id="gmLetter" data-sheet="letter">'
-    + '<div>수 신 &nbsp; ' + i('to', '50%') + '</div>'
-    + '<div>(경유) ' + i('via', '50%') + '</div>'
-    + '<div>제 목 &nbsp; ' + i('title', '80%') + '</div>'
-    + '<div class="hr"></div>'
+  return '<div class="dsheet gsheet gml gmst gmref' + (long ? ' gmlong' : '') + '" id="gmLetter" data-sheet="letter">'
+    + '<div class="lg lgt"><img src="img/cover-logo.jpg" alt="자라는나무" onerror="this.style.display=\'none\'"></div>'
+    + '<div>수 신 자 : ' + i('to', '60%') + '</div>'
+    + '<div>(경 유) ' + i('via', '50%') + '</div>'
+    + '<div>제 &nbsp;&nbsp; 목 : ' + i('title', '70%') + '</div>'
+    + '<div class="hr" style="width:100%;"></div>'
     + '<div>1. 기관의 무궁한 발전을 기원합니다.</div>'
     + '<div style="display:flex;gap:4px;"><span>2.</span><textarea data-g="p2" rows="2">' + v('p2') + '</textarea><div class="gpr" data-p="p2" style="flex:1;">' + v('p2') + '</div></div><br>'
     + '<div style="padding-left:14px;">□ 예외지급 청구사유서</div>'
     + '<table style="margin-top:4px;font-family:\'Malgun Gothic\',sans-serif;font-size:10.5px;table-layout:fixed;">'
-    + '<colgroup><col style="width:8%"><col style="width:13%"><col style="width:10%"><col style="width:10%"><col style="width:12%"><col style="width:12%"><col style="width:5%"><col style="width:9%"><col style="width:6%"><col style="width:15%"></colgroup>'
+    + '<colgroup><col style="width:8%"><col style="width:13%"><col style="width:10%"><col style="width:10%"><col style="width:12%"><col style="width:12%"><col style="width:5%"><col style="width:9%"><col style="width:9%"><col style="width:12%"></colgroup>'
     + '<tr><th>성 명</th><th>주민번호</th><th>제공<br>기관명</th><th>사업자<br>번호</th><th>사업<br>구분</th><th>사업유형<br>(서비스코드)</th><th>등급</th><th>인정시간<br>(포인트)</th><th>청구<br>월</th><th>청구사유</th></tr>'
     + rows + '</table><br>'
     + '<div style="display:flex;gap:10px;"><span>붙임</span><textarea data-g="att" rows="3" style="width:60%;">' + v('att') + '</textarea><div class="gpr" data-p="att">' + v('att') + '</div></div>'
     + '<div class="gsp"></div>'
-    + '<div class="sign">자 라 는 나 무<img class="gmstamp" alt=""></div>'
+    + '<div class="sign"><span class="gsn">자라는나무<img class="gmstamp" alt=""></span></div>'
     + '<div class="hr2"></div>'
     + '<div class="ft">'
-    +   '<div>담 당 자 &nbsp; ' + i('who2', '50%') + '</div><div>센 터 장 &nbsp; ' + i('boss', '50%') + '</div>'
+    +   '<div>담당자 &nbsp; ' + i('who2', '50%') + '</div><div>센터장 &nbsp; ' + i('boss', '50%') + '</div>'
     +   gmFtDates(noTxt, date, d)
     +   '<div class="w">우) ' + i('addr', '80%') + '</div>'
-    +   '<div class="w">전화) ' + i('tel', '24%') + ' &nbsp; 전송) ' + i('fax', '24%') + ' &nbsp; E-mail) ' + i('mail', '30%') + '</div>'
-    + '</div><div class="hr2" style="margin-top:14px;"></div>'
-    + '<div class="lg lgb"><img src="img/nl-logo.png" alt="자라는나무" onerror="this.style.display=\'none\'"></div></div>';
+    +   '<div class="w">전화 ' + i('tel', '24%') + ' &nbsp;&nbsp;&nbsp;&nbsp; 전송 ' + i('fax', '24%') + ' &nbsp;&nbsp;&nbsp;&nbsp; / E-mail: ' + i('mail', '30%') + '</div>'
+    + '</div><div class="hr2" style="margin-top:14px;"></div></div>';
 }
 function gmClaimCtl(d) {
   const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
@@ -1451,28 +1456,29 @@ async function openClaim(keep) {
 function gmLetter(d) {
   const v = k => esc(d[k] || '');
   const i = (k, w) => '<input type="text" data-g="' + k + '" value="' + v(k) + '" style="width:' + (w || '60%') + ';">';
+  const long = gmLines(d) > 6;   // 글이 길면 한 장에 들어가게 조금 줄임
   const date = d.date || '';
   const noTxt = gmNoText() || '대가 ' + (date ? date.slice(0, 4) : '') + ' - ___호';
-  return '<div class="dsheet gsheet gml" id="gmLetter" data-sheet="letter">'
-    + '<div>수 신 &nbsp; ' + i('to', '50%') + '</div>'
-    + '<div>(경유) ' + i('via', '50%') + '</div>'
-    + '<div>제 목 &nbsp; ' + i('title', '80%') + '</div>'
-    + '<div class="hr"></div>'
-    + '<div>1. 기관의 무궁한 발전을 기원합니다.</div><br>'
+  return '<div class="dsheet gsheet gml gmst gmref' + (long ? ' gmlong' : '') + '" id="gmLetter" data-sheet="letter">'
+    + '<div class="lg lgt"><img src="img/cover-logo.jpg" alt="자라는나무" onerror="this.style.display=\'none\'"></div>'
+    + '<div>수 신 자 : ' + i('to', '60%') + '</div>'
+    + '<div>(경 유) ' + i('via', '50%') + '</div>'
+    + '<div>제 &nbsp;&nbsp; 목 : ' + i('title', '70%') + '</div>'
+    + '<div class="hr" style="width:100%;"></div>'
+    + '<div>1. 기관의 무궁한 발전을 기원합니다.</div>'
     + '<div style="display:flex;gap:4px;"><span>2.</span><textarea data-g="p2" rows="3">' + v('p2') + '</textarea><div class="gpr" data-p="p2" style="flex:1;">' + v('p2') + '</div></div><br>'
     + '<div style="padding-left:34px;">가. 일시 : ' + i('when', '40%') + '<br>나. 장소 : ' + i('place', '40%')
-    +   '<br>다. 평가자 : ' + i('who', '40%') + '<br>라. 평가결과 : ' + i('res', '40%') + '</div><br><br>'
+    +   '<br>다. 평가자 : ' + i('who', '40%') + '<br>라. 평가결과 : ' + i('res', '40%') + '</div><br>'
     + '<div style="display:flex;gap:10px;"><span>붙임</span><textarea data-g="att" rows="4" style="width:60%;">' + v('att') + '</textarea><div class="gpr" data-p="att">' + v('att') + '</div></div>'
     + '<div class="gsp"></div>'
-    + '<div class="sign">자 라 는 나 무<img class="gmstamp" alt=""></div>'
+    + '<div class="sign"><span class="gsn">자라는나무<img class="gmstamp" alt=""></span></div>'
     + '<div class="hr2"></div>'
     + '<div class="ft">'
-    +   '<div>담 당 자 &nbsp; ' + i('who2', '50%') + '</div><div>센 터 장 &nbsp; ' + i('boss', '50%') + '</div>'
+    +   '<div>담당자 &nbsp; ' + i('who2', '50%') + '</div><div>센터장 &nbsp; ' + i('boss', '50%') + '</div>'
     +   gmFtDates(noTxt, date, d)
     +   '<div class="w">우) ' + i('addr', '80%') + '</div>'
-    +   '<div class="w">전화) ' + i('tel', '24%') + ' &nbsp; 전송) ' + i('fax', '24%') + ' &nbsp; E-mail) ' + i('mail', '30%') + '</div>'
-    + '</div><div class="hr2" style="margin-top:14px;"></div>'
-    + '<div class="lg lgb"><img src="img/nl-logo.png" alt="자라는나무" onerror="this.style.display=\'none\'"></div></div>';
+    +   '<div class="w">전화 ' + i('tel', '24%') + ' &nbsp;&nbsp;&nbsp;&nbsp; 전송 ' + i('fax', '24%') + ' &nbsp;&nbsp;&nbsp;&nbsp; / E-mail: ' + i('mail', '30%') + '</div>'
+    + '</div><div class="hr2" style="margin-top:14px;"></div></div>';
 }
 // 의뢰서 · 검사결과서 · 진단서 — 칸에 적고 공문과 함께 저장 (2026-11-03 은정님)
 //   적은 글은 공문 줄(nl_gongmun.data)에 함께 담김 · 칸 이름 r_ 의뢰서 / t_ 검사결과서 / x_ 진단서
