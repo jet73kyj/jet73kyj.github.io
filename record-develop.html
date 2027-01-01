@@ -1292,7 +1292,10 @@ async function loadOne() {
         .eq('child_id', cid).eq('support_type_id', 2)
         .gte('plan_date', _shiftIso(mk + '-01', -31)).lte('plan_date', _shiftIso(mk + '-01', 62))
     ]);
-    if (t.error) throw t.error;
+    // 하나라도 못 읽으면 그리지 않는다 — 빈 기록지로 그려지면 저장 때 회차 줄을 덮어쓴다 (2027-01-01)
+    LOADED = false;
+    { const _re = t.error || g.error || v.error || lg.error || ss.error;
+      if (_re) throw new Error('기록지를 읽지 못했습니다. 빈 기록지로 보이면 저장할 때 적어 둔 내용이 지워질 수 있어 열지 않았습니다.\n잠시 뒤 [불러오기]를 다시 눌러 주세요.\n' + (_re.message || '')); }
     IMPORTED = !!(lg.data && lg.data.imported_from);
     impShow(false);
     if (IMPORTED) { LOADED = false; DIRTY = false; await impDraw(lg.data, cid, mk); return; }
@@ -1335,6 +1338,7 @@ async function loadOne() {
     if (LOGID) {
       const it = await sb.from('nl_session_items').select('*')
         .eq('log_id', LOGID).order('seq_no');
+      if (it.error) throw new Error('기록지를 읽지 못했습니다. 빈 기록지로 보이면 저장할 때 적어 둔 내용이 지워질 수 있어 열지 않았습니다.\n잠시 뒤 [불러오기]를 다시 눌러 주세요.\n' + (it.error.message || ''));
       ITEMS = it.data || [];
     }
 

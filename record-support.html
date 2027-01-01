@@ -900,6 +900,10 @@ async function loadOne() {
         .lt('month_key', mk)
         .order('month_key', { ascending: false }).limit(1)
     ]);
+    // 하나라도 못 읽으면 그리지 않는다 — 빈 기록지로 그려지면 저장 때 회차 줄을 덮어쓴다 (2027-01-01)
+    LOADED = false;
+    { const _re = sc.error || lg.error || pr.error;
+      if (_re) throw new Error('기록지를 읽지 못했습니다. 빈 기록지로 보이면 저장할 때 적어 둔 내용이 지워질 수 있어 열지 않았습니다.\n잠시 뒤 [불러오기]를 다시 눌러 주세요.\n' + (_re.message || '')); }
     SCHED = schedInMonth(sc.data || []);
     PREV = (pr.data || [])[0] || null;
 
@@ -908,6 +912,7 @@ async function loadOne() {
     if (LOGID) {
       const it = await sb.from('nl_session_items').select('*')
         .eq('log_id', LOGID).order('seq_no');
+      if (it.error) throw new Error('기록지를 읽지 못했습니다. 빈 기록지로 보이면 저장할 때 적어 둔 내용이 지워질 수 있어 열지 않았습니다.\n잠시 뒤 [불러오기]를 다시 눌러 주세요.\n' + (it.error.message || ''));
       ITEMS = it.data || [];
     }
     // 카드 결제 — 못 받아도 기록지는 그대로 연다
