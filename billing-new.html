@@ -556,7 +556,7 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="nl-login.js"></script>
+<script src="nl-login.js?v=0101r"></script>
 <script src="nl-live-alert.js"></script>
 <script src="nl-deduct.js?v=1222"></script>
 <script>
@@ -947,7 +947,7 @@ async function afterLogin(user) {
     .eq('login_email', user.email.toLowerCase()).maybeSingle();
   if (e1)  { show($('msg'), '❌ 직원 조회 실패\n' + e1.message, false); return; }
   if (!me) { show($('msg'), '⚠️ 직원 표에 이 이메일이 없습니다.', false); return; }
-  nlKeep(me.id);   // 대표(8번)만 로그인을 브라우저에 남긴다
+  nlMe(me); nlKeep(me.id);   // 대표(8번)만 로그인을 브라우저에 남긴다
   // 학부모 결석 요청을 실시간으로 띄운다 (2026-09-22)
   if (window.NLLive) NLLive.start(sb, me.id, {});
   ME_ID = Number(me.id);
@@ -3418,7 +3418,7 @@ function sumAll() {
   const nUnpaid = CHILDREN.filter(c => isUnpaid(c.id)).length;
   // 전체 금액은 대표(8번)에게만 보인다. 행정·데스크는 인원과 미납만
   $('allsum').textContent = n + '명'
-    + (ME_ID === 8 ? ' · ' + won(t) : '')
+    + (nlIs('boss') ? ' · ' + won(t) : '')
     + (nUnpaid ? '   ·   미납 ' + nUnpaid + '명' : '   ·   미납 없음');
 }
 
@@ -5047,7 +5047,7 @@ document.addEventListener('wheel', () => {
 //   연도 = 보고 있는 달의 연도 · 그해 줄이 없으면 지난해 번호를 미리 채움 (저장해야 그해 줄이 생김)
 //   금액 · 발행일은 현금영수증 화면에서 (여기서는 안 건드림)
 let CR = {}, CR_PREV = {}, CR_DIRTY = {}, CR_YEAR = null;
-function crCan() { return ME_ID === 8 || ME_ID === 19; }
+function crCan() { return nlIs('office'); }
 async function crLoad(mk) {
   CR = {}; CR_PREV = {}; CR_DIRTY = {}; CR_YEAR = Number(String(mk).slice(0, 4));
   if (!crCan()) return;
