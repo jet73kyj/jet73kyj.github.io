@@ -467,7 +467,7 @@ function rowsText(sid){
            .filter(Boolean).join(' · ');
 }
 
-// 현금출납부에 짧게 적는다 — 두 줄 넘으면 「이도윤 외 59건」
+// 현금출납부에 짧게 적는다 — 두 줄 넘으면 「○○○ 외 59건」
 function rowsShort(sid){
   const rs = ROWS[sid] || [];
   if (!rs.length) return '';
