@@ -1648,7 +1648,7 @@
           <option value="주차선택">3주 이하 — 오는 주차만</option>
           <option value="발4+발추1">매달 4회 + 발추 1회</option>
           <option value="발4+센1">매달 4회 + 5주차는 센터비용 1회</option>
-          <option value="발추대체">4주인 달만 1주차 발추 (5주면 전부)</option>
+          <option value="발추대체">4주인 달만 1주차 발추 (발달이 「4회 + 발추 1회」 · 같은 선생님일 때만)</option>
           <option value="발4+5주발추">발추5/5</option>
         </select>
       </div>
@@ -1842,7 +1842,7 @@
           <option value="주차선택">3주 이하 — 오는 주차만</option>
           <option value="발4+발추1">매달 4회 + 발추 1회</option>
           <option value="발4+센1">매달 4회 + 5주차는 센터비용 1회</option>
-          <option value="발추대체">4주인 달만 1주차 발추 (5주면 전부)</option>
+          <option value="발추대체">4주인 달만 1주차 발추 (발달이 「4회 + 발추 1회」 · 같은 선생님일 때만)</option>
           <option value="발4+5주발추">발추5/5</option>
         </select>
       </div>
@@ -2067,8 +2067,9 @@
     <b>발4+발추1</b>(4주뿐인 달엔 1회 모자람으로 뜨니 보강을 잡으세요) ·
     <b>발4+센1</b> — 1~4주차는 원래 지원유형(발달재활) 그대로, 5주 있는 달은 5주차 1회가
     센터비용으로 들어갑니다. 그 회기에 <b>초록 「센」</b> 표시가 붙습니다.<br>
-    <b>발추대체</b> — 그 요일이 4번뿐인 달은 1주차 1회가 발추로 바뀝니다.
-    5번 있는 달은 그대로 다 원래 유형입니다.<br>
+    <b>발추대체</b> — 발달재활이 「매달 4회 + 발추 1회」이고 <b>같은 선생님</b>일 때만 씁니다.
+    발달 요일이 4번뿐인 달은 이 수업 1주차 1회가 발추로 바뀝니다.
+    조건이 안 맞으면 「매주」처럼 셉니다.<br>
     <b>발추5/5</b> — 그 요일이 5번 있는 달만 5회차가 발추입니다.
     4번뿐인 달은 발달재활 4회만 하고 발추가 없습니다.<br>
     위 <b>아동 찾기</b> 칸에 이름을 치면 그 아동의 모든 수업이
@@ -6343,6 +6344,8 @@ $('adSave').onclick = async () => {
     if (!confirm('이 치료사는 그 치료 담당이 아닙니다.\n그래도 넣을까요?')) return;
   }
 
+  if (!x8SwapOk(cid, thId, $('ad_cnt').value)) return;
+
   // 지난 날짜부터 넣으면 지난 회기가 깔린다 — 한 번 묻기 (2026-11-09)
   const _sv = $('ad_start').value;
   if (_sv && _sv < todayKr() && !confirm('시작일 ' + _sv + ' 은 지난 날짜입니다.\n그 날부터 오늘까지의 지난 수업도 시간표에 깔립니다.\n\n이대로 넣을까요?')) return;
@@ -7295,8 +7298,27 @@ $('ed_st2').addEventListener('change', function(){
   $('ed_cnt').value = (st === 2) ? '4회만' : (m === '4회만' ? '4회만' : '매주');
   if (typeof drawEdWks === 'function') drawEdWks();
 });
+// 「4주인 달만 1주차 발추」(발추대체)는 그 아동 발달재활이 「매달 4회 + 발추 1회」이고 같은 선생님일 때만 (2027-01-01)
+//   서버 판단은 nl_x8_swap_why 한 곳 · 여기서는 저장 전에 까닭만 알린다
+function x8SwapOk(cid, thId, mode){
+  if (mode !== '발추대체') return true;
+  const td = todayKr();
+  const dv = (ROWS_ALL || []).filter(r => Number(r._cid) === Number(cid) && Number(r.support_type_id) === 2
+    && r._mode === '발4+발추1' && (!r.to_date || String(r.to_date) >= td));
+  if (!dv.length) {
+    alert('이 아동의 발달재활은 「매달 4회 + 발추 1회」가 아니어서 발추가 없습니다.\n'
+      + '그래서 「4주인 달만 1주차 발추」를 쓸 수 없습니다.\n\n회기 방식을 「매주」로 골라 다시 저장해 주세요.\n\n저장하지 않았습니다.');
+    return false;
+  }
+  if (!dv.some(r => Number(r.therapist_id) === Number(thId))) {
+    return confirm('이 수업과 발달재활의 선생님이 다릅니다.\n\n'
+      + '선생님이 다르면 첫째 주를 발추로 바꾸지 않고 「매주」처럼 셉니다.\n이대로 저장할까요?');
+  }
+  return true;
+}
 async function edTtGuard(){
   if (!edRow) return true;
+  if (!x8SwapOk(edRow._cid, $('ed_th').value, $('ed_cnt').value)) return false;
   if (!edModeOk($('ed_st2').value, $('ed_cnt').value)) {
     alert('이 사업에는 「' + $('ed_cnt').value + '」 회기 방식을 쓸 수 없습니다.\n회기 방식을 다시 골라 주세요.\n\n저장하지 않았습니다.');
     return false;
