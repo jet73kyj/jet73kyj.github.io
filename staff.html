@@ -134,6 +134,9 @@ async function load() {
     .select('id, name, role, active, login_id, login_email, must_change, left_on')
     .order('id');
   if (error) { $('list').innerHTML = '<tr><td colspan="6">목록을 못 가져왔습니다.</td></tr>'; return; }
+  // 입사 취소 — 수업 · 기록이 하나도 없는 직원만 (서버가 가림 · 2027-01-01)
+  let canSet = new Set();
+  try { const c = await sb.rpc('nl_staff_cancelable'); (c.data || []).forEach(x => canSet.add(Number(x))); } catch (e) {}
   $('list').innerHTML = (data || []).map(t =>
     '<tr class="' + (t.active === false || nlGone(t) ? 'off' : '') + '">'
     + '<td>' + t.id + '</td>'
@@ -147,10 +150,12 @@ async function load() {
               : (!t.login_email
                   ? (t.active === false ? ''
                      : '<button class="mk main" data-id="' + t.id + '" data-nm="' + esc(t.name) + '">계정 만들기</button>')
-                  : '<button class="rst" data-id="' + t.id + '" data-nm="' + esc(t.name) + '">비번 초기화</button>')) + '</td>'
+                  : '<button class="rst" data-id="' + t.id + '" data-nm="' + esc(t.name) + '">비번 초기화</button>'))
+            + (canSet.has(Number(t.id)) ? ' <button class="cxl" data-id="' + t.id + '" data-nm="' + esc(t.name) + '" style="width:auto;margin:0 0 0 4px;background:#fff;color:#C2553A;border:1px solid #E8B9AC">입사 취소</button>' : '') + '</td>'
     + '</tr>').join('');
   document.querySelectorAll('.rst').forEach(b => { b.onclick = () => resetPw(b); });
   document.querySelectorAll('.mk').forEach(b => { b.onclick = () => attachAcc(b); });
+  document.querySelectorAll('.cxl').forEach(b => { b.onclick = () => cancelHire(b); });
 }
 
 $('nBtn').onclick = async () => {
@@ -198,6 +203,22 @@ async function attachAcc(btn) {
     showRes($('rRes'), '만들지 못했습니다.\n' + esc(e && e.message ? e.message : e), false);
   } finally {
     btn.disabled = false; btn.textContent = '계정 만들기';
+  }
+}
+
+// 입사 취소 — 직원 줄 · 딸린 설정 · 로그인 계정을 한 번에 지운다 (기록이 있으면 서버가 막음)
+async function cancelHire(btn) {
+  const who = btn.dataset.id + '번 ' + btn.dataset.nm;
+  if (!confirm(who + ' — 입사 취소\n\n직원 줄, 출근 요일 · 계약 · 면허 · 개인정보, 로그인 계정을 모두 지웁니다.\n지운 뒤에는 되살릴 수 없습니다. 지울까요?')) return;
+  btn.disabled = true; btn.textContent = '지우는 중...';
+  try {
+    const { data, error } = await sb.rpc('nl_staff_cancel', { p_id: Number(btn.dataset.id) });
+    if (error) { showRes($('rRes'), '지우지 못했습니다.\n' + esc(error.message || ''), false); btn.disabled = false; btn.textContent = '입사 취소'; return; }
+    showRes($('rRes'), esc(data || (who + ' 입사 취소했습니다.')), true);
+    load();
+  } catch (e) {
+    showRes($('rRes'), '지우지 못했습니다.\n' + esc(e && e.message ? e.message : e), false);
+    btn.disabled = false; btn.textContent = '입사 취소';
   }
 }
 
