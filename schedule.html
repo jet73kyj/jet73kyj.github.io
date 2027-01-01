@@ -2145,9 +2145,24 @@ async function bdgLoad(tp){
 }
 function bdgAuto(tid){ return BDG_TT[tid] === 3 ? '전' : BDG_TT[tid] === 11 ? '인' : '없음'; }
 function bdgOf(tid){ return BDG[tid] || bdgAuto(tid); }
+// 한 선생님 · 같은 날 · 같은 시각에 다른 아동이 함께 있으면 두 아동 모두 「짝」 (2027-01-01 은정님)
+//   그룹 수업 · 쪼개기 조각 · 결석 · 휴무는 셈에서 뺀다. 저장된 값은 바꾸지 않고 딱지만 붙인다
+function pairLive(x){
+  return !!x && !x._isEval && x.start_time && ['예정', '완료', '보강'].indexOf(x.status) >= 0
+    && Number(x.minutes || 40) >= 40 && !isSplitRun(x);
+}
+function pairGrp(x){ return (!isMk(x) && GTH[x.therapy_id]) || 0; }
+function pairMate(x){
+  if (!pairLive(x)) return null;
+  const hit = y => Number(y.therapist_id) === Number(x.therapist_id) && String(y.plan_date) === String(x.plan_date)
+    && Number(y.child_id) !== Number(x.child_id)
+    && String(y.start_time || '').slice(0, 5) === String(x.start_time).slice(0, 5) && pairLive(y);
+  const m = SESS.find(hit) || PREV.find(hit) || NEXTM.find(hit);
+  return (m && !(pairGrp(x) && pairGrp(x) === pairGrp(m))) ? m : null;
+}
 function bdgTag(x){
   if (!x || x._isEval) return '';
-  const pr = x.pair_ok ? '<span class="bdg bp" title="짝 수업 — 두 아동이 함께">짝</span>' : '';
+  const pr = (x.pair_ok || pairMate(x)) ? '<span class="bdg bp" title="짝 수업 — 두 아동이 함께">짝</span>' : '';
   let tid = x.therapy_id;
   if (!tid && x.schedule_id) { const r = ROWS_ALL.find(v => v.id === x.schedule_id); tid = r && r.therapy_id; }
   const v = tid ? bdgOf(tid) : '없음';
@@ -5972,7 +5987,7 @@ function drawDay(){
             const spn = (x.support_type_id && x.support_type_id !== r.support_type_id)
               ? (STYPE[x.support_type_id] || '') : (STYPE[r.support_type_id] || '?');
             const restPre = (x.status === '결석' && x.no_makeup) ? '쉼 · ' : '';
-            const nm = restPre + tmDif(x, r) + bdgTag(r) + spn + '\u00a0' + esc(r._name) + cidTag(r._cid);
+            const nm = restPre + tmDif(x, r) + bdgTag(x) + spn + '\u00a0' + esc(r._name) + cidTag(r._cid);
             const dur = (r.duration && Number(r.duration) !== 40)
                         ? ' <span class="dur">(' + r.duration + ')</span>' : '';
 
