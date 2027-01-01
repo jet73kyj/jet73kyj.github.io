@@ -11552,6 +11552,12 @@ async function delSessRow(sid, say, ask){
   // 완료한 보강은 지우지 않는다 (2026-11-26 밤)
   if (mf && st === '완료') { say('완료한 보강은 지우지 않습니다.', false); return 'none'; }
   if (mf && st !== '결석' && st !== '취소') return cancelMakeupsFor(mf, say);
+  // 보강이 딸린 원래 줄은 지우지 않는다 — 서버 규칙 fk_sess_makeup 이 막기 전에 한글로 알림 (2027-01-01)
+  if (!mf) {
+    const { count: _mkN, error: _mkE } = await sb.from('nl_sessions').select('id', { count: 'exact', head: true }).eq('makeup_for', sid);
+    if (_mkE) { say('❌ 잡힌 보강이 있는지 확인하지 못했습니다.\n' + _mkE.message, false); return 'err'; }
+    if (_mkN) { say('이 수업에 잡힌 보강이 ' + _mkN + '개 있습니다.\n보강을 먼저 취소한 뒤에 지워 주세요.\n(완료한 보강이 있으면 이 줄은 지울 수 없습니다)', false); return 'none'; }
+  }
   if (!confirm(ask)) return 'cancel';
   const { error } = await rowsOk(sb.from('nl_sessions').delete().eq('id', sid).select('id'));
   if (error) { say('❌ 지우지 못했습니다.\n' + error.message, false); return 'err'; }
