@@ -1214,7 +1214,7 @@ function gmStaffDefaults(date) {
   }, { boss: GM_BASE.boss || '', addr: GM_BASE.addr || '', tel: GM_BASE.tel || '042 488 6011', fax: GM_BASE.fax || '', mail: GM_BASE.mail || '' }, { date });
 }
 function gmStaffLetter(d) {
-  const long = (String(d.p2 || '') + '\n' + String(d.att || '')).split('\n').length > 7;   // 글이 길면 한 장에 들어가게 조금 줄임
+  const long = (String(d.p2 || '') + '\n' + String(d.att || '')).split('\n').length > (d.sub === 'free' ? 7 : 5);   // 글이 길면 한 장에 들어가게 조금 줄임
   const v = k => esc(d[k] || '');
   const i = (k, w) => '<input type="text" data-g="' + k + '" value="' + v(k) + '" style="width:' + (w || '60%') + ';">';
   const date = d.date || '';
