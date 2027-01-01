@@ -209,7 +209,8 @@
   .gcert.locked input { border-color:transparent !important; background:transparent; }
   .gcert .gcDel { position:absolute; left:12px; top:8px; width:auto !important; margin:0 !important; padding:4px 10px !important; font-size:12px; background:#fff !important; color:#c62828 !important; border:1px solid #efc9c9 !important; border-radius:8px; box-shadow:none !important; cursor:pointer; }
   .gcert { position:relative; } .gcAddBar { max-width:780px; margin:0 auto 20px; text-align:center; }
-  .gcAdd { width:auto !important; margin:0 !important; padding:7px 16px !important; background:#fff !important; color:#7E5530 !important; border:1px solid #D9C3A7 !important; border-radius:8px; box-shadow:none !important; cursor:pointer; }
+  .gcAdd, .gcAdd1 { font-family:'Malgun Gothic',sans-serif; font-size:13px; }
+  .gcAdd, .gcAdd1 { width:auto !important; margin:0 !important; padding:7px 16px !important; background:#fff !important; color:#7E5530 !important; border:1px solid #D9C3A7 !important; border-radius:8px; box-shadow:none !important; cursor:pointer; }
   .gchip { display:inline-flex; align-items:center; gap:6px; background:#fff; border:1px solid #E6D3BF; border-radius:14px; padding:3px 6px 3px 12px; }
   .gchip button { padding:0 7px !important; margin:0 !important; width:auto !important; border-radius:10px; background:#fff !important; color:#c62828 !important; border:none !important; box-shadow:none !important; cursor:pointer; }
   .dsheet .foot { font-size:11px; margin-top:4px; line-height:1.6; }
@@ -1269,6 +1270,7 @@ function gmStaffLetter(d) {
         + attRow
       : '<div style="padding-left:20px;">1. 귀 기관의 무궁한 발전을 기원합니다.</div>'
         + '<div style="padding-left:20px;display:flex;gap:4px;"><span>2.</span><textarea data-g="p2" rows="2">' + v('p2') + '</textarea><div class="gpr" data-p="p2" style="flex:1;">' + v('p2') + '</div></div>'
+        + '<div class="gcAddBar no-print" style="margin:6px 0 0;"><button type="button" id="gmAddLine" class="gcAdd1">＋ 인력 추가</button></div>'
         + '<div class="gsp"></div><div style="text-align:center;">- 아래 -</div>'
         + '<div class="gmab">가. 사업명 : ' + i('biz', '45%') + '<br>나. 치료사명 : ' + i('name2', '35%') + '</div>'
         + attRow)
@@ -1312,6 +1314,13 @@ function gmCertRead() {
     return { k, name: v('name'), dept: v('dept'), job: v('job'), span: v('span'), duty: v('duty'), stmt: v('stmt') };
   });
 }
+// 본문에 적힌 인력 → 「나. 치료사명」 글 (발달재활 등록 공문의 퇴사 줄은 뺌)
+function gmNamesOf(p2) {
+  const out = [];
+  String(p2 || '').split('\n').forEach(l => { const m = l.match(/제공인력\s+(.+)/); if (!m || (GM_SUB !== 'leave' && /퇴사/.test(l))) return;
+    [...m[1].matchAll(/([^(（)）,，.·\s]+)\s*[(（]([^)）]*)[)）]/g)].forEach(x => out.push(x[1] + '(' + x[2].trim() + ')')); });
+  return out.join(', ');
+}
 // 고른 선생님들로 공문 본문 · 치료사명 다시 씀 — 입사일이 같은 분은 한 줄에
 function gmCertBody(d) {
   const g = {}; (d.picks || []).forEach(c => { (g[c.from || ''] = g[c.from || ''] || []).push(c); });
@@ -1323,6 +1332,16 @@ function gmCertBody(d) {
 }
 function gmCertBind() {
   const body = $('dvBody');
+  // 본문에서 이름을 고치면 「나. 치료사명」도 함께 (따로 고쳐 적은 치료사명은 안 덮음)
+  const P = body.querySelector('#gmLetter textarea[data-g="p2"]'), N = body.querySelector('#gmLetter [data-g="name2"]');
+  if (P && N) { let was = gmNamesOf(P.value); P.addEventListener('input', () => { const now = gmNamesOf(P.value); if (now && (N.value === was || N.value === '○○○(치료사)')) N.value = now; was = now || was; }); }
+  // ＋ 인력 추가 (2027-01-01 은정님) — 본문에 한 줄 더 · 명단에 없는 분도 직접 적음
+  if (P && $('gmAddLine')) $('gmAddLine').onclick = () => {
+    const line = gmStaffBody('', '', ''), at = P.value.replace(/\s+$/, '');
+    P.value = at ? at + '\n' + line : line;
+    P.dispatchEvent(new Event('input', { bubbles: true }));
+    const i = P.value.length - line.length + line.indexOf('○○○'); P.focus(); P.setSelectionRange(i, i + 3);
+  };
   body.querySelectorAll('.gcert').forEach(sh => sh.addEventListener('input', () => { GM_DIRTY = true; }));
   if ($('gmAddStaff')) $('gmAddStaff').onchange = async () => {
     const sel = $('gmAddStaff'), t = GM_STAFF.find(x => String(x.id) === sel.value); if (!t) return;
@@ -1330,8 +1349,15 @@ function gmCertBind() {
     let job = '';
     try { const lq = await sb.from('nl_th_licenses').select('lic_name').eq('therapist_id', t.id).order('id').limit(1); job = gmJobFor(lq && lq.data && lq.data[0] && lq.data[0].lic_name); } catch (e) {}
     if (!sel.isConnected) return;
-    const d = gmRead(); d.picks = d.picks.concat({ id: t.id, name: t.name || '', job: job || '치료사', from: String(t.hired_on || '').slice(0, 10) });
-    gmCertBody(d); GM_DIRTY = true; gmRender(d);
+    const d = gmRead(), auto = Object.assign({}, d), before = d.p2; gmCertBody(auto);
+    const mine = before.trim() !== auto.p2.trim();   // 직접 적은 글이 있으면 지우지 않고 한 줄 더함
+    d.picks = d.picks.concat({ id: t.id, name: t.name || '', job: job || '치료사', from: String(t.hired_on || '').slice(0, 10) });
+    if (mine) {
+      const c = d.picks[d.picks.length - 1], line = gmStaffBody(c.name, c.job, c.from), blank = gmStaffBody('', '', ''), ls = before.replace(/\s+$/, '').split('\n'), i = ls.indexOf(blank);
+      if (i >= 0) ls[i] = line; else ls.push(line);
+      const same = d.name2 === gmNamesOf(before) || d.name2 === '○○○(치료사)';
+      d.p2 = ls.join('\n'); if (same) d.name2 = gmNamesOf(d.p2);
+    } else gmCertBody(d); GM_DIRTY = true; gmRender(d);
   };
   body.querySelectorAll('.gcAdd').forEach(b => b.onclick = () => {
     const d = gmRead(); d.certs.push(gmCertBlank()); GM_DIRTY = true; gmRender(d);
@@ -1342,7 +1368,10 @@ function gmCertBind() {
     if ((c.name || c.job || c.span || c.duty || pv.birth || pv.addr) && !confirm('적은 내용이 있습니다. 이 재직증명서' + (c.name ? '(' + c.name + ')' : '') + '를 뺄까요?')) return;
     d.certs.splice(Number(b.dataset.n), 1); GM_DIRTY = true; gmRender(d);
   });
-  body.querySelectorAll('[data-cdel]').forEach(b => b.onclick = () => { const d = gmRead(); d.picks = d.picks.filter((x, i) => i !== Number(b.dataset.cdel)); gmCertBody(d); GM_DIRTY = true; gmRender(d); });
+  body.querySelectorAll('[data-cdel]').forEach(b => b.onclick = () => { const d = gmRead(); const auto = Object.assign({}, d), c = d.picks[Number(b.dataset.cdel)]; gmCertBody(auto);
+    const mine = d.p2.trim() !== auto.p2.trim(); d.picks = d.picks.filter(x => x !== c);
+    if (mine) { const same = d.name2 === gmNamesOf(d.p2), ls = d.p2.split('\n').filter(l => l !== gmStaffBody(c.name, c.job, c.from)); d.p2 = ls.join('\n') || gmStaffBody('', '', ''); if (same) d.name2 = gmNamesOf(d.p2); if (d.p2.includes(c.name + '(')) alert('본문에 ' + c.name + ' 선생님 글이 남아 있습니다. 본문에서 직접 지워 주세요.'); }
+    else gmCertBody(d); GM_DIRTY = true; gmRender(d); });
 }
 function gmPastRow(issued) {
   if (issued) return '';
