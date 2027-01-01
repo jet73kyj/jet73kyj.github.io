@@ -137,7 +137,7 @@
      로고는 맨 위 크게 · 글자 키움 · 직인은 이름 바로 옆 · 칸은 글자만큼만 */
   .gmst { font-size:15px; }
   .gmst input, .gmst textarea { font-size:15px; }
-  .gmst .lgt { margin:6px 0 20px; } .gmst .lgt img { height:104px; }
+  .gmst .lgt { margin:0 0 4px; } .gmst .lgt img { width:592px; max-width:100%; height:auto; }   /* 로고 3배 (2027-01-01 은정님) */
   .gmst .gmab { width:max-content !important; max-width:100%; margin:10px auto 0; }
   .gmst .gsp { min-height:36px; }
   .gmst .sign { letter-spacing:5px; font-size:27px; font-weight:700; margin:30px 0 40px; }
@@ -252,7 +252,7 @@
     body.print-doc #gmLetter.gmst .ft, body.print-doc #gmLetter.gmst .ft input { font-size:15px; }
     body.print-doc #gmLetter.gmst .hr2:last-child { margin-bottom:12mm; }
     body.print-doc #gmLetter.gmlong, body.print-doc #gmLetter.gmlong input { font-size:14px; line-height:1.75; }
-    body.print-doc #gmLetter.gmlong .lgt { margin:0 0 8px; } body.print-doc #gmLetter.gmlong .lgt img { height:78px; }
+    body.print-doc #gmLetter.gmlong .lgt { margin:0; } body.print-doc #gmLetter.gmlong .lgt img { width:250px; }
     body.print-doc #gmLetter.gmlong .gsp { min-height:10px; } body.print-doc #gmLetter.gmlong .sign { margin:14px 0 22px; }
     body.print-doc #gmLetter.gmlong .hr2:last-child { margin-bottom:0; }
     body { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
@@ -1214,7 +1214,7 @@ function gmStaffDefaults(date) {
   }, { boss: GM_BASE.boss || '', addr: GM_BASE.addr || '', tel: GM_BASE.tel || '042 488 6011', fax: GM_BASE.fax || '', mail: GM_BASE.mail || '' }, { date });
 }
 function gmStaffLetter(d) {
-  const long = (String(d.p2 || '') + '\n' + String(d.att || '')).split('\n').length > 15;   // 글이 길면 한 장에 들어가게 조금 줄임
+  const long = (String(d.p2 || '') + '\n' + String(d.att || '')).split('\n').length > 7;   // 글이 길면 한 장에 들어가게 조금 줄임
   const v = k => esc(d[k] || '');
   const i = (k, w) => '<input type="text" data-g="' + k + '" value="' + v(k) + '" style="width:' + (w || '60%') + ';">';
   const date = d.date || '';
@@ -1224,7 +1224,7 @@ function gmStaffLetter(d) {
     + '<span style="white-space:nowrap;">붙임</span><textarea data-g="att" rows="2" placeholder="없으면 비워 두세요">' + v('att') + '</textarea>'
     + '<div class="gpr" data-p="att" style="flex:1;">' + v('att') + '</div></div>';
   return '<div class="dsheet gsheet gml gmst' + (long ? ' gmlong' : '') + '" id="gmLetter" data-sheet="letter">'
-    + '<div class="lg lgt"><img src="img/nl-logo.png" alt="자라는나무" onerror="this.style.display=\'none\'"></div>'
+    + '<div class="lg lgt"><img src="img/cover-logo.jpg" alt="자라는나무" onerror="this.style.display=\'none\'"></div>'
     + '<div>수 신 자 : ' + i('to', '60%') + '</div>'
     + '<div>(경 유) ' + i('via', '50%') + '</div>'
     + '<div>제 &nbsp;&nbsp; 목 : ' + i('title', '70%') + '</div>'
