@@ -6481,6 +6481,31 @@ async function makeRuns(){
 }
 // 새로 넣은 요일줄 하나만 시작 달부터 석 달 깔기 (2026-10-01)
 //   보고 있는 달과 상관없이 · 다른 아동 줄은 건드리지 않음 (nl_remake_schedule_month)
+// 그 아동의 살아 있는 요일줄 가운데 이 달 · 다음 두 달에 회기가 한 줄도 없는 것을 다시 깐다 (2027-01-01)
+//   회기가 한 줄이라도 있는 달은 건드리지 않는다 (밤 10시 서버 작업 nl_auto_lay 와 같은 규칙 — 그때까지 기다리지 않게)
+async function fillKidGaps(cid){
+  const { data: ths, error: e1 } = await sb.from('nl_therapies').select('id, ended_on, started_on').eq('child_id', cid);
+  if (e1 || !ths || !ths.length) return 0;
+  const ids = ths.map(t => t.id), endOf = {}; ths.forEach(t => endOf[t.id] = t.ended_on);
+  const { data: scs, error: e2 } = await sb.from('nl_therapy_schedules').select('id, therapy_id, from_date, to_date').in('therapy_id', ids);
+  if (e2 || !scs) return 0;
+  const months = []; { let y = Number(mon.slice(0, 4)), m = Number(mon.slice(5, 7));
+    for (let i = 0; i < 3; i++) { months.push(y + '-' + String(m).padStart(2, '0')); m++; if (m > 12) { m = 1; y++; } } }
+  let made = 0;
+  for (const sc of scs) {
+    for (const mk of months) {
+      const a = mk + '-01', z = monEnd(mk), end = sc.to_date || endOf[sc.therapy_id];
+      if (end && String(end) < a) continue;                 // 그 달 전에 끝남
+      if (sc.from_date && String(sc.from_date) > z) continue;   // 그 달 뒤에 시작
+      const { count, error: e3 } = await sb.from('nl_sessions').select('id', { count: 'exact', head: true }).eq('schedule_id', sc.id).eq('month_key', mk);
+      if (e3 || count) continue;
+      const { data: n, error: e4 } = await sb.rpc('nl_remake_schedule_month', { p_schedule_id: sc.id, p_month: mk });
+      if (!e4) made += Number(n || 0);
+    }
+  }
+  if (made) { try { await loadMonth(); draw(); if ($('findName') && $('findName').value.trim()) drawFind(); } catch (e) {} }
+  return made;
+}
 async function layNewSchedule(schedId, fromDate){
   const first = String(fromDate || '').slice(0, 7) || mon;
   const start = first;
@@ -7772,7 +7797,17 @@ $('edSwap').onclick = () => {
   swPaint();
 };
 {
-  const save0 = $('edSave').onclick;
+  const save1 = $('edSave').onclick;
+  // 저장 뒤 — 이 아동의 「살아 있는데 회기가 0줄인」 수업을 채운다 (2027-01-01 · 사업 맞바꾸기)
+  //   발달재활은 한 아동에 한 달 4회까지만 깔린다. 두 수업의 사업을 서로 바꾸는 동안에는
+  //   잠깐 발달재활 수업이 둘이 되어 먼저 저장한 쪽이 한 줄도 안 깔리고, 나중 저장은 자기 줄만 다시 깐다
+  //   → 발달재활이 걸린 저장 · 맞바꾸기 저장 뒤에는 그 아동의 빈 수업을 석 달치 다시 깐다
+  const save0 = async () => {
+    const cid0 = edRow ? Number(edRow._cid) : 0, st0 = edRow ? Number(edRow.support_type_id) : 0, sw0 = SWAP_ON;
+    await save1();
+    const st1 = Number(($('ed_support') || {}).value || 0);
+    if (cid0 && (sw0 || st0 === 2 || st1 === 2)) { try { await fillKidGaps(cid0); } catch (e) { try { console.error('빈 수업 채우기 실패', e); } catch (e2) {} } }
+  };
   $('edSave').onclick = async () => {
     if (!SWAP_ON || !edRow) return save0();
     const cid = Number(edRow._cid), wd = $('ed_wd').value, from = edFromDay($('ed_apply').value);
