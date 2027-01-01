@@ -1253,7 +1253,7 @@ function gmPastRow(issued) {
   const note = GM_SUB === 'free' ? '고르면 수신 · 제목 · 내용 · 붙임이 채워집니다 (작성일 · 번호는 새로)'
     : '고르면 수신 · 제목 · 내용 · 사업명 · 치료사명 · 붙임이 채워집니다 (작성일 · 번호는 새로 · 선생님을 고르면 이름 · 날짜가 다시 바뀝니다)';
   return '<div class="r"><b>지난 공문 불러오기</b> <select id="gmPast"><option value="">' + (GM_PAST.length ? '— 고르기 —' : '— 저장한 공문 없음 —') + '</option>'
-    + GM_PAST.map(g => '<option value="' + g.id + '">대가 ' + g.year + ' - ' + String(g.no).padStart(3, '0') + '호 · ' + esc(gmDot(g.issued_on)) + ' · ' + esc(g.title || '') + ' · ' + esc(String((g.data && g.data.name2) || '').replace(/\s+/g, ' ').slice(0, 20)) + '</option>').join('')
+    + GM_PAST.map(g => '<option value="' + g.id + '">대가 ' + g.year + ' - ' + String(g.no).padStart(3, '0') + '호 · ' + esc(gmDot(g.issued_on)) + ' · ' + esc(gmListTitle(g)) + '</option>').join('')
     + '</select> <span style="color:#888;font-size:12px;">' + note + '</span></div>';
 }
 function gmStaffCtl(d) {
@@ -1831,6 +1831,21 @@ async function gmSaveBase() {
   } catch (e) { const bb = $('gmBaseBtn'); if (bb) { bb.disabled = false; bb.textContent = '기관 공문 정보 저장'; } alert('저장하지 못했습니다.\n' + (e.message || e)); }
 }
 // 올해 저장한 공문 — 용지 아래에 번호 차례로 (2026-10-09 은정님) · 줄을 누르면 위에 열림
+// 목록에 보일 이름 (2027-01-01 은정님) — 등록 · 퇴사 공문은 「김다영 퇴사 공문」처럼 내용으로 · 용지의 제목은 그대로
+function gmListTitle(g) {
+  const d = (g && g.data) || {}, t = (g && g.title) || '';
+  if (d.kind !== 'staff' || d.sub === 'free') return t;
+  const out = [];
+  String(d.p2 || '').split('\n').forEach(l => {
+    const m = l.match(/제공인력\s+([^(（\s]+)\s*[(（]/); if (!m || /[○◯]/.test(m[1])) return;
+    out.push(m[1] + (/퇴사/.test(l) ? ' 퇴사' : ' 등록'));
+  });
+  if (!out.length) {   // 본문 글을 다르게 고친 공문 — 「나. 치료사명」 칸의 이름으로
+    const n = String(d.name2 || '').split(/[(（]/)[0].trim();
+    if (n && !/[○◯]/.test(n)) out.push(n + (d.sub === 'leave' ? ' 퇴사' : ' 등록'));
+  }
+  return out.length ? out.join(' · ') + ' 공문' : t;
+}
 async function gmLoadList() {
   const body = $('dvBody'); if (!body) return;
   let box = $('gmListBox');
@@ -1850,7 +1865,7 @@ async function gmLoadList() {
       ? (kindOf(g) === 'staff' && ((g.data.sub || 'join') === GM_SUB))
       : kindOf(g) === GM_MODE);
     box.innerHTML = head(rows.length) + (rows.map(g => '<div class="gl-r' + (GM && String(GM.id) === String(g.id) ? ' on' : '') + '" data-gid="' + g.id + '"><span class="gl-t">대가 ' + g.year + ' - '
-        + String(g.no).padStart(3, '0') + '호 · ' + esc(gmDot(g.issued_on)) + ' · ' + esc(g.title) + (g.child_id ? ' · ' + g.child_id + '번' + (function () { const kk = GM_KIDS.find(x => String(x.id) === String(g.child_id)); return kk && kk.name ? ' ' + esc(kk.name) : ''; })() : '') + '</span>'
+        + String(g.no).padStart(3, '0') + '호 · ' + esc(gmDot(g.issued_on)) + ' · ' + esc(gmListTitle(g)) + (g.child_id ? ' · ' + g.child_id + '번' + (function () { const kk = GM_KIDS.find(x => String(x.id) === String(g.child_id)); return kk && kk.name ? ' ' + esc(kk.name) : ''; })() : '') + '</span>'
         + (CAN_EDIT ? '<button type="button" class="gl-x" data-gdel="' + g.id + '" title="이 공문 지우기">✕ 지우기</button>' : '') + '</div>').join('')
       || '<div class="gl-e">아직 저장한 공문이 없습니다</div>');
     // 지우기 (2026-10-09 은정님) — 관리자만 (서버 nl_gongmun_del) · 가장 마지막 번호면 다음 공문이 그 번호를 다시 씀
@@ -1860,7 +1875,7 @@ async function gmLoadList() {
       const nm = '대가 ' + g.year + ' - ' + String(g.no).padStart(3, '0') + '호';
       const maxNo = Math.max(...(data || []).map(x => Number(x.no) || 0));
       const gap = Number(g.no) < maxNo;
-      if (!confirm(nm + ' · ' + (g.title || '') + '\n\n이 공문을 지울까요? 지운 뒤에는 되살릴 수 없습니다.'
+      if (!confirm(nm + ' · ' + gmListTitle(g) + '\n\n이 공문을 지울까요? 지운 뒤에는 되살릴 수 없습니다.'
         + (gap ? '\n\n※ 마지막 번호가 아니어서 ' + nm + ' 는 빈 번호로 남습니다.' : '\n\n※ 마지막 번호라서 다음 공문이 이 번호를 다시 씁니다.'))) return;
       bt.disabled = true; bt.textContent = '지우는 중…';
       try {
