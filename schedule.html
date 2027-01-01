@@ -11652,19 +11652,26 @@ async function loadConf(){
   CONF = {}; (data || []).forEach(function(r){ CONF[r.day] = r.confirmed_at; });
   CONF_MON = mon;
 }
+// 아직 확인 안 된 추가 · 체험 수업 (서버 nl_day_confirm 과 같은 조건)
+function confXtra(x){
+  return !!x._isTrial && x.status === '예정' && !x._thConf && x.plan_date >= '2026-12-01';
+}
 function drawConfirm(){
   const box = $('dayConfirm');
   if (!MY_TH || !oneDate) { box.style.display = 'none'; return; }
   if (CONF_MON !== mon) { loadConf().then(function(){ if (CONF_MON === mon) drawConfirm(); }); box.style.display = 'none'; return; }
   const td = todayKr();
-  const mine = SESS.filter(function(x){
-    // 평가 · 체험 · 추가 수업은 서버 확인 대상(회기)이 아니라 뺀다 — 이것뿐인 날은 단추를 안 그림 (2026-11-26)
-    return Number(x.therapist_id) === Number(MY_TH) && x.plan_date === oneDate && x.status !== '취소' && !x._isEval;
+  // 추가 · 체험 수업도 확인에 넣는다 (2027-01-01 · 12월 수업부터) — 평가는 뺀다
+  //   이미 확인한 날이라도 확인 안 된 추가 · 체험 수업이 있으면 그것만 한 번 더 확인
+  const own = SESS.filter(function(x){
+    return Number(x.therapist_id) === Number(MY_TH) && x.plan_date === oneDate && x.status !== '취소';
   });
-  if (oneDate > td || !mine.length) { box.style.display = 'none'; return; }
-  box.style.display = '';
+  const xtra = own.filter(confXtra);
   const at = CONF[oneDate];
-  if (at) {
+  const mine = at ? xtra : own.filter(function(x){ return !x._isEval; }).concat(xtra);
+  if (oneDate > td || (!at && !mine.length)) { box.style.display = 'none'; return; }
+  box.style.display = '';
+  if (at && !xtra.length) {
     const t = new Date(new Date(at).getTime() + 9 * 3600 * 1000).toISOString().slice(11, 16);
     box.innerHTML = '<span class="dcok">✓ 확인 완료 ' + t + '</span>'
       + '<span class="dcmsg">예정 줄은 밤 9시에 완료로 바뀝니다 · 이 날 줄은 바꿀 수 없습니다</span>';
@@ -11674,21 +11681,28 @@ function drawConfirm(){
   const early = oneDate === td && nowHmKr() < lastHm;
   box.innerHTML = '<span class="dcmsg">' + (early
       ? '마지막 수업(' + esc(h12(lastHm)) + ')이 시작된 뒤에 누를 수 있습니다'
+      : at ? '아직 확인 안 된 수업 · ' + xtra.map(function(x){
+              return esc(h12(String(x.start_time).slice(0, 5))) + ' ' + esc(x._name || '') + ' ' + (x._isExtra ? '추가' : '체험'); }).join(' · ')
       : '결석 줄과 예정 줄이 맞는지 보신 뒤 눌러 주세요') + '</span>'
-    + '<button type="button" class="dcbtn" id="dcGo"' + (early ? ' disabled' : '') + '>확인 완료</button>';
+    + '<button type="button" class="dcbtn" id="dcGo"' + (early ? ' disabled' : '') + '>'
+    + (at ? (xtra.some(function(x){ return x._isExtra; }) ? (xtra.some(function(x){ return !x._isExtra; }) ? '추가 · 체험' : '추가') : '체험') + ' 수업 확인' : '확인 완료') + '</button>';
   if (!early) $('dcGo').onclick = doConfirm;
 }
 async function doConfirm(){
   if (CONF_BUSY) return;
-  if (!confirm(dayNo(oneDate) + '일 수업을 확인할까요?\n확인하면 이 날 줄은 바꿀 수 없고, 예정 줄은 밤 9시에 완료로 바뀝니다.')) return;
+  const day = oneDate;   // 누른 뒤 날짜를 넘겨도 누른 날로 (2027-01-01)
+  if (!confirm(dayNo(day) + '일 수업을 확인할까요?\n확인하면 이 날 줄은 바꿀 수 없고, 예정 줄은 밤 9시에 완료로 바뀝니다.')) return;
   CONF_BUSY = true;
   const b = $('dcGo'); if (b) { b.disabled = true; b.textContent = '확인 중…'; }
   try {
-    const { data, error } = await sb.rpc('nl_day_confirm', { p_day: oneDate });
+    const { data, error } = await sb.rpc('nl_day_confirm', { p_day: day });
     if (error) { alert('⚠️ 확인하지 못했습니다 — ' + (error.message || '')); drawConfirm(); return; }
     if (typeof data !== 'string' || !data) { alert('⚠️ 확인하지 못했습니다 (서버가 답을 돌려주지 않음)'); drawConfirm(); return; }
   } catch (e) { alert('⚠️ 서버에 닿지 못했습니다. 다시 해 주세요'); drawConfirm(); return; }
   finally { CONF_BUSY = false; }
+  SESS.forEach(function(x){
+    if (Number(x.therapist_id) === Number(MY_TH) && x.plan_date === day && confXtra(x)) x._thConf = new Date().toISOString();
+  });
   CONF_MON = '';
   await loadConf();
   drawConfirm();
@@ -12048,7 +12062,7 @@ async function loadMonthRun(){
   //   평가 칸 모양을 그대로 빌려 쓰고(_isEval), 색·글만 체험으로 바꾼다
   try {
     const { data: tl } = await sb.from('nl_trial_lessons')
-      .select('id, child_id, lesson_date, lesson_time, therapist_id, status, duration_min, kind, is_group')
+      .select('id, child_id, lesson_date, lesson_time, therapist_id, status, duration_min, kind, is_group, th_confirmed_at')
       .gte('lesson_date', mon + '-01').lte('lesson_date', monEnd(mon));
     (tl || []).forEach(function(t){
       if (!t.lesson_date || !t.lesson_time) return;
@@ -12075,6 +12089,7 @@ async function loadMonthRun(){
         _isEval: true,
         _isTrial: true,
         _isExtra: isX,
+        _thConf: t.th_confirmed_at || null,   // 담당 선생님 확인 (2027-01-01)
         _xGrp: isX && !!t.is_group
       });
     });
