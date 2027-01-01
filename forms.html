@@ -20,6 +20,9 @@
   .fcard:hover { background:#FBF5EE; } .fcard.on { border:2px solid #B07A4A; padding:11px 13px; }
   .fcard b { display:block; font-size:14px; } .fcard .s { display:block; font-size:12px; color:#A39C95; margin-top:4px; font-weight:400; }
   .fcard .ftag { display:inline-block; font-size:11px; font-weight:600; padding:0 7px; margin-right:6px; border-radius:6px; background:#F8F1E8; color:#B07A4A; border:1px solid #E6D3BF; vertical-align:1px; }
+  /* 단추 안에 든 것 — 책갈피 이름 그대로 한 줄에 하나 (2027-01-01 은정님) */
+  .fcard .fl { display:block; margin-top:7px; } .fcard .fl i { display:block; position:relative; padding-left:11px; font-style:normal; font-size:12.5px; line-height:1.65; color:#6B625B; font-weight:400; word-break:keep-all; }
+  .fcard .fl i::before { content:''; position:absolute; left:1px; top:.75em; width:4px; height:4px; border-radius:50%; background:#C9A27E; }
   .page-title { font-size:15px; font-weight:600; color:var(--tx); margin:0 0 4px; }
   .sub { font-size:12.5px; color:var(--dim); margin-bottom:14px; }
 
@@ -293,14 +296,14 @@
   <div class="sub">센터에서 쓰는 서식을 화면에서 채워 바로 인쇄합니다. 새 서식이 필요하면 Claude 에게 말씀해 주세요.</div>
   <!-- 서식 단추 (2026-12-16 은정님) — 품질평가 화면처럼 카드 단추 · 한 줄에 4개 · 서식 올리기는 쓰지 않음 -->
   <div class="fgrid" id="fGrid">
-    <button type="button" class="fcard edonly" data-doc="hire" onclick="openDoc('hire')"><b><span class="ftag">신규 인력</span>신규인력등록</b><span class="s">입사 전 개인정보 동의서 · 인력 등록 · 퇴사 공문</span></button>
-    <button type="button" class="fcard edonly" data-doc="org" onclick="openDoc('info')"><b><span class="ftag">기관</span>기관정보</b><span class="s">제공기관 정보 · 예외지급 청구 · 내용 요약서 19호</span></button>
-    <button type="button" class="fcard edonly" data-doc="refer" onclick="openDoc('refer')"><b><span class="ftag">발달 의뢰</span>발달의뢰서 모음</b><span class="s">공문 · 의뢰서 · 검사결과서 · 진단서</span></button>
-    <a class="fcard edonly" href="dev-contract.html"><b><span class="ftag">발달 신규 아동</span>발달재활서비스계약서 외</b><span class="s">계약서 · 개인정보 동의서 · 인권존중 안내문 · 직인</span></a>
-    <a class="fcard edonly" href="group-sign.html"><b><span class="ftag">신청서</span>그룹 수업 신청서</b><span class="s">아이패드로 보호자 체크 · 서명</span></a>
-    <a class="fcard edonly" href="ai-consent.html"><b><span class="ftag">신청서</span>AI 서비스 동의서</b><span class="s">월간 요약 · 가정 과제 · 발음 녹음 · 서명</span></a>
-    <a class="fcard edonly" href="photo-consent.html"><b><span class="ftag">신청서</span>사진 · 영상 촬영 동의서</b><span class="s">수업 기록 · 센터 홍보 · 서명</span></a>
-    <a class="fcard edonly" href="bbrs.html"><b><span class="ftag">검사</span>벅스 행동평가</b><span class="s">유아 · 초중등 · 결과지 인쇄</span></a>
+    <button type="button" class="fcard edonly" data-doc="hire" onclick="openDoc('hire')"><b><span class="ftag">신규 인력</span>신규인력등록</b><span class="fl" data-fl="hire"></span></button>
+    <button type="button" class="fcard edonly" data-doc="org" onclick="openDoc('info')"><b><span class="ftag">기관</span>기관정보</b><span class="fl" data-fl="org"></span></button>
+    <button type="button" class="fcard edonly" data-doc="refer" onclick="openDoc('refer')"><b><span class="ftag">발달 의뢰</span>발달의뢰서 모음</b><span class="fl" data-fl="refer"></span></button>
+    <a class="fcard edonly" href="dev-contract.html"><b><span class="ftag">발달 신규 아동</span>발달재활서비스계약서 외</b><span class="fl"><i>계약서</i><i>개인정보 동의서</i><i>인권존중 안내문</i></span></a>
+    <a class="fcard edonly" href="group-sign.html"><b><span class="ftag">신청서</span>그룹 수업 신청서</b><span class="fl"><i>운영 규정</i><i>개인정보 동의</i><i>사진 · 동영상 동의</i><i>보호자 서명 (아이패드)</i></span></a>
+    <a class="fcard edonly" href="ai-consent.html"><b><span class="ftag">신청서</span>AI 서비스 동의서</b><span class="fl"><i>월간 요약 · 가정 과제</i><i>발음 녹음</i><i>연구 이용</i><i>민감정보</i><i>보호자 서명 (아이패드)</i></span></a>
+    <a class="fcard edonly" href="photo-consent.html"><b><span class="ftag">신청서</span>사진 · 영상 촬영 동의서</b><span class="fl"><i>수업 기록 · 보호자 전달</i><i>센터 홍보</i><i>보호자 서명 (아이패드)</i></span></a>
+    <a class="fcard edonly" href="bbrs.html"><b><span class="ftag">검사</span>벅스 행동평가</b><span class="fl"><i>유아 (105문항)</i><i>초․중등 (109문항)</i><i>결과지 인쇄</i></span></a>
     <button type="button" class="fcard" data-cat="도서논문" onclick="openCat('도서논문')"><b><span class="ftag">자료</span>도서 · 논문</b><span class="s">센터에서 모아 둔 읽을거리</span></button>
   </div>
 
@@ -1148,8 +1151,18 @@ function gmKor(iso) { const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2}
 //   공문 번호는 발달의뢰서 공문과 같은 「대가 연도 - 번호」 줄을 함께 씀 (nl_gongmun_issue)
 //   선생님을 고르면 이름 · 직종 · 입사일이 본문에 들어감 · 칸은 모두 고칠 수 있음
 // ═════════════════════════════════════════════
+/* 책갈피 이름은 여기 한 곳 — 위쪽 단추의 목록도 이것을 그대로 씀 (2027-01-01) */
+const HIRE_TABS = [['consent', '입사 전 개인정보동의서'], ['staff', '치료지원 인력 등록'], ['devjoin', '발달재활 인력 등록'], ['leave', '발달재활 인력 퇴사'], ['free', '일반 공문'], ['change', '등록사항 변경 신청서']];
+const REFER_TABS = [['letter', '공문'], ['refer', '의뢰서'], ['detail', '검사결과서'], ['diag', '진단서']];
+function drawCardLists() {
+  const put = (k, names) => { const e = document.querySelector('[data-fl=' + k + ']'); if (e) e.innerHTML = names.map(n => '<i>' + n + '</i>').join(''); };
+  put('hire', HIRE_TABS.map(x => x[1]));
+  put('refer', REFER_TABS.map(x => x[1]));
+  put('org', [...document.querySelectorAll('#dvTabs button')].map(b => b.textContent));
+}
+drawCardLists();
 function hireTabs() {
-  return '<div class="gmtabs">' + [['consent', '입사 전 개인정보동의서'], ['staff', '치료지원 인력 등록'], ['devjoin', '발달재활 인력 등록'], ['leave', '발달재활 인력 퇴사'], ['free', '일반 공문'], ['change', '등록사항 변경 신청서']]
+  return '<div class="gmtabs">' + HIRE_TABS
     .map(([k, l]) => '<button type="button" data-htab="' + k + '"' + (HIRE_TAB === k ? ' class="on"' : '') + '>' + l + '</button>').join('') + '</div>';
 }
 function hireBind() {
@@ -1610,7 +1623,7 @@ function gmRender0(d) {
   }
   const kid = GM && GM.child ? GM.child : {};
   const xrrn = ($('dvBody').querySelector('[data-x=xrrn]') || {}).value || '';
-  const tabs = '<div class="gmtabs">' + [['letter', '공문'], ['refer', '의뢰서'], ['detail', '검사결과서'], ['diag', '진단서']]
+  const tabs = '<div class="gmtabs">' + REFER_TABS
     .map(([k, l]) => '<button type="button" data-gtab="' + k + '"' + (GM_TAB === k ? ' class="on"' : '') + '>' + l + '</button>').join('') + '</div>';
   $('dvBody').innerHTML = gmCtl(d) + tabs + gmLetter(d) + gmRefer(kid, d) + gmDetail(kid, d) + gmDiag(kid, d);
   gmTab(GM_TAB);
