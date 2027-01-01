@@ -634,3 +634,10 @@ window.nlGroupFee = function (client, thId) {
     .then(function (r) { var x = r && !r.error && r.data && r.data[0]; return x && x.fee_group ? Number(x.fee_group) : 49000; },
           function () { return 49000; });
 };
+
+/* 퇴사한 선생님인가 (2027-01-01 은정님) — 퇴사일 다음 날부터 참. 선생님 고르는 칸에서 빼는 데 쓴다
+ *   t 에 left_on 이 있어야 함 · 지난 기록의 이름은 지우지 않는다 */
+window.nlGone = function (t, day) {
+  var d = day || new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+  return !!(t && t.left_on && String(t.left_on).slice(0, 10) < d);
+};

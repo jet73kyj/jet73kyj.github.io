@@ -890,10 +890,10 @@
 
 <!-- 초기 상담지 창은 nl-intake.js 가 넣음 (2026-11-09) -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="nl-login.js"></script>
+<script src="nl-login.js?v=0101g"></script>
 <script src="nl-evaldocs.js?v=0101"></script>
-<script src="nl-trials.js"></script>
-<script src="nl-intake.js?v=0101"></script>
+<script src="nl-trials.js?v=0101g"></script>
+<script src="nl-intake.js?v=0101g"></script>
 <script>
 // 저장 결과 확인 (2026-11-21) — 표 잠금에 걸리면 오류 없이 0줄이 바뀌므로 돌려받은 줄 수를 본다
 async function rowsOk(q) {
@@ -2634,9 +2634,9 @@ function dvAddRow(e) {
     '<option value="' + t.id + '"' + (e && e.eval_type_id === t.id ? ' selected' : '') + '>'
     + esc(t.name) + '</option>').join('');
   // 평가 담당은 치료사만 — 시간표는 치료사 칸에만 그린다 (2026-12-17) · 예전에 고른 다른 사람은 표시만 남김
-  const thrOpt = '<option value="">-- 담당 --</option>' + THRS.filter(t => t.role === '치료사' || (e && e.therapist_id === t.id)).map(t =>
+  const thrOpt = '<option value="">-- 담당 --</option>' + THRS.filter(t => (t.role === '치료사' && !nlGone(t)) || (e && e.therapist_id === t.id)).map(t =>
     '<option value="' + t.id + '"' + (e && e.therapist_id === t.id ? ' selected' : '') + '>'
-    + esc(t.name) + (t.role !== '치료사' ? ' (시간표에 안 보임)' : '') + '</option>').join('');
+    + esc(t.name) + (t.role !== '치료사' ? ' (시간표에 안 보임)' : nlGone(t) ? ' (퇴사)' : '') + '</option>').join('');
   const stOpt = ['예정','완료','취소'].map(v =>
     '<option value="' + v + '"' + (e && e.status === v ? ' selected' : '') + '>'
     + v + '</option>').join('');
@@ -2783,7 +2783,7 @@ function nvAddRow() {
   const i = ++nvSeq;
   const typeOpt = EVTYPES.map(t =>
     '<option value="' + t.id + '">' + esc(t.name) + '</option>').join('');
-  const thrOpt = '<option value="">-- 담당 --</option>' + THRS.filter(t => t.role === '치료사').map(t =>
+  const thrOpt = '<option value="">-- 담당 --</option>' + THRS.filter(t => t.role === '치료사' && !nlGone(t)).map(t =>
     '<option value="' + t.id + '">' + esc(t.name) + '</option>').join('');
   const html =
     '<div class="nvrow" data-i="' + i + '" style="border:1px solid #e0e5df;'
@@ -3078,14 +3078,15 @@ function clearWlForm(){
 }
 
 // 희망 선생님 체크 칸 (2026-10-08) — 수업 맡는 선생님만
-function wlThList(){
-  const a = THRS.filter(t => t.role === '치료사');
+function wlThList(sel){
+  // 퇴사한 선생님은 뺀다 — 이미 골라 둔 줄에서는 「(퇴사)」로 보여 뺄 수 있게 (2027-01-01)
+  const a = THRS.filter(t => t.role === '치료사' && (!nlGone(t) || (sel || []).includes(t.id)));
   return a;   // 2026-10-22 역할 치료사만
 }
 function wlThDraw(sel){
-  $('w_ths').innerHTML = wlThList().map(t =>
+  $('w_ths').innerHTML = wlThList(sel).map(t =>
     '<label class="gbchk"><input type="checkbox" class="wlth" value="' + t.id + '"'
-    + (sel.includes(t.id) ? ' checked' : '') + '>' + t.id + '번 ' + esc(t.name) + '</label>').join('');
+    + (sel.includes(t.id) ? ' checked' : '') + '>' + t.id + '번 ' + esc(t.name) + (nlGone(t) ? ' (퇴사)' : '') + '</label>').join('');
 }
 function wlAreaDraw(sel){
   $('w_areas').innerHTML = TTYPES.map(t =>
@@ -4002,7 +4003,7 @@ $('gbNewBtn').onclick = () => {
   if (box.style.display !== 'none') { box.style.display = 'none'; return; }
   $('gbNewTitle').value = '';
   $('gbNewTh').innerHTML = '<option value="">— 담당 선생님 —</option>'
-    + THRS.map(t => '<option value="' + t.id + '">' + t.id + '번 ' + esc(t.name) + '</option>').join('');
+    + THRS.filter(t => t.role === '치료사' && !nlGone(t)).map(t => '<option value="' + t.id + '">' + t.id + '번 ' + esc(t.name) + '</option>').join('');
   $('gbNewMon').value = today().slice(0, 7);
   box.style.display = 'flex';
   $('gbNewTitle').focus();
@@ -4681,7 +4682,7 @@ async function afterLogin(user) {
   const [et, ef, th, ev] = await Promise.all([
     sb.from('nl_eval_types').select('id, name').order('id'),
     sb.from('nl_eval_fees').select('*').order('id'),
-    sb.from('nl_therapists').select('id, name, active, role').order('id'),
+    sb.from('nl_therapists').select('id, name, active, role, left_on').order('id'),
     sb.from('nl_evaluations').select('*')
   ]);
   EVTYPES = et.data || [];
@@ -4703,7 +4704,7 @@ async function afterLogin(user) {
   $('e_type').innerHTML = EVTYPES.map(t =>
     '<option value="' + t.id + '">' + esc(t.name) + '</option>').join('');
   $('e_thr').innerHTML = '<option value="">— 담당 고르기 —</option>'
-    + THRS.filter(t => t.role === '치료사').map(t =>
+    + THRS.filter(t => t.role === '치료사' && !nlGone(t)).map(t =>
         '<option value="' + t.id + '">' + esc(t.name) + '</option>').join('');
 
   $('who').textContent = me.name + ' (' + me.role + ') 님으로 로그인됨';

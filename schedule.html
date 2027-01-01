@@ -2987,13 +2987,13 @@ function thName(tid){
 async function changeSessTher(sid){
   const s = SESS.find(x => String(x.id) === String(sid));
   if (!s) return;
-  const menu = THS_ALL.map(th => th.id + ' — ' + th.name).join('\n');
+  const menu = THS_ALL.filter(th => !thGoneOn(th.id, s.plan_date) || Number(th.id) === Number(s.therapist_id)).map(th => th.id + ' — ' + th.name).join('\n');
   const v = prompt('이 회기의 담당을 바꿉니다. (누른 이 한 줄만 바뀝니다)\n'
     + '지금 담당 — ' + thName(s.therapist_id) + '\n\n'
     + menu + '\n\n바꿀 번호를 적어 주세요.', String(s.therapist_id || ''));
   if (v === null) return;
   const nid = Number(String(v).trim());
-  if (!nid || !THS_ALL.some(th => Number(th.id) === nid)) {
+  if (!nid || !THS_ALL.some(th => Number(th.id) === nid && (!thGoneOn(nid, s.plan_date) || nid === Number(s.therapist_id)))) {
     alert('그런 번호가 없습니다.'); return;
   }
   if (nid === Number(s.therapist_id)) return;
@@ -6663,6 +6663,9 @@ function openEd(scId){
     const now = String(r.start_time || '').slice(0,5);
     $('ed_hm').value = (now && std && now !== std) ? now : '';
   })();
+  // 보고 있는 달 전에 퇴사한 선생님은 담당 목록에서 뺀다 — 아직 그 선생님 줄이면 「(퇴사)」로 남긴다 (2027-01-01)
+  $('ed_th').innerHTML = THS.filter(t => !thGoneOn(t.id, mon + '-01') || Number(t.id) === Number(r.therapist_id))
+    .map(t => '<option value="' + t.id + '">' + esc(t.name) + (thGoneOn(t.id, mon + '-01') ? ' (퇴사)' : '') + '</option>').join('');
   $('ed_th').value   = String(r.therapist_id);
   $('ed_dur').value  = String(r.duration || 40);
   // 시작·종료 (2026-09-22)
@@ -9532,7 +9535,7 @@ if ($('cs_date')) $('cs_date').onchange = () => drawCsDay();
 // 평가 상담 — 치료사·아동 고르는 칸 채우기
 function fillCnsTh(){
   if ($('cs_th').options.length) return;
-  $('cs_th').innerHTML = (THS_ALL || THS).map(x =>
+  $('cs_th').innerHTML = (THS_ALL || THS).filter(x => !thGoneOn(x.id, todayKr())).map(x =>
     '<option value="' + x.id + '">' + esc(x.name) + '</option>').join('');
 }
 function fillCnsKid(){
@@ -9833,7 +9836,7 @@ if ($('bk_th')) $('bk_th').addEventListener('change', () => { if (OFFTAB === 'bl
 // 원래 안 나오는 날에 특별히 나오실 때. 그 사이 교시가 빈 자리로 열린다
 function fillWkTh(){
   if ($('wk_th').options.length) return;
-  $('wk_th').innerHTML = (THS_ALL || THS).map(x =>
+  $('wk_th').innerHTML = (THS_ALL || THS).filter(x => !thGoneOn(x.id, todayKr())).map(x =>
     '<option value="' + x.id + '">' + esc(x.name) + '</option>').join('');
 }
 // 고른 날짜의 요일에 맞는 교시로 출근·퇴근 칸을 다시 그린다
@@ -10431,6 +10434,51 @@ async function mkRefill(mkId) {
   }
   return out.length ? '\n✅ 빠져 있던 수업을 넣었습니다 — ' + out.join(', ') : '';
 }
+// 잡힌 보강이 다른 아동 정규 수업 자리를 막고 있으면 — 틀린 값을 채워 둔 채 저장하게 하지 않는다 (2027-01-01 은정님)
+//   담당을 넘길 때 다른 선생님께 맡긴 보강까지 새 선생님으로 바뀐 일이 있었다
+//   같은 날 · 같은 시각에 다른 선생님이 하는 보강이 하나 있으면 그 선생님(짝 수업)을 채워 두고,
+//   없으면 담당이 퇴사해 넘어온 보강만 빈칸으로 두어 고르게 한다 · 그 밖은 알리기만 한다
+async function mkWrongCheck(s, has) {
+  let bx = $('mkWrong');
+  if (!bx) {
+    bx = document.createElement('div'); bx.id = 'mkWrong';
+    bx.style.cssText = 'display:none;margin:8px 0;padding:9px 12px;border-radius:8px;background:#fdecea;'
+      + 'border:1px solid #e0907f;color:#a3361c;font-size:13px;line-height:1.55;white-space:pre-line;';
+    const row = $('mk_date').closest('.mkrow') || $('mk_date').parentNode;
+    row.parentNode.insertBefore(bx, row);
+  }
+  bx.style.display = 'none';
+  if (!has || !mkThCanChange() || String(has.plan_date) < todayKr() || Number(has.minutes || 40) < 40) return;
+  const hm = String(has.start_time).slice(0, 5);
+  const gone = thGoneOn(s.therapist_id, s.plan_date);
+  const q = await sb.from('nl_sess_skips').select('schedule_id, child_id, plan_date, start_time, therapist_id').eq('blocker_id', has.id);
+  if (q.error || !mkSess || Number(mkSess.id) !== Number(s.id)) return;
+  const k = (q.data || []).find(x => Number(x.child_id) !== Number(s.child_id)
+    && String(x.plan_date) === String(has.plan_date) && String(x.start_time).slice(0, 5) === hm
+    && Number(x.therapist_id) === Number(has.therapist_id)
+    && ROWS_ALL.some(r => Number(r.id) === Number(x.schedule_id) && Number(r.therapist_id) === Number(x.therapist_id)
+      && String(r.start_time).slice(0, 5) === hm && !(r.to_date && String(r.to_date) < String(x.plan_date)))
+    && !allSessU().some(z => Number(z.schedule_id) === Number(x.schedule_id) && String(z.plan_date) === String(x.plan_date)));
+  if (!k) return;
+  const head = dLbl(has.plan_date) + ' ' + h12(hm) + ' ' + thName(has.therapist_id) + ' 선생님 자리는 '
+    + kidNameOf(k.child_id) + ' 정규 수업입니다.';
+  const peer = Array.from(new Set(allSessU().filter(x => isMk(x) && pCount(x) && String(x.plan_date) === String(has.plan_date)
+    && String(x.start_time).slice(0, 5) === hm && Number(x.child_id) !== Number(s.child_id)
+    && Number(x.therapist_id) !== Number(has.therapist_id)).map(x => Number(x.therapist_id))));
+  if (peer.length === 1) {
+    const px = allSessU().find(x => isMk(x) && Number(x.therapist_id) === peer[0] && String(x.plan_date) === String(has.plan_date)
+      && String(x.start_time).slice(0, 5) === hm && Number(x.child_id) !== Number(s.child_id));
+    $('mk_th').value = String(peer[0]); mkThChanged(true);
+    $('mk_pair').checked = !(Number(s.support_type_id) === 2 && Number(px.support_type_id) === 2);
+    bx.textContent = head + '\n그래서 같은 시각에 ' + kidNameOf(px.child_id) + ' 보강을 하시는 ' + thName(peer[0])
+      + ' 선생님으로 채워 두었습니다. 맞으면 「저장」, 다르면 선생님이나 날짜 · 시간을 바꿔 주세요.';
+  } else if (gone) {
+    $('mk_th').insertAdjacentHTML('afterbegin', '<option value="">— 보강 선생님 고르기 —</option>');
+    $('mk_th').value = '';
+    bx.textContent = head + '\n담당을 넘길 때 잘못 바뀐 보강입니다. 보강하실 선생님을 골라 주세요.';
+  } else bx.textContent = head + '\n보강을 다른 시간으로 옮기면 그 수업을 바로 넣을 수 있습니다.';
+  bx.style.display = '';
+}
 function mkThOpts(orig) {
   // 2026-09-15 은정님 정함 — 보강 선생님은 치료 종류와 상관없이 1~7번 누구나 고를 수 있다
   //   (고를 수 없는 사람에게는 원래 선생님만 보이게 칸을 잠근다)
@@ -10745,6 +10793,7 @@ function openMk(absId){
   //   데스크(11번)·치료사는 원래 선생님 고정
   mkThSetup(s, has);
   fillMkSlots();   // 고른 선생님의 교시 시각으로
+  mkWrongCheck(s, has);
   $('mkStat').style.display = 'none';
   $('mkHave').style.display = 'none';
   $('mkSec').style.display = '';
@@ -11189,6 +11238,7 @@ async function mkSaveRun() {
   }
   const slot = SLOTS.find(x => x.no === Number($('mk_slot').value));
   const th   = Number($('mk_th').value);
+  if (!th) { mkmsg('보강하실 선생님을 골라 주세요.', false); return; }
   // 겹침을 볼 교시 — 직접 시각을 적으면 그 시각이 우선이다 (2026-09-19 은정님)
   //   전에는 늘 고른 교시로 보아, 토요일 1:10에 넣으려는데
   //   12:20 자리의 제 수업을 보고 「이미 아동이 있다」고 물었다
@@ -12583,8 +12633,8 @@ async function afterLogin(user){
   + '<option value="5">5 방과후활동비</option><option value="6">6 방과후치료지원(언어)</option>'
   + '<option value="7">7 방과후치료지원(작업)</option>';
   $('ed_th').innerHTML   = THS.map(t=>'<option value="'+t.id+'">'+esc(t.name)+'</option>').join('');
-  $('of_th').innerHTML   = THS.map(t=>'<option value="'+t.id+'">'+esc(t.name)+'</option>').join('');
-  $('bk_th').innerHTML   = THS.map(t=>'<option value="'+t.id+'">'+esc(t.name)+'</option>').join('');
+  $('of_th').innerHTML   = THS.filter(t => !thGoneOn(t.id, todayKr())).map(t=>'<option value="'+t.id+'">'+esc(t.name)+'</option>').join('');
+  $('bk_th').innerHTML   = THS.filter(t => !thGoneOn(t.id, todayKr())).map(t=>'<option value="'+t.id+'">'+esc(t.name)+'</option>').join('');
   drawBlkSlots();
   $('wkTh').innerHTML    = THS.map(t=>'<option value="'+t.id+'">'+esc(t.name)+' 치료사</option>').join('');
   if (!CAN_EDIT) {
@@ -13134,7 +13184,7 @@ $('grpBtn').onclick = async () => {
 
   ['mkBox','addBox','edBox','offBox'].forEach(id => { if ($(id)) $(id).style.display = 'none'; });
 
-  $('gf_th').innerHTML = THS_ALL.map(t => '<option value="' + t.id + '">' + t.id + '번 ' + esc(t.name) + '</option>').join('');
+  $('gf_th').innerHTML = THS_ALL.filter(t => !thGoneOn(t.id, todayKr())).map(t => '<option value="' + t.id + '">' + t.id + '번 ' + esc(t.name) + '</option>').join('');
 
   gfReset(); grpmsg('', true); $('grpMsg').className = 'out';
 

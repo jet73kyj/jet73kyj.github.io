@@ -620,10 +620,10 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="nl-login.js"></script>
+<script src="nl-login.js?v=0101g"></script>
 <script src="nl-evaldocs.js?v=0101"></script>
-<script src="nl-trials.js"></script>
-<script src="nl-intake.js?v=0101"></script>
+<script src="nl-trials.js?v=0101g"></script>
+<script src="nl-intake.js?v=0101g"></script>
 <script>
 // 저장 결과 확인 (2026-11-21) — 표 잠금에 걸리면 오류 없이 0줄이 바뀌므로 돌려받은 줄 수를 본다
 async function rowsOk(q) {
@@ -892,14 +892,15 @@ async function afterLogin(user) {
   // 수업 줄에 쓸 목록 — 치료사·이미 찬 자리
   try {
     const [th, sc] = await Promise.all([
-      sb.from('nl_therapists').select('id, name').eq('role', '치료사').eq('active', true).order('id'),
+      sb.from('nl_therapists').select('id, name, left_on').eq('role', '치료사').eq('active', true).order('id'),
       sb.from('nl_therapy_schedules')
-        .select('weekday, start_time, therapist_id, nl_therapies!inner(ended_on)')
+        .select('weekday, start_time, therapist_id, to_date, nl_therapies!inner(ended_on)')
     ]);
-    THS = th.data || [];
+    THS = (th.data || []).filter(t => !nlGone(t));   // 퇴사한 선생님은 새 아동 담당 칸에서 뺌 (2027-01-01)
     TAKEN = {};
     (sc.data || []).forEach(function (r) {
       if (r.nl_therapies && r.nl_therapies.ended_on) return;   // 끝난 수업은 뺀다
+      if (r.to_date && String(r.to_date) < new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10)) return;   // 끝난 요일줄(담당 · 시각이 바뀐 옛 줄)도 뺀다 (2027-01-01)
       TAKEN[r.weekday + '|' + String(r.start_time).slice(0,5) + '|' + r.therapist_id] = true;
     });
   } catch (e) { THS = []; TAKEN = {}; }
@@ -1610,7 +1611,7 @@ async function loadTherapies(cid) {
       .select('id, support_type_id, therapy_type_id, duration_min, monthly_count, count_mode, started_on, ended_on, end_reason, end_cat, group_id')
       .eq('child_id', cid).order('id'),
     sb.from('nl_therapy_schedules')
-      .select('id, therapy_id, weekday, start_time, therapist_id, to_date, to_month'),
+      .select('id, therapy_id, weekday, start_time, therapist_id, from_date, to_date, to_month'),
     sb.from('nl_therapists').select('id, name'),
     sb.from('nl_therapy_types').select('id, name')
   ]);
@@ -1640,9 +1641,16 @@ function drawTherapies(SC, TH) {
   const done = THLIST.filter(t => t.ended_on);
   const one = (t, over) => {
     const c = (STCL[t.support_type_id] || '#f1efe8;#444441').split(';');
-    const rows = (SC[t.id] || []).filter(x => !over ? !x.to_date : true)
-      .map(x => (x.weekday || '') + ' ' + String(x.start_time || '').slice(0, 5)
-              + ' · ' + (TH[x.therapist_id] || (x.therapist_id ? x.therapist_id + '번' : '담당 없음')))
+    // 지금 하는 요일줄 + 앞으로 바뀔 줄 (2027-01-01) — 전에는 끝나는 날이 적힌 줄을 모두 빼서
+    //   다음 달부터 시각이 바뀌는 아동은 지금 시간이 안 보이고 바뀔 시간만 보였다
+    const td = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+    const md = d => Number(String(d).slice(5, 7)) + '/' + Number(String(d).slice(8, 10));
+    const rows = (SC[t.id] || []).filter(x => !over ? (!x.to_date || String(x.to_date) >= td)
+        && !(x.from_date && x.to_date && String(x.to_date) < String(x.from_date)) : true)
+      .sort((a, b) => String(a.from_date || '').localeCompare(String(b.from_date || '')))
+      .map(x => (!over && x.from_date && String(x.from_date) > td && x.from_date !== t.started_on ? md(x.from_date) + '부터 ' : '') + (x.weekday || '') + ' ' + String(x.start_time || '').slice(0, 5)
+              + ' · ' + (TH[x.therapist_id] || (x.therapist_id ? x.therapist_id + '번' : '담당 없음'))
+              + (!over && x.to_date ? ' (' + md(x.to_date) + '까지)' : ''))
       .join(' / ');
     return '<div style="display:flex; align-items:flex-start; gap:8px; padding:7px 0;'
       + ' border-top:1px solid #eceee9;' + (over ? ' color:#999;' : '') + '">'

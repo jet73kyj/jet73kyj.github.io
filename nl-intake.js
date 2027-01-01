@@ -440,9 +440,9 @@ window.NLIntake = {
     if (ik$('ikLinkBtn')) ikBindBox();
     IKC.ready = (async () => {
       try {
-        const r = await IKC.sb.from('nl_therapists').select('id, name, role, active').order('id');
+        const r = await IKC.sb.from('nl_therapists').select('id, name, role, active, left_on').order('id');
         IKC._all = r.data || [];
-        IKC._thrs = IKC._all.filter(t => (t.active && t.role === '치료사') || (IKC.me && t.id === Number(IKC.me.id)));
+        IKC._thrs = IKC._all.filter(t => (t.active && t.role === '치료사' && !nlGone(t)) || (IKC.me && t.id === Number(IKC.me.id)));
       } catch (e) {}
     })();
   },

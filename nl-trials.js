@@ -65,7 +65,7 @@
     if (TYPES && THS && FEES) return;
     const [tt, th, tf] = await Promise.all([
       SB.from('nl_therapy_types').select('*').order('id'),
-      SB.from('nl_therapists').select('id, name, active').eq('role', '치료사').eq('active', true).order('id'),
+      SB.from('nl_therapists').select('id, name, active, left_on').eq('role', '치료사').eq('active', true).order('id'),
       SB.from('nl_therapist_fees').select('therapist_id, from_month, fee_40, fee_50, fee_60')
     ]);
     TYPES = (tt.data || []).filter(x => x.active !== false);
@@ -94,7 +94,7 @@
     const typeOpt = '<option value="">-- 치료 --</option>' + TYPES.map(x =>
       '<option value="' + x.id + '"' + (t && t.therapy_type_id === x.id ? ' selected' : '') + '>'
       + esc(x.name) + '</option>').join('');
-    const thrOpt = '<option value="">-- 담당 --</option>' + THS.map(x =>
+    const thrOpt = '<option value="">-- 담당 --</option>' + THS.filter(x => !nlGone(x) || (t && t.therapist_id === x.id)).map(x =>
       '<option value="' + x.id + '"' + (t && t.therapist_id === x.id ? ' selected' : '') + '>'
       + esc(x.name) + '</option>').join('');
     const durOpt = [40, 50, 60].map(v =>

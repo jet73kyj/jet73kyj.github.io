@@ -85,7 +85,7 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="nl-login.js"></script>
+<script src="nl-login.js?v=0101g"></script>
 <script>
 const URL_ = 'https://mrezaqgfyvgdtukzkidb.supabase.co';
 const KEY_ = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1yZXphcWdmeXZnZHR1a3praWRiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE3MjMxNjEsImV4cCI6MjA5NzI5OTE2MX0.xNWlRG9XajOg4cE6SgeVne8kFiO8ZiQCatJHRymT6nc';
@@ -131,19 +131,19 @@ async function copyText(btn, t) {
 
 async function load() {
   const { data, error } = await sb.from('nl_therapists')
-    .select('id, name, role, active, login_id, login_email, must_change')
+    .select('id, name, role, active, login_id, login_email, must_change, left_on')
     .order('id');
   if (error) { $('list').innerHTML = '<tr><td colspan="6">목록을 못 가져왔습니다.</td></tr>'; return; }
   $('list').innerHTML = (data || []).map(t =>
-    '<tr class="' + (t.active === false ? 'off' : '') + '">'
+    '<tr class="' + (t.active === false || nlGone(t) ? 'off' : '') + '">'
     + '<td>' + t.id + '</td>'
     + '<td>' + esc(t.name) + '</td>'
     + '<td>' + esc(t.role) + '</td>'
     + '<td>' + (t.login_id ? '<b>' + esc(t.login_id) + '</b>'
               : (t.login_email ? '메일로 로그인' : '<span class="tag warn">계정 없음</span>')) + '</td>'
-    + '<td>' + (t.active === false ? '<span class="tag warn">퇴사</span>'
+    + '<td>' + (t.active === false || nlGone(t) ? '<span class="tag warn">퇴사' + (t.left_on ? ' ' + esc(String(t.left_on).slice(0, 10)) : '') + '</span>'
               : (t.must_change ? '<span class="tag warn">비번 정하기 전</span>' : '<span class="tag">사용 중</span>')) + '</td>'
-    + '<td>' + (Number(t.id) === 8 ? ''
+    + '<td>' + (Number(t.id) === 8 || nlGone(t) ? ''
               : (!t.login_email
                   ? (t.active === false ? ''
                      : '<button class="mk main" data-id="' + t.id + '" data-nm="' + esc(t.name) + '">계정 만들기</button>')

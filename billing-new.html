@@ -641,6 +641,7 @@ function sessOn(x) {
 let WKWAS   = {};           // 요일줄번호 -> 불러올 때의 주차 상태
 let SAVED = {};             // child_id -> 저장된 납부 (이번 달)
 let PREV  = {};             // child_id -> 지난달 납부 (적용단가·발추방식 이어받기용)
+let XGONE = {};             // 지난 발추 담당이 퇴사했거나 발달재활을 다른 분께 넘긴 아동 (2027-01-01)
 let LASTX = {};             // child_id -> 지난 발추 담당 치료사
 let LOADED_MK = null;
 let CALC = {};             // 아동 번호 -> { card, bank } 화면이 셈한 금액 (2026-09-15)
@@ -955,7 +956,7 @@ async function afterLogin(user) {
     sb.from('nl_children').select('id, name, birth, manager_no, status').order('name'),
     sb.from('nl_support_types').select('id, name').order('id'),
     sb.from('nl_therapy_types').select('id, name').order('id'),
-    sb.from('nl_therapists').select('id, name, active, role').order('id'),
+    sb.from('nl_therapists').select('id, name, active, role, left_on').order('id'),
     sb.from('nl_eval_fees').select('id, name, amount, active').order('id')
   ]);
   if (c.error)  { show($('msg'), '❌ 아동 조회 실패\n' + c.error.message, false); return; }
@@ -1584,6 +1585,22 @@ async function load() {
       if (LASTX[p.child_id]) return;   // 이미 더 최근 것이 있음
       const t = extraTherapistOf(p);
       if (t) LASTX[p.child_id] = t;
+    });
+    // 지난 발추 담당이 퇴사했거나, 발달재활 담당이 그 선생님에게서 다른 분께 넘어갔으면
+    //   지난달 발추(담당 · 방식)를 이어받지 않는다 — 서버 nl_x8_amt 와 같은 규칙 (2027-01-01 은정님)
+    XGONE = {};
+    Object.keys(LASTX).forEach(k => {
+      if (thGoneM(LASTX[k], mk)) { XGONE[k] = true; return; }
+      let was = false, now = false;
+      (th.data || []).forEach(t => {
+        if (String(t.child_id) !== String(k) || Number(t.support_type_id) !== 2) return;
+        (t.nl_therapy_schedules || []).forEach(sc => {
+          if (String(sc.therapist_id) !== String(LASTX[k])) return;
+          was = true;
+          if ((!t.ended_on || String(t.ended_on) >= mk + '-01') && (!sc.to_date || String(sc.to_date) >= mk + '-01')) now = true;
+        });
+      });
+      if (was && !now) XGONE[k] = true;
     });
 
     LOADED_MK = mk;
@@ -2562,8 +2579,14 @@ function drawKid(c) {
       if (gIdx === lastCalcIdx) b += coHtml(g.support_type_id, sv, c.id);
 
     } else if (g.calc_type === '치료사정액') {
-      const savedT = sv[8] ? extraTherapistOf(sv[8]) : null;
-      const curT = savedT || LASTX[c.id] || g.extra_therapist;
+      let savedT = sv[8] ? extraTherapistOf(sv[8]) : null;
+      // 퇴사했거나 담당을 넘긴 선생님의 발추는 새 달로 이어받지 않는다 (2027-01-01 은정님)
+      //   담당은 지금 발달재활 선생님 · 방식은 그 아동 회기 방식을 따름 (발추 없는 방식이면 「적용 없음」)
+      //   0원으로 저장된 줄에 남은 퇴사한 선생님 이름도 지금 선생님으로 보임
+      const liveT = thGoneM(g.extra_therapist, mk) ? null : g.extra_therapist;
+      if (savedT && thGoneM(savedT, mk) && !(Number(sv[8].amount) > 0) && liveT) savedT = null;
+      const lastGone = !!XGONE[c.id];
+      const curT = savedT || (lastGone ? null : LASTX[c.id]) || liveT || g.extra_therapist;
 
       // 적용방식 — 이번 달 저장분이 있으면 그것을 그대로 쓴다
       // (「적용 없음」으로 저장한 것이 지난달 값에 덮이지 않게)
@@ -2573,7 +2596,7 @@ function drawKid(c) {
       const mode = (sv[8] !== undefined)
         ? (xmodeOf(sv[8]) || 3)
         : (DEVOFF[c.id] ? 3   // 발달재활 한 달 쉼이면 발추도 없음 (2026-12-01)
-          : (X8NEED[c.id] ? 1 : (X8FIVE[c.id] ? 2 : (xmodeOf(lastM[8]) || 3))));
+          : (X8NEED[c.id] ? 1 : (X8FIVE[c.id] ? 2 : (lastGone ? 3 : (xmodeOf(lastM[8]) || 3)))));
       // ↑ 발4+5주발추 아동은 지난달을 「적용 없음」으로 저장했어도 다음 달은 「5주차만 1회」로 돌아온다
       // 5주차 여부
       const five = g.extra_weekday ? (countWeekdayOpen(mk, g.extra_weekday) >= 5) : false;   // 공휴일 빼고 셈
@@ -2592,7 +2615,7 @@ function drawKid(c) {
       //   감춰도 줄은 그대로 있어 저장 · 셈은 전과 같다
       const x8show = !!(X8NEED[c.id] || X8FIVE[c.id]
         || (sv[8] && ([1, 2].includes(xmodeOf(sv[8])) || Number(sv[8].amount) > 0))
-        || [1, 2].includes(xmodeOf(lastM[8])));
+        || (!lastGone && [1, 2].includes(xmodeOf(lastM[8]))));
       b += '<div class="r gsum narrownm" data-st="8" data-five="' + (five ? 1 : 0) + '"' + (x8show ? '' : ' style="display:none"') + '>'
         + '<span class="nm" title="' + esc(tn) + '">발추' + sd + '</span>'
         + '<span class="de">담당 <select class="xthr">' + therapistOptions(curT) + '</select>'
@@ -2823,9 +2846,16 @@ function memoOf(p, isBank) {
 }
 
 // 치료사 고르는 칸
+// 그 달 1일 전에 퇴사한 선생님인가 (2027-01-01 은정님 — 퇴사한 선생님 발추가 새 달로 이어지던 것)
+function thGoneM(tid, mk) {
+  const t = THERAPISTS.find(x => String(x.id) === String(tid));
+  const m = String(mk || LOADED_MK || '');
+  return !!(t && t.left_on && m && String(t.left_on).slice(0, 10) < m + '-01');
+}
 function therapistOptions(sel) {
   let o = '';
   THERAPISTS.forEach(t => {
+    if (thGoneM(t.id) && String(sel) !== String(t.id)) return;   // 퇴사한 선생님은 고르는 칸에서 뺌 (이미 저장된 것만 남김)
     o += '<option value="' + t.id + '"' + (String(sel) === String(t.id) ? ' selected' : '')
        + '>' + esc(t.name) + '</option>';
   });
@@ -4826,7 +4856,7 @@ function openExtra(childId) {
     return;
   }
   const c = CHILDREN.find(x => x.id === childId);
-  const ths = THERAPISTS.filter(t => !t.role || t.role === '치료사');
+  const ths = THERAPISTS.filter(t => (!t.role || t.role === '치료사') && !thGoneM(t.id));
   // 날짜는 늘 한국(이 컴퓨터) 날짜로 — toISOString 은 세계표준시라 쓰지 않는다
   const _n = new Date();
   const _mk = _n.getFullYear() + '-' + String(_n.getMonth() + 1).padStart(2, '0');
