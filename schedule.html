@@ -612,7 +612,7 @@
   #mkBox .mkorig label { margin:0; width:auto; font-weight:700; }
   #mkBox .mkorig select { width:auto; min-width:150px; height:38px; padding:0 10px; margin:0; font-size:14px; }
   #mkBox .mkorig .pbtn { width:auto; margin:0; }
-  #mkBox .mkorig span { flex:1 1 100%; font-size:12.5px; color:#b23b2b; }
+  #mkBox .mkorig span { font-size:12.5px; color:#b23b2b; }
   #mkBox .mkorig span:empty { display:none; }
   #mkBox .mkpairl { display:flex; align-items:center; gap:8px; margin:12px 0 0; cursor:pointer; width:auto; }
   #mkBox .mkpairl input { width:18px; height:18px; margin:0; flex:none; }
@@ -1538,8 +1538,7 @@
     </div>
     <div id="mkHave" class="mkhave" style="display:none;"></div>
     <div id="mkSec">
-    <div id="mkWhy" style="display:none;margin:0 0 10px;padding:9px 12px;
-         border-radius:6px;font-size:13px;line-height:1.6;"></div>
+    <div id="mkWhy" style="display:none;margin:0 0 10px;font-size:13px;line-height:1.6;color:#6b625b;"></div>
     <!-- 수업 담당 바꾸기 (2027-01-01 은정님) — 결석한 그 날 수업의 선생님. 퇴사한 선생님이 남았을 때 여기서 바로 고침 -->
     <div id="mkOrig" class="mkorig" style="display:none;">
       <label for="mk_oth">수업 담당</label>
@@ -1557,8 +1556,7 @@
         <select id="mk_slot"></select>
       </div>
       <div class="mkcol">
-        <label for="mk_hm">직접 시각
-          <span class="sub2">(비우면 왼쪽 시간)</span></label>
+        <label for="mk_hm" title="비우면 왼쪽 시간으로 저장됩니다">직접 시각</label>
         <input id="mk_hm" type="text" placeholder="예: 14:00" autocomplete="off">
       </div>
       <div class="mkcol">
@@ -1567,8 +1565,8 @@
       </div>
     </div>
     <!-- 짝 수업 (2027-01-01 은정님) — 한 선생님이 같은 시각에 두 아동을 함께 · 발달재활 두 명은 안 됨 -->
-    <label id="mkPairLbl" class="mkpairl"><input id="mk_pair" type="checkbox">
-      <span>짝 수업으로 함께 하기 <span class="sub2">(그 시간에 있는 다른 아동 한 명과 함께 · 발달재활 두 명은 안 됨)</span></span></label>
+    <label id="mkPairLbl" class="mkpairl" title="그 시간에 있는 다른 아동 한 명과 함께 · 발달재활 두 명은 안 됨"><input id="mk_pair" type="checkbox">
+      <span>짝 수업으로 함께 하기</span></label>
     <!-- 옛 분 단추 (10·20·30분 한 조각씩) — 숨김. 쪼개기는 아래 「쪼개기」에서 40분을 한 번에 (원칙 12) -->
     <div id="mkOldMin" style="margin-top:12px;display:none;">
       <label>분</label>
@@ -1589,7 +1587,7 @@
       <input id="mk_side" type="hidden" value="after">
     </div>
     <div id="mkSplitWrap" style="margin-top:12px;">
-      <label>쪼개기 <span class="sub2">(같은 선생님·같은 사업 수업 날에 앞·뒤로 · 한 회 분을 한 번에)</span></label>
+      <label title="같은 선생님 · 같은 사업 수업 날에 앞 · 뒤로 · 한 회 분을 한 번에">쪼개기</label>
       <div id="mkSplit"></div>
       <div id="mkSplitSum" class="spsum"></div>
     </div>
@@ -10333,19 +10331,18 @@ function mkOrigSetup(s) {
   sel.innerHTML = list.map(t => '<option value="' + t.id + '">' + esc(t.name)
     + (thGoneOn(t.id, s.plan_date) ? ' (퇴사)' : '') + '</option>').join('');
   sel.value = String(pick ? cur : now);
-  mkOrigPaint(pick);
+  mkOrigPaint();
 }
-function mkOrigPaint(auto) {
+function mkOrigPaint() {
   if (!mkSess) return;
   const now = Number(mkSess.therapist_id), v = Number($('mk_oth').value), diff = v !== now;
   $('mkOrigSave').style.display = diff ? '' : 'none';
-  $('mkOrigNote').textContent = !diff
-    ? (thGoneOn(now, mkSess.plan_date) ? '퇴사한 선생님입니다. 지금 담당 선생님을 골라 주세요.' : '')
-    : (auto || thGoneOn(now, mkSess.plan_date) ? '지금 담당으로 바꿔 두었습니다. 「담당만 저장」이나 맨 아래 「저장」을 누르면 들어갑니다.'
-            : thName(now) + ' → ' + thName(v) + ' · 아직 저장 전입니다.');
+  // 긴 안내는 뺌 (2027-01-01 은정님) — 퇴사한 선생님이 남은 때와 아직 저장 전인 때만 짧게
+  $('mkOrigNote').textContent = diff ? '저장 전'
+    : (thGoneOn(now, mkSess.plan_date) ? '지금 담당을 골라 주세요' : '');
 }
 $('mk_oth').addEventListener('change', () => {
-  mkOrigPaint(false); mkTitleSet(mkSess);
+  mkOrigPaint(); mkTitleSet(mkSess);
   const keep = $('mk_th').value;
   mkThOpts(mkOrigTh()); $('mk_th').value = keep; mkThChanged(true);
 });
@@ -10366,8 +10363,8 @@ function mkTitleSet(s) {
     : (FABBR[sp] || STYPE[sp] || '') + ' ' + (Number(s.run_no) > 0 ? monNo(s.month_key || mon) + '-' + s.run_no : '');
   $('mkTitle').textContent = (s.child_id ? '[' + s.child_id + '] ' : '') + (s._name || '') + ' · ' + lbl
     + ' · ' + dLbl(s.plan_date) + ' ' + h12(s.start_time)
-    + ' · ' + (s.therapist_id ? thName(thShow(s)) : '') + ' · ' + fullOf(s.id) + '분';
-  const w = $('mkWhyTh'); if (w) w.textContent = thName(thShow(s));
+    + ' · ' + (s.therapist_id ? thName(thShow(s)) : '') + ' · ' + fullOf(s.id) + '분'
+    + (s.status === '결석' || s.status === '쉼' ? ' · ' + s.status : '');
 }
 // 담당 저장 — 바뀐 것이 없으면 그냥 참
 async function mkOrigRun() {
@@ -10460,8 +10457,7 @@ async function mkWrongCheck(s, has) {
       && String(r.start_time).slice(0, 5) === hm && !(r.to_date && String(r.to_date) < String(x.plan_date)))
     && !allSessU().some(z => Number(z.schedule_id) === Number(x.schedule_id) && String(z.plan_date) === String(x.plan_date)));
   if (!k) return;
-  const head = dLbl(has.plan_date) + ' ' + h12(hm) + ' ' + thName(has.therapist_id) + ' 선생님 자리는 '
-    + kidNameOf(k.child_id) + ' 정규 수업입니다.';
+  const head = '잡힌 보강 자리는 ' + kidNameOf(k.child_id) + ' 정규 수업입니다.';
   const peer = Array.from(new Set(allSessU().filter(x => isMk(x) && pCount(x) && String(x.plan_date) === String(has.plan_date)
     && String(x.start_time).slice(0, 5) === hm && Number(x.child_id) !== Number(s.child_id)
     && Number(x.therapist_id) !== Number(has.therapist_id)).map(x => Number(x.therapist_id))));
@@ -10470,13 +10466,12 @@ async function mkWrongCheck(s, has) {
       && String(x.start_time).slice(0, 5) === hm && Number(x.child_id) !== Number(s.child_id));
     $('mk_th').value = String(peer[0]); mkThChanged(true);
     $('mk_pair').checked = !(Number(s.support_type_id) === 2 && Number(px.support_type_id) === 2);
-    bx.textContent = head + '\n그래서 같은 시각에 ' + kidNameOf(px.child_id) + ' 보강을 하시는 ' + thName(peer[0])
-      + ' 선생님으로 채워 두었습니다. 맞으면 「저장」, 다르면 선생님이나 날짜 · 시간을 바꿔 주세요.';
+    bx.textContent = head + '\n→ ' + thName(peer[0]) + ' 선생님' + ($('mk_pair').checked ? ' · 짝 수업' : '') + '으로 바꿔 두었습니다 (저장 전)';
   } else if (gone) {
     $('mk_th').insertAdjacentHTML('afterbegin', '<option value="">— 보강 선생님 고르기 —</option>');
     $('mk_th').value = '';
-    bx.textContent = head + '\n담당을 넘길 때 잘못 바뀐 보강입니다. 보강하실 선생님을 골라 주세요.';
-  } else bx.textContent = head + '\n보강을 다른 시간으로 옮기면 그 수업을 바로 넣을 수 있습니다.';
+    bx.textContent = head + '\n→ 보강하실 선생님을 골라 주세요.';
+  } else bx.textContent = head + '\n→ 보강을 다른 시간으로 옮겨 주세요.';
   bx.style.display = '';
 }
 function mkThOpts(orig) {
@@ -10504,24 +10499,8 @@ function mkThChanged(first) {
   if (!mkSess) return;
   const other = Number($('mk_th').value) !== mkOrigTh();
   const wrap = $('mkSplitWrap');
-  let note = $('mkThNote');
-  if (!note) {
-    note = document.createElement('div');
-    note.id = 'mkThNote';
-    note.style.cssText = 'margin-top:8px;padding:7px 10px;border-radius:7px;'
-      + 'background:#fff8e1;border:1px solid #ffcc80;color:#8a5a00;font-size:12.5px;';
-    wrap.parentNode.insertBefore(note, wrap);
-  }
-  if (other) {
-    MKSPLIT = {};
-    wrap.style.display = 'none';
-    note.style.display = '';
-    note.textContent = '다른 선생님이 40분 보강을 맡습니다. 쪼개기는 원래 선생님만 할 수 있어 막았습니다. '
-      + '급여는 보강하신 선생님께 잡힙니다.';
-  } else {
-    wrap.style.display = '';
-    note.style.display = 'none';
-  }
+  if (other) MKSPLIT = {};
+  wrap.style.display = other ? 'none' : '';
   if (!first) {
     fillMkSlots();
     $('mkFree').innerHTML = '';
@@ -10760,13 +10739,6 @@ function openMk(absId){
   //   쪼개기보다 한 회 보강을 먼저 · 다음 달에 잡힌 것도 찾는다 (2027-01-01)
   const _hs = allSessU().filter(x => isMk(x) && Number(x.makeup_for) === Number(absId) && pCount(x));
   const has = _hs.find(x => Number(x.minutes || 40) >= 40) || _hs[0];
-  const km = s.month_key || mon;
-  const old = (km !== mon);
-  $('mkTitle').textContent = (s._name||'') + ' · ' + monNo(km)+'-'+s.run_no
-    + ' (' + (old ? monNo(km) + '월 ' : '') + dayNo(s.plan_date) + '일 '
-    + String(s.start_time).slice(0,5) + ' '
-    + (s.status === '휴무' ? offWord(s.plan_date, s.therapist_id) : s.status === '쉼' ? '쉼' : '결석') + ') 보강'
-    + (old ? ' — ' + monNo(km) + '월분을 ' + monNo(mon) + '월에 잡습니다' : '');
   $('mk_date').value = has ? has.plan_date : '';
   fillMkSlots();   // 그 날 요일에 맞는 교시로 다시 그린다 (2026-09-19)
   $('mk_slot').value = has ? String(nearest(toMin(has.start_time)).no)
@@ -10793,6 +10765,7 @@ function openMk(absId){
   //   데스크(11번)·치료사는 원래 선생님 고정
   mkThSetup(s, has);
   fillMkSlots();   // 고른 선생님의 교시 시각으로
+  mkTitleSet(s);   // 어느 길로 열어도 같은 제목 (2027-01-01)
   mkWrongCheck(s, has);
   $('mkStat').style.display = 'none';
   $('mkHave').style.display = 'none';
@@ -10800,37 +10773,11 @@ function openMk(absId){
   MKSPLIT = {};
   drawSplit();
 
-  // 왜 비었는지 — 상태에 따라 색을 달리해 알려준다
+  // 날짜 · 선생님 · 결석은 제목에 있으므로 사유가 적혀 있을 때만 한 줄 (2027-01-01 은정님)
   const why = $('mkWhy');
   const rs  = String(s.memo || '').trim();
-  const _thn = thName(thShow(s));   // 결석한 수업의 원래 선생님 (2027-01-01 — 보강 선생님 이름이 나오던 것)
-  if (s.status === '쉼') {
-    why.style.background = '#eceff1';
-    why.style.border     = '1px solid #b0bec5';
-    why.style.color      = '#37474f';
-    why.innerHTML = '<b>쉼</b> · ' + dayNo(s.plan_date) + '일 · '
-      + '<span id="mkWhyTh">' + esc(_thn) + '</span> 치료사'
-      + (rs ? ' — ' + esc(rs) : ' — 사유가 적혀 있지 않습니다');
-    why.style.display = 'block';
-  } else if (s.status === '휴무') {
-    why.style.background = '#fff3e0';
-    why.style.border     = '1px solid #ffb74d';
-    why.style.color      = '#8a5200';
-    why.innerHTML = '<b>' + offWord(s.plan_date, s.therapist_id) + '</b> · ' + dayNo(s.plan_date) + '일 · '
-      + '<span id="mkWhyTh">' + esc(_thn) + '</span> 치료사'
-      + (rs ? ' — ' + esc(rs) : '');
-    why.style.display = 'block';
-  } else if (s.status === '결석') {
-    why.style.background = '#fdeeee';
-    why.style.border     = '1px solid #e79b9b';
-    why.style.color      = '#8c2b2b';
-    why.innerHTML = '<b>결석</b> · ' + dayNo(s.plan_date) + '일 · '
-      + '<span id="mkWhyTh">' + esc(_thn) + '</span> 치료사'
-      + (rs ? ' — ' + esc(rs) : '');
-    why.style.display = 'block';
-  } else {
-    why.style.display = 'none';
-  }
+  why.textContent = rs ? '사유 · ' + rs : '';
+  why.style.display = (rs && (s.status === '쉼' || s.status === '휴무' || s.status === '결석')) ? 'block' : 'none';
 
   // 그 날 잇달아 받는 수업이 있으면 「연달아 가능한 자리」 단추를 내놓는다
   {
@@ -11066,7 +11013,7 @@ function fillMkSlots(){
       + (wd ? wd + ' ' + t12(slotT(x, th, wd))                      // 토 2:00~2:40
             : slotHm12(x, th) + (satOf(x.no) ? ' (토 ' + h12(satOf(x.no).hm) + ')' : ''))
       + '</option>').join('');
-  if ($('mkSlotDay')) $('mkSlotDay').textContent = wd ? '(' + wd + '요일 시간)' : '(날짜 먼저)';
+  if ($('mkSlotDay')) $('mkSlotDay').textContent = wd ? '' : '(날짜 먼저)';
   if (cur && el.querySelector('option[value="' + cur + '"]')) el.value = cur;
 }
 if ($('mk_date')) $('mk_date').addEventListener('change', fillMkSlots);
