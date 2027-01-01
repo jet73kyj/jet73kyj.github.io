@@ -13336,10 +13336,17 @@ async function skipNotice(cid){
     if (error || !sk || !sk.length) return;
     const ids = [...new Set(sk.map(r => r.blocker_id).filter(Boolean))];
     const { data: bl } = ids.length
-      ? await sb.from('nl_sessions').select('id, plan_date, start_time, status, child_id').in('id', ids)
+      ? await sb.from('nl_sessions').select('id, plan_date, start_time, status, child_id, therapist_id, minutes').in('id', ids)
       : { data: [] };
     const live = new Map((bl || []).filter(b => ['보강', '완료'].includes(b.status)).map(b => [b.id, b]));
-    const rows = sk.filter(r => { const b = live.get(r.blocker_id); return b && String(b.plan_date) === String(r.plan_date); });
+    // 날짜만 보면 보강을 같은 날 다른 시각으로 옮긴 뒤에도 옛 알림이 떴다 — 시각 · 선생님까지 본다 (2027-01-01)
+    const rows = sk.filter(r => {
+      const b = live.get(r.blocker_id);
+      if (!b || String(b.plan_date) !== String(r.plan_date)) return false;
+      if (Number(b.therapist_id) !== Number(r.therapist_id) && Number(b.child_id) !== Number(cid)) return false;
+      const s0 = toMin(r.start_time), s1 = toMin(b.start_time);
+      return s1 < s0 + 40 && s0 < s1 + (Number(b.minutes) || 40);
+    });
     if (!rows.length) return;
     const lines = rows.slice(0, 12).map(r => {
       const d = String(r.plan_date);
