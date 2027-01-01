@@ -499,7 +499,7 @@ function openView(id) {
        })()
      + '</div>';
   $('result').innerHTML = h;
-  $('delBtn').style.display = Number(ME.id) === 8 ? '' : 'none';
+  $('delBtn').style.display = nlIs('boss', ME) ? '' : 'none';
   screen('viewBox');
 }
 $('delBtn').onclick = async () => {
