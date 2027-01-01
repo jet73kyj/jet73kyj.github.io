@@ -3548,7 +3548,10 @@ async function saveRule(){
     const rows = ids.map(sid => ({ kind: '규정', staff_id: sid, course: v.title, done_on: v.held_on, share_id: id }));
     const ins = await sb.from('nl_qe_safety').insert(rows).select('id');
     if (ins.error || !ins.data || ins.data.length !== rows.length) {
-      if (old.length) await sb.from('nl_qe_safety').insert(old.map(r => ({ kind: '규정', staff_id: r.staff_id, course: r.course, done_on: r.done_on, share_id: id })));
+      if (old.length) {
+        const bk = await sb.from('nl_qe_safety').insert(old.map(r => ({ kind: '규정', staff_id: r.staff_id, course: r.course, done_on: r.done_on, share_id: id })));
+        if (bk.error) { fail('⚠ 참석 기록을 저장하지 못했고, 전 기록도 되돌리지 못했습니다. 이 창을 닫지 말고 「저장」을 한 번 더 눌러 주세요. ' + (ins.error ? ins.error.message : '')); return; }
+      }
       fail('참석 기록을 저장하지 못해 전 기록으로 되돌렸습니다. ' + (ins.error ? ins.error.message : '')); return; }
   }
   await loadSafe(); await loadRule();
