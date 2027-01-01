@@ -1467,11 +1467,13 @@ async function load() {
 
     // 확정 표 — 「예정」 단추를 눌러 확정으로 바꾼 아동
     FIXED = {};
-    try {
-      const { data: fxs } = await sb.from('nl_pay_fix')
+    {
+      // 못 읽으면 확정한 아동이 모두 「예정」으로 보인다 → 멈추고 알림 (2027-01-01)
+      const { data: fxs, error: eFx } = await sb.from('nl_pay_fix')
         .select('child_id, fixed').eq('month_key', mk);
+      if (eFx) throw new Error('확정 표를 읽지 못했습니다. 새로고침(F5)한 뒤 다시 불러와 주세요.\n' + eFx.message);
       (fxs || []).forEach(x => { if (x.fixed) FIXED[x.child_id] = true; });
-    } catch (e) {}
+    }
 
     // 카드 특이사항 — 아동마다 한 줄 · 달과 상관없이 지울 때까지 그대로 (2026-10-03)
     PAYNOTE = {};
@@ -3955,8 +3957,12 @@ async function saveKidCore(childId, btn, only) {
         const ins = PL.lines.map(l => Object.assign({ child_id: childId, month_key: LOADED_MK }, l));
         const { data: lb, error: eL } = await sb.from('nl_pay_lines').insert(ins).select('seq');
         if (eL || !(lb && lb.length === ins.length)) {
-          if (oldL.length) await sb.from('nl_pay_lines').insert(oldL.map(l => ({ child_id: childId, month_key: LOADED_MK,
-            seq: l.seq, method: l.method, paid_on: l.paid_on, ref: l.ref, amount: l.amount, memo: l.memo })));
+          if (oldL.length) {
+            const bk = await sb.from('nl_pay_lines').insert(oldL.map(l => ({ child_id: childId, month_key: LOADED_MK,
+              seq: l.seq, method: l.method, paid_on: l.paid_on, ref: l.ref, amount: l.amount, memo: l.memo }))).select('seq');
+            if (bk.error || !bk.data || bk.data.length !== oldL.length)
+              throw new Error('⚠ 나눠 받은 납부 줄을 저장하지 못했고, 전 내용도 되돌리지 못했습니다.\n이 아동의 나눠 받은 내역이 비어 있을 수 있습니다 — 원장님께 바로 알려 주세요.\n' + ((eL || bk.error || {}).message || ''));
+          }
           throw (eL || new Error('납부 줄이 저장되지 않았습니다.'));
         }
         LINES[childId] = PL.lines;
@@ -4808,7 +4814,9 @@ async function saveDurOne(kid, cid, x, nv, dur0, th, sched, bst, fixed) {
         delete CARRYOUT[x.id];
       }
     } catch (e2) {
-      await sb.from('nl_sessions').update({ dur_min: x.dur_min || null }).eq('id', x.id);
+      const bk = await sb.from('nl_sessions').update({ dur_min: x.dur_min || null }).eq('id', x.id).select('id');
+      if (bk.error || !bk.data || !bk.data.length)
+        throw new Error('⚠ 차액 이월을 저장하지 못했고, 수업 분도 되돌리지 못했습니다.\n이 수업의 분이 ' + newDm + '분으로 남아 있을 수 있습니다 — 새로고침해 확인해 주세요.\n' + (e2.message || e2));
       throw e2;
     }
     x.dur_min = newDm;
