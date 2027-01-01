@@ -608,6 +608,12 @@
   /* 보강 날짜 칸이 좁아 「일」이 잘림 — 첫 칸(날짜)을 넓게 (2026-10-06) */
   #mkBox .mkrow { grid-template-columns:minmax(190px,1.7fr) 1fr 1fr 1fr; align-items:end; }
   #mkBox .mkrow .mkcol:first-child input[type="text"] { min-width:120px; }
+  #mkBox .mkorig { align-items:center; gap:8px; flex-wrap:wrap; margin:0 0 12px; padding:9px 12px; border:1px solid #ECE8E3; border-radius:8px; }
+  #mkBox .mkorig label { margin:0; width:auto; font-weight:700; }
+  #mkBox .mkorig select { width:auto; min-width:150px; height:38px; padding:0 10px; margin:0; font-size:14px; }
+  #mkBox .mkorig .pbtn { width:auto; margin:0; }
+  #mkBox .mkorig span { flex:1 1 100%; font-size:12.5px; color:#b23b2b; }
+  #mkBox .mkorig span:empty { display:none; }
   #mkBox .mkpairl { display:flex; align-items:center; gap:8px; margin:12px 0 0; cursor:pointer; width:auto; }
   #mkBox .mkpairl input { width:18px; height:18px; margin:0; flex:none; }
   .bdg.bp { background:#EDE7F6; color:#5E35B1; }
@@ -1534,6 +1540,13 @@
     <div id="mkSec">
     <div id="mkWhy" style="display:none;margin:0 0 10px;padding:9px 12px;
          border-radius:6px;font-size:13px;line-height:1.6;"></div>
+    <!-- 수업 담당 바꾸기 (2027-01-01 은정님) — 결석한 그 날 수업의 선생님. 퇴사한 선생님이 남았을 때 여기서 바로 고침 -->
+    <div id="mkOrig" class="mkorig" style="display:none;">
+      <label for="mk_oth">수업 담당</label>
+      <select id="mk_oth"></select>
+      <button type="button" id="mkOrigSave" class="pbtn">담당만 저장</button>
+      <span id="mkOrigNote"></span>
+    </div>
     <div class="mkrow">
       <div class="mkcol">
         <label for="mk_date">보강 날짜</label>
@@ -10295,15 +10308,122 @@ function mkTtOf(s) {
          || ROWS_ALL.find(x => Number(x.therapy_id) === Number(s.therapy_id));
   return r ? r._tt : null;
 }
-function mkThSetup(s, has) {
-  const sel = $('mk_th');
-  const orig = Number(s.therapist_id);
-  const cur = has ? Number(has.therapist_id) : orig;
+// ── 수업 담당 바꾸기 (2027-01-01 은정님) ────────────────
+//   담당을 바꿀 때 보강이 잡힌 결석만 옛 선생님(퇴사)으로 남은 일
+//   퇴사한 선생님이면 그 수업의 지금 담당을 미리 골라 둔다. 「담당만 저장」 또는 아래 「저장」 때 함께 들어간다
+//   지난 날은 그때 선생님 기록이므로 바꾸지 않는다
+function mkOrigTh() {
+  const on = mkSess && $('mkOrig').style.display !== 'none';
+  return (on && Number($('mk_oth').value)) || Number(mkSess && mkSess.therapist_id);
+}
+function mkOrigSetup(s) {
+  const box = $('mkOrig'), sel = $('mk_oth');
+  const ok = mkThCanChange() && s.therapist_id && String(s.plan_date) >= todayKr()
+    && (s.status === '결석' || s.status === '휴무');
+  box.style.display = ok ? 'flex' : 'none';
+  if (!ok) return;
+  const now = Number(s.therapist_id), gone = thGoneOn(now, s.plan_date);
+  const r = ROWS_ALL.find(x => Number(x.id) === Number(s.schedule_id));
+  const cur = r ? Number(r.therapist_id) : 0;
+  const list = (THS_ALL.length ? THS_ALL : THS).filter(t => Number(t.id) === now || !thGoneOn(t.id, s.plan_date));
+  sel.innerHTML = list.map(t => '<option value="' + t.id + '">' + esc(t.name)
+    + (thGoneOn(t.id, s.plan_date) ? ' (퇴사)' : '') + '</option>').join('');
+  const pick = gone && cur && cur !== now && !thGoneOn(cur, s.plan_date);
+  sel.value = String(pick ? cur : now);
+  mkOrigPaint(pick);
+}
+function mkOrigPaint(auto) {
+  if (!mkSess) return;
+  const now = Number(mkSess.therapist_id), v = Number($('mk_oth').value), diff = v !== now;
+  $('mkOrigSave').style.display = diff ? '' : 'none';
+  $('mkOrigNote').textContent = !diff
+    ? (thGoneOn(now, mkSess.plan_date) ? '퇴사한 선생님입니다. 지금 담당 선생님을 골라 주세요.' : '')
+    : (auto ? '퇴사한 ' + thName(now) + ' 선생님으로 남아 있어 지금 담당 ' + thName(v) + ' 선생님을 골라 두었습니다. 아직 저장 전입니다.'
+            : thName(now) + ' → ' + thName(v) + ' · 아직 저장 전입니다.');
+}
+$('mk_oth').addEventListener('change', () => {
+  mkOrigPaint(false);
+  const keep = $('mk_th').value;
+  mkThOpts(mkOrigTh()); $('mk_th').value = keep; mkThChanged(true);
+});
+// 담당 저장 — 바뀐 것이 없으면 그냥 참
+async function mkOrigRun() {
+  if (!mkSess || $('mkOrig').style.display === 'none') return true;
+  const v = Number($('mk_oth').value);
+  if (!v || v === Number(mkSess.therapist_id)) return true;
+  const { error } = await rowsOk(sb.from('nl_sessions')
+    .update({ therapist_id: v, updated_at: new Date().toISOString() }).eq('id', mkSess.id).select('id'));
+  if (error) { mkmsg('❌ 수업 담당을 바꾸지 못했습니다.\n' + error.message, false); return false; }
+  mkSess.therapist_id = v;
+  return true;
+}
+// 저장 뒤 다시 그릴 때 창 자리는 그대로 둔다
+function mkReopen(id) {
+  const b = $('mkBox'), css = b.style.cssText;
+  openDay2(id);
+  b.style.cssText = css;
+}
+$('mkOrigSave').onclick = async () => {
+  if (!mkSess || MK_SAVING) return;
+  MK_SAVING = true; $('mkOrigSave').disabled = true;
+  try {
+    const id = mkSess.id;
+    if (!(await mkOrigRun())) return;
+    await reloadAfterMk(); draw(); mkReopen(id);
+    const s = findSess(id);
+    mkmsg('✅ ' + dLbl(s.plan_date) + ' 수업 담당을 ' + thName(s.therapist_id) + ' 선생님으로 바꿨습니다.', true);
+  } finally { MK_SAVING = false; $('mkOrigSave').disabled = false; }
+};
+// 보강을 옮겨 빈 자리에 — 그 보강 때문에 못 깔린 정규 수업이 있으면 이어서 넣을지 묻는다 (2027-01-01)
+//   전에는 그 아동 수업을 찾아 [수정] → [저장]을 따로 눌러야 했다
+async function mkRefill(mkId) {
+  const q = await sb.from('nl_sess_skips')
+    .select('schedule_id, child_id, plan_date, start_time, therapist_id')
+    .eq('blocker_id', mkId).gte('plan_date', todayKr()).order('plan_date');
+  if (q.error) return '';
+  const out = [];
+  for (const k of (q.data || [])) {
+    const r = ROWS_ALL.find(x => Number(x.id) === Number(k.schedule_id));
+    if (!r || Number(r.therapist_id) !== Number(k.therapist_id)
+        || String(r.start_time).slice(0, 5) !== String(k.start_time).slice(0, 5)
+        || (r.to_date && String(r.to_date) < String(k.plan_date))) continue;
+    const ds = await sb.from('nl_sessions').select('id, schedule_id, child_id, therapist_id, start_time, minutes, status, month_key')
+      .eq('plan_date', k.plan_date).in('status', ['예정', '완료', '보강', '결석', '휴무', '쉼']);
+    if (ds.error) continue;
+    const a0 = toMin(String(k.start_time).slice(0, 5));
+    if (ds.data.some(x => Number(x.schedule_id) === Number(k.schedule_id))) continue;
+    if (ds.data.some(x => ['예정', '완료', '보강'].includes(x.status) && x.start_time
+        && (Number(x.therapist_id) === Number(k.therapist_id) || Number(x.child_id) === Number(k.child_id))
+        && toMin(String(x.start_time).slice(0, 5)) < a0 + 40
+        && a0 < toMin(String(x.start_time).slice(0, 5)) + (Number(x.minutes) || 40))) continue;
+    const mk = String(k.plan_date).slice(0, 7);
+    // 그 달 「쉼」으로 둔 날이 있으면 다시 깔 때 풀리므로 손대지 않는다
+    const rest = await sb.from('nl_sessions').select('id').eq('schedule_id', k.schedule_id)
+      .eq('month_key', mk).eq('status', '쉼').limit(1);
+    if (rest.error || rest.data.length) continue;
+    const txt = dLbl(k.plan_date) + ' ' + h12(String(k.start_time).slice(0, 5)) + ' · ' + kidNameOf(k.child_id) + ' · ' + thName(k.therapist_id) + ' 선생님';
+    if (!confirm('이 보강 때문에 빠져 있던 정규 수업이 있습니다.\n\n' + txt + '\n\n자리가 비었으니 지금 넣을까요?')) continue;
+    const { error } = await sb.rpc('nl_remake_schedule_month', { p_schedule_id: Number(k.schedule_id), p_month: mk });
+    if (error) { alert('❌ 수업을 넣지 못했습니다.\n\n' + txt + '\n' + error.message); continue; }
+    const ck = await sb.from('nl_sessions').select('id').eq('schedule_id', k.schedule_id).eq('plan_date', k.plan_date).limit(1);
+    if (ck.error || !ck.data.length) { alert('❌ 수업이 들어가지 않았습니다. 그 아동 수업의 [수정]에서 확인해 주세요.\n\n' + txt); continue; }
+    out.push(txt);
+  }
+  return out.length ? '\n✅ 빠져 있던 수업을 넣었습니다 — ' + out.join(', ') : '';
+}
+function mkThOpts(orig) {
   // 2026-09-15 은정님 정함 — 보강 선생님은 치료 종류와 상관없이 1~7번 누구나 고를 수 있다
   //   (고를 수 없는 사람에게는 원래 선생님만 보이게 칸을 잠근다)
   const list = (THS_ALL.length ? THS_ALL : THS);   // 2026-10-22 재직 치료사 누구나
-  sel.innerHTML = list.map(t => '<option value="' + t.id + '">'
+  $('mk_th').innerHTML = list.map(t => '<option value="' + t.id + '">'
     + esc(t.name) + (Number(t.id) === orig ? ' (원래 선생님)' : '') + '</option>').join('');
+}
+function mkThSetup(s, has) {
+  const sel = $('mk_th');
+  mkOrigSetup(s);
+  const orig = mkOrigTh();
+  const cur = has ? Number(has.therapist_id) : orig;
+  mkThOpts(orig);
   sel.value = String(cur);
   sel.disabled = !mkThCanChange();
   mkThChanged(true);
@@ -10311,7 +10431,7 @@ function mkThSetup(s, has) {
 // 선생님을 바꾸면 — 쪼개기는 원래 선생님만 되므로 막고, 찾아 둔 빈 자리는 지운다
 function mkThChanged(first) {
   if (!mkSess) return;
-  const other = Number($('mk_th').value) !== Number(mkSess.therapist_id);
+  const other = Number($('mk_th').value) !== mkOrigTh();
   const wrap = $('mkSplitWrap');
   let note = $('mkThNote');
   if (!note) {
@@ -11033,7 +11153,7 @@ async function mkSaveRun() {
   if (!mkSess) return;
   // 쪼개기를 골랐으면 조각을 한꺼번에 넣는다 (원칙 12 — 40분을 한 번에)
   const _picks = Object.keys(MKSPLIT).filter(k => MKSPLIT[k] && MKSPLIT[k].min);
-  if (_picks.length) { await saveSplit(_picks); return; }
+  if (_picks.length) { if (!(await mkOrigRun())) return; await saveSplit(_picks); return; }
   const d = $('mk_date').value;
   if (!d) { mkmsg('보강 날짜를 고르세요.', false); return; }
   const _far = farDay(d, mkSess.month_key);
@@ -11285,6 +11405,7 @@ async function mkSaveRun() {
     memo:       $('mk_memo').value.trim() || null
   };
 
+  if (!(await mkOrigRun())) return;   // 수업 담당도 함께 (2027-01-01)
   $('mkSave').disabled = true; $('mkSave').textContent = '저장 중...';
   try {
     // 쪼갠 보강(10·20·30분)은 여러 줄로 채우므로 새 줄로 넣는다 (2026-09-09)
@@ -11310,14 +11431,15 @@ async function mkSaveRun() {
       if (data.month_key !== mon) PREV.push(data);
     }
     // 알림 글도 실제 저장한 시각으로 (직접 시각 우선 · 2026-10-19 — 전에는 늘 교시 시각을 보여 줌)
-    mkmsg('✅ 보강을 ' + dayNo(d) + '일 ' + h12(String(row.start_time).slice(0, 5)) + ' · ' + thName(th)
-      + ' 선생님으로 잡았습니다.' + (pairOn ? ' (짝 수업)' : ''), true);
-    $('mkHave').innerHTML = '';
-    $('mkDel').style.display = '';
+    const okMsg = '✅ 보강을 ' + dayNo(d) + '일 ' + h12(String(row.start_time).slice(0, 5)) + ' · ' + thName(th)
+      + ' 선생님으로 잡았습니다.' + (pairOn ? ' (짝 수업)' : '');
+    mkmsg(okMsg, true);
+    const _sid = mkSess.id;
+    const fill = old ? await mkRefill(old.id) : '';
     await reloadAfterMk();   // 상자를 다시 세게 한다 (2026-09-19)
-    { const hv = mkSess ? haveHtml(mkSess) : '';
-      $('mkHave').innerHTML = hv; $('mkHave').style.display = hv ? '' : 'none'; }
     draw();
+    // 창 제목 · 담당 · 잡힌 보강을 저장된 값으로 다시 그린다 (2027-01-01)
+    if (mkSess && mkSess.id === _sid) { mkReopen(_sid); mkmsg(okMsg + fill, true); }
   } catch (e) {
     // 서버 장치가 출근 요일·시각으로 막았으면 알림 창으로 알린다 (2026-09-11)
     const em = String((e && e.message) || '');
