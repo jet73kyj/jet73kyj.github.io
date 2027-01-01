@@ -1286,7 +1286,7 @@ function gmStaffLetter(d) {
 }
 // 지난 공문 불러오기 줄 (2026-12-05 은정님 — 일반 · 등록 · 퇴사 공문 모두)
 // ── 재직증명서 (2027-01-01 은정님) — 치료지원 인력 등록 공문 뒤 · 기관 정보만 채워 두고 나머지는 직접 적음 · 「추가」로 늘림
-//   공문 줄(data.certs)에 담는 것: 이름 · 소속 · 직위 · 기간 · 담당 업무 · 증명 글 / 담지 않는 것: 생년월일 · 주소 (GM_CP 에만 · 화면을 닫으면 사라짐)
+//   공문 줄(data.certs)에 담는 것: 이름 · 기간 · 담당 업무 · 증명 글 / 담지 않는 것: 생년월일 · 주소 (GM_CP 에만 · 화면을 닫으면 사라짐)
 let GM_CP = {}, GM_PICKS = [];
 function gmCertBlank() { return { k: 'c' + Date.now() + Math.random().toString(36).slice(2, 6), stmt: '상기와 같이 자라는 나무 센터에 재직하였음을 증명합니다.' }; }
 function gmCertHtml(c, n, d) {
@@ -1297,10 +1297,9 @@ function gmCertHtml(c, n, d) {
     + '<h2>재직증명서</h2><table><colgroup><col style="width:8%"><col style="width:17%"><col style="width:27%"><col style="width:18%"><col style="width:30%"></colgroup>'
     + '<tr><th rowspan="2">인<br>적<br>사<br>항</th><th>성 명</th><td>' + i('name', c.name) + '</td><th>생년월일</th><td>' + i('birth', p.birth, '저장 안 됨') + '</td></tr>'
     + '<tr><th>주 소</th><td colspan="3">' + i('addr', p.addr, '저장 안 됨') + '</td></tr>'
-    + '<tr><th rowspan="6">재<br>직<br>사<br>항</th><th>기관(업체명)</th><td colspan="3">자라는 나무</td></tr>'
+    + '<tr><th rowspan="5">재<br>직<br>사<br>항</th><th>기관(업체명)</th><td colspan="3">자라는 나무</td></tr>'
     + '<tr><th>기관(업체)<br>주소</th><td colspan="3">(전화번호) : 042-488-6011<br>' + esc(d.addr || CHG_DEF.addr) + '</td></tr>'
     + '<tr><th>사 업 자<br>등록번호</th><td>' + esc(CHG_DEF.biz) + '</td><th>대표자 성명</th><td>' + esc(d.boss || '김은정') + '</td></tr>'
-    + '<tr><th>소 속</th><td>' + i('dept', c.dept) + '</td><th>직 위</th><td>' + i('job', c.job) + '</td></tr>'
     + '<tr><th>재직(경력)<br>기 간</th><td colspan="3">' + i('span', c.span) + '</td></tr>'
     + '<tr><th>담당 업무</th><td colspan="3">' + i('duty', c.duty) + '</td></tr></table>'
     + '<div class="cbox"><div style="width:100%;">' + i('stmt', c.stmt) + '</div><div>' + esc(gmKorPad(d.date)) + '</div>'
@@ -1311,7 +1310,7 @@ function gmCertRead() {
   return [...document.querySelectorAll('#dvBody .gcert')].map(sh => {
     const v = k => (sh.querySelector('[data-c="' + k + '"]') || {}).value || '', k = sh.dataset.ck;
     GM_CP[k] = { birth: v('birth'), addr: v('addr') };
-    return { k, name: v('name'), dept: v('dept'), job: v('job'), span: v('span'), duty: v('duty'), stmt: v('stmt') };
+    return { k, name: v('name'), span: v('span'), duty: v('duty'), stmt: v('stmt') };
   });
 }
 // 본문에 적힌 인력 → 「나. 치료사명」 글 (발달재활 등록 공문의 퇴사 줄은 뺌)
@@ -1365,7 +1364,7 @@ function gmCertBind() {
   });
   body.querySelectorAll('.gcDel').forEach(b => b.onclick = () => {
     const d = gmRead(), c = d.certs[Number(b.dataset.n)], pv = GM_CP[c.k] || {};
-    if ((c.name || c.job || c.span || c.duty || pv.birth || pv.addr) && !confirm('적은 내용이 있습니다. 이 재직증명서' + (c.name ? '(' + c.name + ')' : '') + '를 뺄까요?')) return;
+    if ((c.name || c.span || c.duty || pv.birth || pv.addr) && !confirm('적은 내용이 있습니다. 이 재직증명서' + (c.name ? '(' + c.name + ')' : '') + '를 뺄까요?')) return;
     d.certs.splice(Number(b.dataset.n), 1); GM_DIRTY = true; gmRender(d);
   });
   body.querySelectorAll('[data-cdel]').forEach(b => b.onclick = () => { const d = gmRead(); const auto = Object.assign({}, d), c = d.picks[Number(b.dataset.cdel)]; gmCertBody(auto);
