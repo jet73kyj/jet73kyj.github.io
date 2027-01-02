@@ -101,6 +101,7 @@
   .gmlist .gl-r .gl-t { flex:1; }
   .gmlist .gl-x { width:auto !important; margin:0 !important; padding:2px 9px !important; font-size:12px; border-radius:6px;
                   background:#fff !important; color:#c62828 !important; border:1px solid #efc9c9 !important; box-shadow:none !important; cursor:pointer; }
+  .hlb { width:auto !important; margin:0 !important; padding:4px 12px !important; font-size:12.5px; border-radius:7px; border:1px solid #D9C3A7 !important; background:#fff !important; color:#7E5530 !important; box-shadow:none !important; cursor:pointer; }
   .gmlist .gl-x:hover { background:#fdecec !important; }
   #docView { display:none; }
   #docView .dv-bar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:0 0 12px; }
@@ -456,6 +457,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="nl-login.js"></script>
+<script src="nl-hire-doc.js?v=0102"></script>
 <script>
 // 저장 결과 확인 (2026-11-21) — 표 잠금에 걸리면 오류 없이 0줄이 바뀌므로 돌려받은 줄 수를 본다
 async function rowsOk(q) {
@@ -773,38 +775,7 @@ const ORG_NAME = '자라는나무 아동발달센터';
 let DOC_KIND = '', ORG_DIRTY = false, ORG_KEY = '';
 let ORG_SAVED = false, ORG_EDIT = true, ORG_ST = 'before';
 const GM_KINDS = ['refer', 'staffgm', 'claimgm'];
-function docHire() {
-  // 입사 전 개인정보동의서 (2026-11-16 은정님) — 행정정보 공동이용 지침 [별지 제8호서식] 그대로
-  //   대전 서구청이 발달재활 제공인력 채용 때 범죄경력 · 결격사유 확인 · 인쇄해서 받음 · 화면 글은 저장 안 함
-  //   원본의 「우무」는 「유무」로 고침 · 주민등록번호 등 고유식별번호 칸은 늘 빈칸
-  const sp = n => '&nbsp;'.repeat(n);
-  const sig = (who, rows) => '<div style="display:flex;justify-content:flex-end;margin-top:8px;"><table class="sigt"><tr><td rowspan="' + rows.length + '" style="padding-right:14px;vertical-align:top;">' + who + '</td>'
-    + rows.map((r, k) => (k ? '<tr>' : '') + '<td>' + r[0] + ' :</td><td style="width:150px;"></td><td style="color:#888;font-size:11px;">' + (r[1] || '') + '</td></tr>').join('') + '</table></div>';
-  return '<div class="dsheet" id="dsHire"><div class="dno">■ 행정정보 공동이용 지침 [별지 제8호서식]</div>'
-    + '<h2>행정정보 공동이용 사전동의서</h2>'
-    + '<div style="font-size:11px;margin:-6px 0 4px;">※ 색상이 어두운 난은 대상자(법정대리인)가 작성하지 않으며, [ &nbsp;]에는 해당되는 곳에 √표를 합니다.</div>'
-    + '<table><colgroup><col style="width:42%"><col></colgroup>'
-    + '<tr><th style="text-align:left;background:#d9d9d9;">접수번호</th><th style="text-align:left;background:#d9d9d9;">접수일시</th></tr>'
-    + '<tr><td style="padding:10px 8px;">이용기관 명칭</td><td>대전광역시 서구청(노인장애인과)</td></tr>'
-    + '<tr><td style="padding:10px 8px;">이용사무(이용목적)</td><td>발달재활서비스 제공인력 채용시<br>범죄사실 유무 및 결격사유 확인</td></tr>'
-    + '<tr><td style="padding:10px 8px;">공동이용 행정정보 보유ㆍ이용 기간<div style="font-size:10.5px;">(주기적으로 정보를 조회하는 경우 조회 기간·주기 명시)</div></td>'
-    +   '<td>채용심사시 1회 조회<br>(동의일로부터 채용 결격사유 확인 완료 시까지)</td></tr>'
-    + '<tr><td style="padding:10px 8px;">행정정보 공동이용을 위해 제공하는 정보</td><td>성명, 생년월일, 전화번호, 고유식별번호</td></tr>'
-    + '<tr><td style="padding:26px 8px;">공동이용 행정정보(첨부서류)</td><td>- 범죄경력 사실 조회 행정정보<br>- 결격사유 확인 행정정보</td></tr>'
-    + '</table>'
-    + '<div class="box" style="border-left:none;border-right:none;">본인은 위 사무의 처리를 위하여 「전자정부법」 제36조에 따른 행정정보의 공동이용을 통하여 이용기관의 업무처리담당자가 전자적으로 본인의 공동이용 행정정보(첨부서류)를 확인하는 것에 동의합니다.'
-    +   '<div style="font-size:11px;margin-top:2px;">※ 행정정보의 공동이용에 대하여 동의하지 아니할 경우에도 불이익은 없으며, 동의하지 아니한 경우 본인이 해당 첨부서류를 직접 제출하여야 합니다.</div>'
-    +   '<div style="margin-top:12px;">이용기관은 본인이 동의한 위 공동이용 행정정보를 확인하기 위해 「전자정부법 시행령」 제90조에 따라 주민등록번호, 여권번호, 운전면허의 면허번호 또는 외국인등록번호가 포함된 행정정보를 처리할 수 있습니다. 이용기관이 요청하는 경우 기재하여 주십시오.</div>'
-    +   '<div style="margin-top:6px;">(필요시 기재) &nbsp;[ &nbsp;]주민등록번호(' + sp(28) + ') &nbsp;[ &nbsp;]여권번호(' + sp(28) + ')<br>'
-    +   sp(24) + '[ &nbsp;]운전면허의 면허번호(' + sp(20) + ') &nbsp;[ &nbsp;]외국인등록번호(' + sp(20) + ')</div>'
-    +   '<div class="hsp"></div>'
-    +   '<div style="text-align:right;margin-top:16px;">년' + sp(10) + '월' + sp(10) + '일</div>'
-    +   sig('대상자(본인)', [['성' + sp(4) + '명', '(서명 또는 인)'], ['생년월일'], ['전화번호']])
-    +   '<div style="font-size:11px;margin-top:12px;">※ 14세 미만 아동인 경우 법정대리인의 동의가 필요합니다.(법정대리인의 동의가 필요 없는 경우에는 생략이 가능합니다.)</div>'
-    +   sig('법정대리인', [['성' + sp(4) + '명', '(서명 또는 인)'], ['전화번호']])
-    +   '<div style="font-size:15px;font-weight:700;margin-top:10px;">대전광역시 서구청장 <span style="font-size:12px;font-weight:normal;">귀하</span></div>'
-    + '</div></div>';
-}
+function docHire() { return nlHireDoc(); }   // 서식 글은 nl-hire-doc.js 한 곳 (2027-01-02)
 // 사회서비스 제공자 등록사항 변경신청서 (2026-11-17 은정님) — 사회서비스이용권법 시행규칙 [별지 제4호서식]
 //   기관 칸은 미리 채움 · 점선 칸은 모두 고칠 수 있음 · 「변경신청 내용」 다섯 줄
 //   서버에 저장하지 않음 — 이 화면을 닫기 전까지만 CHG 에 남김 · 주민등록번호는 늘 빈칸(인쇄 뒤 손으로)
@@ -941,10 +912,10 @@ async function openDoc(kind) {
   if (kind === 'refer') { $('dvTabs').style.display = 'none'; $('dvSave').style.display = 'none'; await openRefer(); $('docView').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
   if (kind === 'hire') {
     $('dvTitle').textContent = '신규인력등록 — 입사 전 개인정보동의서 (행정정보 공동이용 사전동의서)';
-    $('dvHint').textContent = '채용하는 선생님께 인쇄해 드리고 직접 적어 서명받습니다 · 주민등록번호 등 고유식별번호 칸은 늘 빈칸';
+    $('dvHint').textContent = (nlIs('boss', ME) ? '핸드폰 링크로 받거나, 아래 빈 서식을 인쇄해 직접 받습니다' : '채용하는 선생님께 인쇄해 드리고 직접 적어 서명받습니다');
     HIRE_TAB = 'consent';
-    $('dvBody').innerHTML = hireTabs() + docHire();
-    hireBind(); placeTools();
+    $('dvBody').innerHTML = hireTabs() + hlBox() + docHire();
+    hireBind(); placeTools(); hlLoad();
   } else {
     const y = new Date(Date.now() + 9 * 3600e3).getUTCFullYear();
     ORG_KEY = y + ':19호';
@@ -1184,6 +1155,54 @@ function drawCardLists() {
   put('org', [...document.querySelectorAll('#dvTabs button')].map(b => b.textContent));
 }
 drawCardLists();
+// 입사 전 동의서 핸드폰으로 받기 (2027-01-02 은정님) — 대표만
+//   링크(7일 · 한 사람에 하나) → hire-sign.html 에서 작성 · 서명 → 여기서 PDF · 적은 내용은 암호로 · 제출 30일 뒤 저절로 지움 (nl_hire_*)
+let HL = [];
+function hlBox() { return nlIs('boss', ME) ? '<div class="gmlist gmctl no-print" id="hlBox" style="padding:0;background:#fff;"><div class="gl-h">핸드폰으로 동의서 받기<span>원장님만 보입니다 · 제출 30일 뒤 저절로 지워집니다</span></div>'
+  + '<div class="r" style="padding:10px 12px;margin:0;"><input type="text" id="hlName" maxlength="30" placeholder="입사할 선생님 이름" style="width:180px;"><button type="button" id="hlNew" class="hlb">링크 만들고 문구 복사</button><span id="hlMsg" style="color:#7E5530;font-size:12.5px;"></span></div>'
+  + '<div id="hlText" style="display:none;padding:0 12px 10px;"><textarea readonly rows="7" style="width:100%;box-sizing:border-box;font-size:13px;line-height:1.6;border:1px solid #ECE8E3;border-radius:8px;padding:8px;background:#FBF5EE;"></textarea></div><div id="hlRows"><div class="gl-e">불러오는 중…</div></div></div>' : ''; }
+const hlEsc = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const hlDay = x => { const d = new Date(String(x).length === 10 ? x + 'T00:00:00+09:00' : x); return d.toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric' }); };
+const hlTime = x => new Date(x).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+function hlSay(t, bad) { const m = $('hlMsg'); if (m) { m.textContent = t; m.style.color = bad ? '#c62828' : '#2e7d32'; } }
+function hlLetter(r) { return '안녕하세요, ' + r.name + ' 선생님. 자라는나무 아동발달센터입니다.\n입사 전 서구청에 내는 「행정정보 공동이용 사전동의서」입니다.\n아래 주소를 눌러 작성하고 서명해 주세요.\n\nhttps://jet73kyj.github.io/namu-link/hire-sign.html?k=' + r.link_key + '\n\n' + hlDay(r.expires_on) + '까지 열립니다. 선생님 한 분만 쓰는 주소이니 다른 분께 보내지 말아 주세요.'; }
+async function hlCopy(r) {
+  const t = hlLetter(r), b = $('hlText'), a = b.querySelector('textarea'); b.style.display = ''; a.value = t;
+  try { await navigator.clipboard.writeText(t); hlSay('✓ ' + r.name + ' 선생님께 보낼 문구를 복사했습니다 — 카톡에 붙여 넣으세요'); }
+  catch (e) { a.focus(); a.select(); hlSay('아래 글을 복사해 카톡에 붙여 넣으세요'); }
+}
+async function hlLoad() {
+  if (!$('hlBox')) return;
+  $('hlNew').onclick = hlNew; $('hlName').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) hlNew(); };
+  const { data, error } = await sb.rpc('nl_hire_list'); const box = $('hlRows'); if (!box) return;
+  if (error) { box.innerHTML = '<div class="gl-e" style="color:#c62828;">목록을 읽지 못했습니다 — ' + hlEsc(error.message) + '</div>'; return; }
+  HL = data || [];
+  const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), B = (a, id, t, x) => '<button type="button" class="' + (x ? 'gl-x' : 'hlb') + '" data-hl="' + a + '" data-id="' + id + '">' + t + '</button>';
+  box.innerHTML = HL.length ? HL.map(r => { const st = r.used_at ? ['제출함', '#2e7d32'] : r.expires_on < today ? ['기한 지남', '#999'] : ['기다리는 중', '#B07A4A'];
+    return '<div class="gl-r" style="cursor:default;flex-wrap:wrap;"><span class="gl-t"><b>' + hlEsc(r.name) + '</b> <span style="color:' + st[1] + ';">' + st[0] + '</span> <span style="color:#888;font-size:12px;">'
+      + (r.used_at ? hlTime(r.used_at) + ' 제출 · ' + hlDay(r.gone_on) + '에 지워짐' + (r.got_at ? ' · 내려받음' : '') : hlDay(r.expires_on) + '까지') + '</span></span>'
+      + (r.used_at ? B('pdf', r.id, 'PDF 내려받기') : r.expires_on < today ? '' : B('copy', r.id, '문구 복사')) + B('del', r.id, r.used_at ? '지우기' : '링크 지우기', true) + '</div>'; }).join('') : '<div class="gl-e">아직 만든 링크가 없습니다</div>';
+  box.querySelectorAll('[data-hl]').forEach(b => b.onclick = () => hlAct(b, HL.find(r => String(r.id) === b.dataset.id)));
+}
+async function hlNew() {
+  const n = $('hlName').value.trim(), b = $('hlNew'); if (!n) { hlSay('이름을 적어 주세요', true); $('hlName').focus(); return; }
+  if (b.disabled) return; b.disabled = true;
+  try { const { data, error } = await sb.rpc('nl_hire_new', { p_name: n }); if (error) throw error;
+    $('hlName').value = ''; await hlCopy({ name: data.name, link_key: data.key, expires_on: data.until }); await hlLoad(); }
+  catch (e) { hlSay('만들지 못했습니다 — ' + e.message, true); } finally { b.disabled = false; }
+}
+async function hlAct(b, r) {
+  if (!r || b.disabled) return;
+  if (b.dataset.hl === 'copy') { await hlCopy(r); return; }
+  if (b.dataset.hl === 'del' && !confirm(r.name + ' 선생님 ' + (r.used_at ? '동의서를 지웁니다.\n주민등록번호 · 서명까지 모두 지워지고 되살릴 수 없습니다.\nPDF를 내려받으셨나요?' : '링크를 지웁니다. 보낸 주소는 더 열리지 않습니다.'))) return;
+  const t = b.textContent; b.disabled = true; b.textContent = '하는 중…';
+  try {
+    if (b.dataset.hl === 'del') { const { data, error } = await sb.rpc('nl_hire_del', { p_id: r.id }); if (error) throw error; if (!data) throw new Error('이미 없습니다'); hlSay('✓ 지웠습니다'); }
+    else { const { data, error } = await sb.rpc('nl_hire_get', { p_id: r.id }); if (error) throw error;
+      const P = await nlHirePdf(data); P.save('행정정보 공동이용 사전동의서_' + String(data.name).replace(/[^0-9A-Za-z가-힣 ]/g, '') + '.pdf'); hlSay('✓ PDF를 내려받았습니다'); }
+    await hlLoad();
+  } catch (e) { hlSay('하지 못했습니다 — ' + e.message, true); b.disabled = false; b.textContent = t; }
+}
 function hireTabs() {
   return '<div class="gmtabs">' + HIRE_TABS
     .map(([k, l]) => '<button type="button" data-htab="' + k + '"' + (HIRE_TAB === k ? ' class="on"' : '') + '>' + l + '</button>').join('') + '</div>';
@@ -1198,8 +1217,8 @@ function hireBind() {
     if (HIRE_TAB === 'consent') {
       DOC_KIND = 'hire'; GM_MODE = 'refer'; GM_DIRTY = false;
       $('dvTitle').textContent = '신규인력등록 — 입사 전 개인정보동의서 (행정정보 공동이용 사전동의서)';
-      $('dvHint').textContent = '채용하는 선생님께 인쇄해 드리고 직접 적어 서명받습니다 · 주민등록번호 등 고유식별번호 칸은 늘 빈칸';
-      $('dvBody').innerHTML = hireTabs() + docHire(); hireBind(); placeTools();
+      $('dvHint').textContent = (nlIs('boss', ME) ? '핸드폰 링크로 받거나, 아래 빈 서식을 인쇄해 직접 받습니다' : '채용하는 선생님께 인쇄해 드리고 직접 적어 서명받습니다');
+      $('dvBody').innerHTML = hireTabs() + hlBox() + docHire(); hireBind(); placeTools(); hlLoad();
     } else if (HIRE_TAB === 'change') {
       DOC_KIND = 'hire'; GM_MODE = 'refer'; GM_DIRTY = false;
       $('dvTitle').textContent = '신규인력등록 — 사회서비스 제공자 등록사항 변경신청서 [별지 제4호서식]';

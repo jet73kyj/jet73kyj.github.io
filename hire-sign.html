@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta property="og:title" content="입사 전 동의서 작성">
+<meta property="og:description" content="자라는나무 아동발달센터 · 행정정보 공동이용 사전동의서">
+<meta property="og:image" content="https://jet73kyj.github.io/namu-link/img/nl-icon-512.png">
+<title>입사 전 동의서 · 자라는나무</title>
+<!-- 입사 전 개인정보동의서 핸드폰 작성 (2027-01-02 은정님)
+     링크 만들기 · 받은 동의서 = forms.html 신규인력등록 · 서식 글 = nl-hire-doc.js · 서버 = nl_hire_open / nl_hire_submit
+     적은 내용은 이 핸드폰에 남기지 않는다 (주민번호) -->
+<style>
+  :root { --ink:#2F2926; --ink2:#5F5E5A; --ink3:#A39C95; --line:#ECE8E3;
+          --bg:#F5F4F2; --acc:#B07A4A; --acc-bg:#F8F1E8; }
+  * { box-sizing:border-box; }
+  body { font-family:-apple-system,"Malgun Gothic",sans-serif; background:var(--bg);
+         margin:0; color:var(--ink); -webkit-font-smoothing:antialiased; }
+  .hd { background:#fff; border-bottom:1px solid var(--line); display:flex;
+        align-items:center; gap:10px; padding:10px 16px; }
+  .hd img { height:22px; display:block; }
+  .hd b { font-size:15px; font-weight:600; }
+  .wrap { max-width:680px; margin:0 auto; padding:16px; }
+  .box { background:#fff; border:1px solid var(--line); border-radius:12px;
+         padding:16px 18px; margin-bottom:12px; }
+  h1 { font-size:18px; font-weight:600; margin:0 0 6px; }
+  .sub { font-size:13px; color:var(--ink2); line-height:1.7; }
+  .sec { font-size:14px; font-weight:600; color:var(--acc); margin:4px 0 10px;
+         padding-bottom:6px; border-bottom:2px solid #F0E4D6; }
+  .q { padding:11px 0; border-bottom:1px solid var(--line); }
+  .q:last-child { border-bottom:none; }
+  .qt { font-size:14.5px; line-height:1.6; margin-bottom:8px; }
+  .qn { color:var(--ink3); margin-right:4px; }
+  .ch { display:flex; gap:6px; }
+  .ch button { flex:1 1 0; font:inherit; font-size:14px; padding:10px 0; border-radius:8px;
+    border:1px solid var(--line); background:#fff; color:var(--ink2); cursor:pointer; }
+  .ch button.on { background:var(--acc); border-color:var(--acc); color:#fff; font-weight:500; }
+  textarea, input[type=text] { width:100%; font:inherit; font-size:15px; padding:10px 12px;
+    border:1px solid var(--line); border-radius:8px; background:#fff; color:var(--ink); }
+  textarea { resize:vertical; line-height:1.6; min-height:76px; }
+  textarea:focus, input:focus { outline:2px solid var(--acc); outline-offset:-1px; border-color:transparent; }
+  .rad { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+  .rad label { display:flex; gap:8px; align-items:center; font-size:14px; padding:10px 11px;
+    border:1px solid var(--line); border-radius:8px; cursor:pointer; background:#fff; }
+  .rad label.on { border-color:var(--acc); background:var(--acc-bg); }
+  .rad input { accent-color:var(--acc); margin:0; }
+  #etc { margin-top:8px; display:none; }
+  #kw { margin-top:8px; display:none; }
+  .send { width:100%; font:inherit; font-size:16px; font-weight:600; padding:14px; border-radius:10px;
+    border:none; background:var(--acc); color:#fff; cursor:pointer; margin-top:4px; }
+  .send:disabled { background:#C9C3BC; cursor:default; }
+  .msg { font-size:14px; line-height:1.7; margin-top:10px; white-space:pre-wrap; }
+  .err { color:#993C1D; }
+  .done { text-align:center; padding:34px 18px; }
+  .done .big { font-size:40px; margin-bottom:8px; }
+  .hint { font-size:12.5px; color:var(--ink3); line-height:1.6; margin-top:6px; }
+  @media (max-width:420px) { .rad { grid-template-columns:1fr; } }
+  .lb { font-size:14px; font-weight:600; margin:16px 0 6px; } .lb:first-child { margin-top:0; }
+  input.bad, .pad.bad { border-color:#C2553A; } .er { color:#993C1D; font-size:13px; margin-top:5px; min-height:0; }
+  input { font-size:16px !important; } input[type=tel], input[type=password] { width:100%; font:inherit; padding:10px 12px; border:1px solid var(--line); border-radius:8px; background:#fff; color:var(--ink); }
+  .rr { display:flex; align-items:center; gap:8px; } .rr input { flex:1 1 0; min-width:0; }
+  .lk { width:auto; font:inherit; font-size:13px; padding:5px 10px; border:1px solid var(--line); border-radius:8px; background:#fff; color:var(--ink2); cursor:pointer; }
+  .pad { position:relative; height:170px; border:1px solid var(--line); border-radius:10px; background:#fff; overflow:hidden; }
+  .pad canvas { position:absolute; inset:0; width:100%; height:100%; touch-action:none; } .pad span { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:var(--ink3); font-size:14px; pointer-events:none; }
+  .ag { display:flex; gap:10px; align-items:center; font-size:15px; font-weight:600; padding:12px; border:1px solid var(--line); border-radius:10px; margin-top:12px; } .ag input { width:20px; height:20px; accent-color:var(--acc); margin:0; }
+  .ag.bad { border-color:#C2553A; } .pv { overflow:hidden; border:1px solid var(--line); border-radius:8px; background:#fff; } .pv .hdoc { transform-origin:0 0; padding:10px; }
+  .two { display:flex; gap:8px; } .two button { margin:0; } .ghost { background:#fff; color:var(--ink2); border:1px solid var(--line); flex:0 0 36%; }
+</style>
+</head>
+<body>
+<div class="hd"><img src="img/nl-logo.png" alt="" onerror="this.style.display='none'"><b>자라는나무</b></div>
+<div class="wrap" id="app"><div class="box"><div class="sub">동의서를 불러오는 중입니다…</div></div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="nl-hire-doc.js?v=0102"></script>
+<script>
+const URL_ = 'https://mrezaqgfyvgdtukzkidb.supabase.co';
+const KEY_ = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1yZXphcWdmeXZnZHR1a3praWRiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE3MjMxNjEsImV4cCI6MjA5NzI5OTE2MX0.xNWlRG9XajOg4cE6SgeVne8kFiO8ZiQCatJHRymT6nc';
+// 학부모 질문지는 로그인하지 않는다 — 로그인 기록을 남기지 않음
+const sb = window.supabase.createClient(URL_, KEY_, {
+  auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
+});
+const TEL = '042-488-6011';
+const $ = i => document.getElementById(i);
+const KEY = new URLSearchParams(location.search).get('k') || '';
+const esc = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+let F = null, PAD = null, D = null, SENT = false, BUSY = false;
+function stop(t, b, big) { $('app').innerHTML = '<div class="box done">' + (big ? '<div class="big">✓</div>' : '') + '<h1>' + t + '</h1><div class="sub">' + b + '</div></div>'; }
+// 손가락 서명 칸
+function makePad(cv, onDraw) {
+  const ctx = cv.getContext('2d'); let drawing = false, used = false, last = null;
+  function size() {
+    const r = cv.getBoundingClientRect(); const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const old = used ? cv.toDataURL() : null;
+    cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.lineWidth = 2.6; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#111';
+    if (old) { const im = new Image(); im.onload = () => ctx.drawImage(im, 0, 0, r.width, r.height); im.src = old; }
+  }
+  function pos(e) { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+  cv.addEventListener('pointerdown', e => { e.preventDefault(); cv.setPointerCapture(e.pointerId); drawing = true; last = pos(e);
+    ctx.beginPath(); ctx.arc(last.x, last.y, 1.2, 0, Math.PI * 2); ctx.fillStyle = '#111'; ctx.fill(); });
+  cv.addEventListener('pointermove', e => { if (!drawing) return; e.preventDefault(); const p = pos(e);
+    ctx.beginPath(); ctx.moveTo(last.x, last.y); ctx.lineTo(p.x, p.y); ctx.stroke(); last = p;
+    if (!used) { used = true; onDraw(); } });
+  const end = () => { drawing = false; };
+  cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end); cv.addEventListener('pointerleave', end);
+  let lastW = 0;
+  function onResize() { if (!cv.isConnected) { window.removeEventListener('resize', onResize); return; }
+    const w = Math.round(cv.getBoundingClientRect().width); if (w && w !== lastW) { lastW = w; size(); } }
+  size(); lastW = Math.round(cv.getBoundingClientRect().width);
+  window.addEventListener('resize', onResize);
+  return {
+    clear() { ctx.clearRect(0, 0, cv.width, cv.height); used = false; },
+    used() { return used; },
+    png() { return cv.toDataURL('image/png'); }
+  };
+}
+
+
+// 2000년 뒤 · 외국인 번호까지 — 뒤 첫 자리로 태어난 백 년대를 정함
+function birthOf(a, b) {
+  const c = { 1:19, 2:19, 5:19, 6:19, 3:20, 4:20, 7:20, 8:20, 9:18, 0:18 }[b[0]]; if (a.length !== 6 || c == null) return '';
+  const y = c * 100 + Number(a.slice(0, 2)), m = Number(a.slice(2, 4)), d = Number(a.slice(4, 6)), x = new Date(Date.UTC(y, m - 1, d));
+  return x.getUTCMonth() === m - 1 && x.getUTCDate() === d ? y + '-' + a.slice(2, 4) + '-' + a.slice(4, 6) : '';
+}
+function telFmt(v) { const s = v.replace(/\D/g, '').slice(0, 11), h = s.startsWith('02') ? 2 : 3;
+  if (s.length <= h) return s; const r = s.slice(h), k = r.length > 7 ? 4 : 3; return s.slice(0, h) + '-' + (r.length <= k ? r : r.slice(0, k) + '-' + r.slice(k)); }
+function draw() {
+  const box = $('app');
+  const t = document.createElement('div'); t.innerHTML = nlHireDoc();
+  box.innerHTML = '<div id="st1"><div class="box"><h1>행정정보 공동이용 사전동의서</h1><div class="sub">서구청이 채용 전에 범죄경력 · 결격사유를 확인하는 데 쓰는 서식입니다. 적어 주신 내용은 센터가 서식 그대로 구청에 냅니다.</div></div>'
+    + '<div class="box"><div class="sec">1. 동의 내용</div><div class="sub" style="color:var(--ink)"><b>이용기관</b> 대전광역시 서구청(노인장애인과)<br><b>이용 목적</b> 발달재활서비스 제공인력 채용시 범죄사실 유무 및 결격사유 확인<br><b>보유 · 이용 기간</b> 채용심사시 1회 조회 (동의일로부터 채용 결격사유 확인 완료 시까지)<br><b>제공하는 정보</b> 성명, 생년월일, 전화번호, 고유식별번호<br><b>확인하는 행정정보</b> 범죄경력 사실 조회 · 결격사유 확인</div>'
+    + '<div class="sub" style="margin-top:10px">' + [...t.querySelector('.box').childNodes].slice(0, 3).map(n => n.nodeType === 3 ? esc(n.textContent) : '<div style="margin-top:8px">' + esc(n.textContent) + '</div>').join('') + '</div>'
+    + '<div class="sub" style="margin-top:10px">센터는 적어 주신 내용을 암호로 바꿔 보관하고, 제출 30일 뒤 서버에서 지웁니다.</div>'
+    + '<label class="ag" id="agB"><input type="checkbox" id="ag"> 내용을 읽었고 동의합니다</label></div>'
+    + '<div class="box"><div class="sec">2. 작성</div>'
+    + '<div class="lb">성명</div><input type="text" id="nm" maxlength="30" autocomplete="off" value="' + esc(F.name) + '"><div class="er" id="e_nm"></div>'
+    + '<div class="lb">주민등록번호 <button type="button" class="lk" id="see" style="margin-left:6px">뒷자리 보기</button></div><div class="rr"><input type="text" inputmode="numeric" id="r1" maxlength="6" autocomplete="off" placeholder="앞 6자리"><span>-</span><input type="password" inputmode="numeric" id="r2" maxlength="7" autocomplete="new-password" placeholder="뒤 7자리"></div><div class="er" id="e_rr"></div>'
+    + '<div class="lb">생년월일</div><input type="text" inputmode="numeric" id="bd" maxlength="10" autocomplete="off" placeholder="예: 1990-01-01"><div class="hint">주민등록번호를 적으면 저절로 채워집니다</div><div class="er" id="e_bd"></div>'
+    + '<div class="lb">전화번호</div><input type="tel" id="tel" maxlength="13" autocomplete="off" placeholder="010-0000-0000"><div class="er" id="e_tel"></div>'
+    + '<div class="lb">작성일</div><input type="text" inputmode="numeric" id="dt" maxlength="10" autocomplete="off" value="' + esc(F.today) + '"><div class="er" id="e_dt"></div>'
+    + '<div class="lb">서명 <button type="button" class="lk" id="clr" style="margin-left:6px">다시 쓰기</button></div><div class="pad" id="pad"><canvas id="cv"></canvas><span id="ph">여기에 손가락으로 서명해 주세요</span></div><div class="er" id="e_sg"></div></div>'
+    + '<button class="send" id="next">서식에 넣어 확인하기</button><div class="msg err" id="m1"></div></div><div id="st2" style="display:none"></div>';
+  PAD = makePad($('cv'), () => { $('ph').style.display = 'none'; $('pad').classList.remove('bad'); $('e_sg').textContent = ''; });
+  $('clr').onclick = () => { PAD.clear(); $('ph').style.display = ''; };
+  $('see').onclick = () => { const p = $('r2').type === 'password'; $('r2').type = p ? 'text' : 'password'; $('see').textContent = p ? '뒷자리 가리기' : '뒷자리 보기'; };
+  const rr = () => { ['r1', 'r2'].forEach(i => { const v = $(i).value.replace(/\D/g, ''); if (v !== $(i).value) $(i).value = v; }); ok('rr', ['r1', 'r2']);
+    const b = $('r2').value ? birthOf($('r1').value, $('r2').value) : ''; if (b) { $('bd').value = b; ok('bd', ['bd']); } };
+  $('r1').oninput = () => { rr(); if ($('r1').value.length === 6 && document.activeElement === $('r1')) $('r2').focus(); }; $('r2').oninput = rr;
+  $('tel').oninput = () => { $('tel').value = telFmt($('tel').value); ok('tel', ['tel']); };
+  ['bd', 'dt'].forEach(i => $(i).oninput = () => { const s = $(i).value.replace(/\D/g, '').slice(0, 8); $(i).value = s.length > 6 ? s.slice(0, 4) + '-' + s.slice(4, 6) + '-' + s.slice(6) : s.length > 4 ? s.slice(0, 4) + '-' + s.slice(4) : s; ok(i, [i]); });
+  $('nm').oninput = () => ok('nm', ['nm']); $('ag').onchange = () => $('agB').classList.remove('bad');
+  $('next').onclick = next;
+}
+function ok(e, ids) { $('m1').textContent = ''; $('e_' + e).textContent = ''; ids.forEach(i => $(i).classList.remove('bad')); }
+function isDay(s) { const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/); if (!m) return false; const d = new Date(Date.UTC(+m[1], m[2] - 1, +m[3])); return d.getUTCMonth() === m[2] - 1 && d.getUTCDate() === +m[3]; }
+function next() {
+  let first = null; const bad = (e, ids, t) => { $('e_' + e).textContent = t; ids.forEach(i => $(i).classList.add('bad')); first = first || $(ids[0]); };
+  const v = i => $(i).value.trim();
+  if (!$('ag').checked) { $('agB').classList.add('bad'); first = $('agB'); }
+  if (!v('nm')) bad('nm', ['nm'], '성명을 적어 주세요');
+  if (v('r1').length !== 6 || v('r2').length !== 7 || !birthOf(v('r1'), v('r2'))) bad('rr', ['r1', 'r2'], '주민등록번호 13자리를 확인해 주세요');
+  if (!isDay(v('bd')) || v('bd') > F.today) bad('bd', ['bd'], '생년월일을 확인해 주세요 (예: 1990-01-01)');
+  if (!/^0\d{1,2}-\d{3,4}-\d{4}$/.test(v('tel'))) bad('tel', ['tel'], '전화번호를 확인해 주세요');
+  const lo = new Date(Date.parse(F.today) - 30 * 864e5).toISOString().slice(0, 10);
+  if (!isDay(v('dt')) || v('dt') > F.today || v('dt') < lo) bad('dt', ['dt'], '작성일은 오늘이나 지난 30일 안의 날짜로 적어 주세요');
+  if (!PAD.used()) bad('sg', ['pad'], '서명해 주세요');
+  if (first) { first.scrollIntoView({ behavior: 'smooth', block: 'center' }); $('m1').textContent = '빨간 곳을 확인해 주세요'; return; }
+  $('m1').textContent = '';
+  D = { agree: 'Y', name: v('nm'), rrn: v('r1') + '-' + v('r2'), birth: v('bd'), tel: v('tel'), date: v('dt'), sign: trim($('cv')) };
+  nlHireCss();
+  $('st1').style.display = 'none'; const s = $('st2'); s.style.display = '';
+  s.innerHTML = '<div class="box"><h1>이렇게 제출됩니다</h1><div class="sub">성명 · 번호 · 날짜 · 서명이 맞는지 봐 주세요. 두 손가락으로 벌리면 크게 보입니다.</div></div><div class="pv" id="pv">' + nlHireDoc(D) + '</div><div style="height:12px"></div><div class="two"><button class="send ghost" id="back">고치기</button><button class="send" id="go">제출하기</button></div><div class="msg err" id="m2"></div>';
+  const fit = () => { const p = $('pv'); if (!p) return; const h = p.firstElementChild, k = p.clientWidth / 703; h.style.transform = 'scale(' + k + ')'; p.style.height = Math.ceil(h.offsetHeight * k) + 'px'; }; fit(); window.onresize = fit;
+  $('back').onclick = () => { s.style.display = 'none'; s.innerHTML = ''; $('st1').style.display = ''; D = null; window.scrollTo(0, 0); };
+  $('go').onclick = send; window.scrollTo(0, 0);
+}
+// 서명 둘레 빈 곳을 잘라 서식 자리에 크게 들어가게
+function trim(cv) {
+  const w = cv.width, h = cv.height, p = cv.getContext('2d').getImageData(0, 0, w, h).data; let a = w, b = h, c = 0, d = 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (p[(y * w + x) * 4 + 3] > 20) { if (x < a) a = x; if (x > c) c = x; if (y < b) b = y; if (y > d) d = y; }
+  const W = Math.max(1, c - a + 1), H = Math.max(1, d - b + 1), k = Math.min(1, 600 / W), o = document.createElement('canvas'); o.width = Math.ceil(W * k); o.height = Math.ceil(H * k);
+  o.getContext('2d').drawImage(cv, a, b, W, H, 0, 0, o.width, o.height); return o.toDataURL('image/png');
+}
+async function send() {
+  if (BUSY) return; BUSY = true; $('go').disabled = $('back').disabled = true; $('go').textContent = '제출하는 중…'; $('m2').textContent = '';
+  try {
+    const { data, error } = await sb.rpc('nl_hire_submit', { p_key: KEY, p_data: D });
+    if (error) throw error; if (!data || !data.ok) throw new Error((data && data.msg) || '제출하지 못했습니다');
+    SENT = true; D = null; stop('제출되었습니다', '작성해 주셔서 감사합니다.<br>이 화면은 닫으셔도 됩니다.<br><br>자라는나무 ' + TEL, true); window.scrollTo(0, 0);
+  } catch (e) { $('m2').textContent = '제출하지 못했습니다. 잠시 뒤 다시 눌러 주세요.\n(' + e.message + ')'; $('go').disabled = $('back').disabled = false; $('go').textContent = '제출하기'; }
+  finally { BUSY = false; }
+}
+window.addEventListener('beforeunload', e => { if (SENT || !F || !($('r1') && ($('r1').value || $('tel').value || PAD.used()))) return; e.preventDefault(); e.returnValue = ''; });
+(async () => {
+  const no = () => stop('링크가 맞지 않습니다', '받으신 카톡의 주소를 다시 눌러 주세요.<br>문의 ' + TEL);
+  if (!/^[0-9a-f-]{36}$/i.test(KEY)) return no();
+  try {
+    const { data, error } = await sb.rpc('nl_hire_open', { p_key: KEY }); if (error) throw error;
+    const st = data && data.state;
+    if (st === '제출함') return stop('이미 제출하셨습니다', '고칠 것이 있으면 센터로 연락해 주세요.<br>' + TEL);
+    if (st === '기한지남') return stop('기한이 지난 링크입니다', '센터로 연락해 주시면 새 링크를 보내 드리겠습니다.<br>' + TEL);
+    if (st !== '열림') return no();
+    F = data; draw();
+  } catch (e) { stop('동의서를 불러오지 못했습니다', '잠시 뒤 다시 열어 주세요.<br>문의 ' + TEL); }
+})();
+</script>
+</body>
+</html>
