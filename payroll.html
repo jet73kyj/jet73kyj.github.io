@@ -858,8 +858,8 @@ function offKind(id){
 function offHasWork(id){
   const me = x => Number(x.therapist_id) === Number(id);
   return SESS.some(s => me(s) && (s.status === '완료' || s.status === '보강'))
-    || DEADMK.some(me) || EXTRA.some(me) || TRIALS.some(me) || EVALS.some(me)
-    || LEFTEV.some(x => Number(x.th) === Number(id));
+    || DEADMK.some(me) || EXTRA.some(me) || TRIALS.some(me) || EVALS.some(me);
+  // 아직 「예정」인 평가 · 체험은 지급할 것이 아니므로 내역을 펼치지 않고 안내 상자에 한 줄로 알린다
 }
 // 앞에 보던 선생님 내역이 남지 않게 내역서를 통째로 비운다
 function clearDoc(){
@@ -873,6 +873,9 @@ function drawOff(k){
   b.innerHTML = '<div class="t">' + (k === 'pre' ? '계약 전으로 수수료 내역이 없음' : '퇴사하여 수수료 내역이 없음') + '</div>'
     + '<div class="d">' + esc(t.name) + ' 선생님 · ' + mon.slice(0, 4) + '년 ' + monNo(mon) + '월 · '
     + (k === 'pre' ? '입사일 ' + ymd(t.hired_on) : '퇴사일 ' + ymd(t.left_on)) + '</div>'
+    + (() => { const l = LEFTEV.filter(x => Number(x.th) === Number(thId)); return l.length
+        ? '<div class="d" style="color:#993C1D;">날이 지났는데 아직 「예정」인 것 — ' + l.map(x => x.cid + '번 ' + esc(KIDS[x.cid] || '') + ' ' + Number(String(x.d).slice(5, 7)) + '월 ' + Number(String(x.d).slice(8, 10)) + '일 ' + x.k).join(' · ')
+          + '<br>신규 아동 관리에서 담당 선생님 · 완료 · 취소를 확인해 주세요.</div>' : ''; })()
     + (k === 'left' ? '<button type="button" id="offMore">줄 돈이 남아 있으면 — 번외 · 미지급분 넣기</button>' : '');
   b.style.display = '';
   if ($('offMore')) $('offMore').onclick = () => { OFF_SHOW = thId + '|' + mon; calc(); };
