@@ -1375,7 +1375,7 @@ function pfFill(from, r){
   PF_AUTO = { pf50: !r || !r.fee_50 || r.fee_50 === Math.round(r.fee_40 * 1.25), pf60: !r || !r.fee_60 || r.fee_60 === Math.round(r.fee_40 * 1.5) };
   pfKind();
 }
-let PF_AUTO = { pf50: true, pf60: true };
+let PF_AUTO = { pf50: true, pf60: true }, PF_TH = 0;
 function pfKind(){ const e = $('pfKind'); if (e) e.textContent = pfRowsOf().some(x => x.from_month === $('pf_from').value) ? '고치기' : '새 줄'; }
 function drawPfRows(){
   const rs = pfRowsOf(), now = (rs.filter(x => x.from_month <= pfThis()).pop() || {}).id;
@@ -1406,6 +1406,9 @@ function drawPfRows(){
 function drawPfBox(){
   if (!$('pfBox')) return;
   if (PF_SAVING) return;
+  // 맨 윗줄에 적던 금액은 지우지 않는다 — 달을 바꾸거나 지급 모음을 열어도 (2027-01-02 · 말없이 사라지던 구멍)
+  if (PF_DIRTY) { if (PF_TH === thId) drawPfRows(); return; }
+  PF_TH = thId;
   // 표 — 맨 윗줄 적는 칸 · 아래는 지금까지의 단가 (2027-01-02 은정님 — 재계약 때 센터 비용 · 발추 비용을 직접)
   const from = pfThis() > mon ? pfThis() : mon;   // 지난달을 보고 있어도 이번 달부터 (지난 납부가 바뀌지 않게)
   const r = pfRowsOf().filter(x => x.from_month <= from).pop() || null;
@@ -1445,7 +1448,7 @@ $('pfSave').onclick = async () => {
     if (res.error) throw res.error;
     if (!res.data || !res.data.length) throw new Error('저장되지 않았습니다 (권한).');
     await loadPfees();
-    PF_SAVING = false; drawPfBox();
+    PF_SAVING = false; PF_DIRTY = false; drawPfBox();
     pfMsg('✅ 저장했습니다. ' + from + '부터 적용됩니다.', true);
   } catch (e) {
     PF_SAVING = false; setPfBtn('dirty');
@@ -2010,7 +2013,11 @@ $('mon').onchange = async () => { mon = $('mon').value;
   try { localStorage.setItem('nl_payroll_mon', mon); } catch(e) {}
   await loadMonth(); await loadUnconf(); await loadPub(); calc();
   if (wasSum) buildSum(); };
-$('th').onchange  = () => { document.body.classList.remove('summode'); $('sumBox').style.display = 'none';
+$('th').onchange  = () => {
+  // 학부모 청구 단가를 적다가 다른 선생님으로 넘어가면 묻는다 (2027-01-02)
+  if (PF_DIRTY && !confirm('학부모 청구 단가 맨 윗줄에 적은 금액이 아직 저장되지 않았습니다.\n버리고 다른 선생님으로 넘어갈까요?')) { $('th').value = String(thId); return; }
+  PF_DIRTY = false;
+  document.body.classList.remove('summode'); $('sumBox').style.display = 'none';
   thId = Number($('th').value); try { sessionStorage.setItem('nl_pay_th', String(thId)); } catch (e) {}
   // 열려 있던 고치기 창을 닫는다 — 앞 선생님 값이 든 칸에 저장하는 것을 막음 (2026-12-31)
   if ($('ctEdit') && $('ctEdit').style.display !== 'none') { $('ctEdit').style.display = 'none'; $('ctCard').style.display = ''; }

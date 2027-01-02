@@ -1613,7 +1613,7 @@ function gmClaimCheck(d) {
   for (let n = 0; n < gmClaimN(d); n++) {
     const p = 'c' + n + '_', nm = String(d[p + 'name'] || '').trim(), mon = String(d[p + 'mon'] || '').trim();
     const r = mon ? gmClaimDay(mon, d.date) : null;
-    if (r) { d[p + 'day'] = r.iso; d[p + 'ym'] = r.iso.slice(0, 7); } else if (!mon) { d[p + 'day'] = ''; d[p + 'ym'] = ''; }   // 종이에 보이는 날이 기준
+    if (r) { d[p + 'day'] = r.iso; d[p + 'ym'] = r.iso.slice(0, 7); } else { d[p + 'day'] = ''; d[p + 'ym'] = ''; }   // 못 읽는 글이면 옛 날짜를 남기지 않음 (종이와 다른 날이 숨어 저장되던 구멍)   // 종이에 보이는 날이 기준
     if (!nm && !mon) { d[p + 'cid'] = ''; continue; }
     if (!nm) bad.push((n + 1) + '번 줄 — 성명을 적어 주세요');
     else if (!d[p + 'cid']) bad.push((n + 1) + '번 줄 — 「' + nm + '」 아동을 찾지 못했습니다. 성명 칸에 이름이나 번호를 다시 적어 주세요');
@@ -2160,7 +2160,7 @@ function gmKeep() {
 window.addEventListener('pagehide', gmKeep);
 async function gmRestore() {
   let o = null; try { o = JSON.parse(sessionStorage.getItem('nl_fm_last') || 'null'); } catch (e) {}
-  if (!o || !CAN_EDIT || o.who !== ME.id || !GM_KINDS.includes(o.kind)) return;
+  if (!o || !CAN_EDIT || o.who !== ME.id || !GM_KINDS.includes(o.kind)) { try { sessionStorage.removeItem('nl_fm_last'); } catch (e) {} return; }   // 다른 사람이 적던 글은 지움
   GM_BACK = true;
   try {
     let g = null;
