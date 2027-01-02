@@ -371,6 +371,7 @@
       <label>계약 형태<select id="ct_type"><option value="">— 고르기 —</option>
         <option>프리랜서</option><option>근로+프리랜서</option><option>근로기본회기+수당</option></select></label>
       <label>발달 제공인력번호<input id="ct_prov" type="text" maxlength="40"></label>
+      <label title="치료사 단가표 「적용 기간」에 보이는 달입니다. 비우면 학부모 청구 단가의 적용 시작 달이 보입니다. 청구 셈에는 쓰지 않습니다.">단가표 적용 기간<input id="ct_since" type="month"></label>
       <label>주민번호<input id="ct_rrn" type="text" placeholder="000000-0000000" maxlength="14" autocomplete="off"></label>
       <label>은행<input id="ct_bank" type="text" maxlength="30"></label>
       <label>계좌번호<input id="ct_acc" type="text" placeholder="숫자와 - 만" maxlength="30" autocomplete="off"></label>
@@ -2516,7 +2517,7 @@ async function loadCard(){
     const [a, b, c, d, e, f] = await Promise.all([
       sb.from('nl_therapists').select('id, name, phone, hired_on, left_on, login_id, login_email, gender').eq('id', who).maybeSingle(),
       sb.from('nl_th_private').select('rrn_has, bank, account_no').eq('therapist_id', who).maybeSingle(),
-      sb.from('nl_th_contract').select('contract_type, provider_no, memo').eq('therapist_id', who).maybeSingle(),
+      sb.from('nl_th_contract').select('contract_type, provider_no, memo, fee_since').eq('therapist_id', who).maybeSingle(),
       sb.from('nl_th_licenses').select('id, lic_name, lic_no').eq('therapist_id', who).order('id'),
       sb.from('nl_th_areas').select('therapy_type_id').eq('therapist_id', who),
       sb.from('nl_therapist_days').select('weekday, works, first_hm, last_hm').eq('therapist_id', who)
@@ -2552,7 +2553,7 @@ function drawCard(){
     + (t.left_on ? '<div class="ctl ctleft">퇴사일 <b>' + esc(t.left_on) + '</b> · ' + esc(leftNote(t.left_on)) + '</div>' : '')
     + '<div class="ctl">입사일 <b>' + esc(t.hired_on || '—') + '</b> · 성별 ' + esc(t.gender || '—') + ' · 연락처 ' + esc(maskTel(t.phone) || '—')
       + ' · 계정 아이디 ' + esc(t.login_id || t.login_email || '—') + '</div>'
-    + '<div class="ctl">발달 제공인력번호 ' + esc(ct.provider_no || '—') + ' · 치료 영역 '
+    + '<div class="ctl">발달 제공인력번호 ' + esc(ct.provider_no || '—') + ' · 단가표 적용 기간 ' + esc(ct.fee_since || '—') + ' · 치료 영역 '
       + esc(CT.areas.map(tn).join(' · ') || '—') + ' · 계약 형태 <b>' + esc(ct.contract_type || '—') + '</b></div>'
     + '<div class="ctl">주민번호 <span id="ctRrn">' + (pv.rrn_has ? '******-*******' : '—') + '</span>'
       + (pv.rrn_has ? ' <button type="button" class="ctsm" data-show="rrn">보기</button>' : '')
@@ -2710,7 +2711,7 @@ function openCardEdit(){
   $('ct_hired').value = t.hired_on || ''; $('ct_left').value = t.left_on || ''; $('ct_phone').value = t.phone || '';
   $('ct_gender').value = t.gender || '';   // 성별 — 치료지원 시간표 「치료사 정보」에 들어감 (2026-10-09)
   $('ct_login').value = t.login_id || t.login_email || '';
-  $('ct_type').value = ct.contract_type || ''; $('ct_prov').value = ct.provider_no || '';
+  $('ct_type').value = ct.contract_type || ''; $('ct_prov').value = ct.provider_no || ''; $('ct_since').value = ct.fee_since || '';   // 단가표 표시용 (2027-01-02)
   loadRrnEdit(CT); $('ct_bank').value = pv.bank || ''; $('ct_acc').value = pv.account_no || '';
   $('ct_memo').value = ct.memo || '';
   $('ct_areas').innerHTML = TTYPES.map(x => '<label class="ctchk"><input type="checkbox" value="' + x.id + '"'
@@ -2768,7 +2769,7 @@ async function saveCard(){
       if (rr.error) throw rr.error;
       RRN0 = rrn;
     }
-    const r3 = await sb.from('nl_th_contract').upsert({ therapist_id: thId, contract_type: v('ct_type') || null, provider_no: v('ct_prov') || null,
+    const r3 = await sb.from('nl_th_contract').upsert({ therapist_id: thId, contract_type: v('ct_type') || null, provider_no: v('ct_prov') || null, fee_since: v('ct_since') || null,
       memo: v('ct_memo') || null, updated_at: new Date().toISOString() }, { onConflict: 'therapist_id' }).select('therapist_id');
     if (r3.error) throw r3.error;
     // 면허 · 영역 — 지우고 넣기 (실패하면 옛 줄을 되살림)

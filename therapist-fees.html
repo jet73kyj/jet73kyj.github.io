@@ -42,7 +42,7 @@
 </div>
 <div class="wrap">
   <p class="note">학부모께 안내하는 치료사별 수업료입니다 (1회 기준 · 지금 적용 중인 금액). 고치기는 정산 화면 「학부모 수업료」에서 합니다.<br>
-  「적용 기간」은 이 금액이 처음 적용된 달입니다. 다음 달부터 바뀌는 금액이 있으면 「예정」 줄로 함께 보입니다.</p>
+  「제공인력 번호」와 「적용 기간」은 위탁계약서에 적은 값입니다 (적용 기간을 비워 두면 단가의 적용 시작 달). 다음 달부터 바뀌는 금액이 있으면 「예정」 줄로 함께 보입니다.</p>
   <div id="body"><div class="load">불러오는 중…</div></div>
 </div>
 
@@ -78,6 +78,9 @@ function monTxt(m) { return m ? m.slice(0, 4) + '년 ' + Number(m.slice(5, 7)) +
 //   지금 적용 중 = 이번 달 이전 가장 늦은 적용 기간 줄 · 그 뒤에 바뀌는 줄이 있으면 「예정」
 async function load() {
   const cs = await sb.rpc('nl_th_contract_starts');
+  // 제공인력 번호 · 표시용 적용 기간 = 위탁계약서 (2027-01-02 은정님) · 못 읽으면 빈 칸
+  const fi = await sb.rpc('nl_th_fee_info');
+  const INFO = {}; ((fi && fi.data) || []).forEach(x => INFO[x.therapist_id] = x);
   const CSTART = {}; ((cs && cs.data) || []).forEach(x => CSTART[x.therapist_id] = String(x.started_on).slice(0, 10));
   const [fees, ths] = await Promise.all([
     sb.from('nl_therapist_fees').select('therapist_id, from_month, fee_40, fee_50, fee_60, fee_group').order('from_month'),
@@ -94,19 +97,19 @@ async function load() {
     const next = list.find(f => String(f.from_month).slice(0, 7) > td) || null;
     // 계약 시작 = 위탁계약 시작일 · 아래 명단은 입사일 기준 (2026-12-31 은정님)
     const hb = HIRE_BASED.indexOf(Number(id)) >= 0 && (TH[id] || {}).hired_on;
-    return { id, t: TH[id] || {}, cur, next, cstart: hb ? String(TH[id].hired_on).slice(0, 10) : (CSTART[id] || '') };
+    return { id, t: TH[id] || {}, cur, next, info: INFO[id] || {}, cstart: hb ? String(TH[id].hired_on).slice(0, 10) : (CSTART[id] || '') };
   }).filter(r => r.cur && r.t.active !== false && !(r.t.left_on && String(r.t.left_on).slice(0, 10) <= new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10)));   // 퇴사자 뺌 (2026-12-31 은정님)
   rows.sort((a, b) => String(a.t.name || '').localeCompare(String(b.t.name || ''), 'ko'));
   const won = v => (v == null || v === '') ? '<span class="none">—</span>' : Number(v).toLocaleString() + '원';
   $('body').innerHTML = !rows.length
     ? '<div class="load">등록된 치료사 단가가 없습니다.</div>'
-    : '<div class="card"><table><tr><th>치료사</th><th>계약 기간</th><th>적용 기간</th><th>40분</th><th>50분</th><th>60분</th><th>그룹 (1인당)</th></tr>'
+    : '<div class="card"><table><tr><th>치료사</th><th>제공인력 번호</th><th>적용 기간</th><th>40분</th><th>50분</th><th>60분</th><th>그룹 (1인당)</th></tr>'
       + rows.map(r => (r.cstart && r.cstart > todayKST())
-        ? '<tr><td class="nm">' + esc(r.t.name || ('번호 ' + r.id)) + '</td><td>' + contractTxt(r.cstart) + '</td>'
+        ? '<tr><td class="nm">' + esc(r.t.name || ('번호 ' + r.id)) + '</td><td>' + (r.info.provider_no ? esc(r.info.provider_no) : '<span class="none">—</span>') + '</td>'
           + '<td colspan="5" class="nx" style="text-align:center">계약 기간 전입니다</td></tr>'
         : '<tr><td class="nm">' + esc(r.t.name || ('번호 ' + r.id)) + '</td>'
-        + '<td>' + contractTxt(r.cstart) + '</td>'
-        + '<td>' + esc(monTxt(String(r.cur.from_month).slice(0, 7))) + '</td>'
+        + '<td>' + (r.info.provider_no ? esc(r.info.provider_no) : '<span class="none">—</span>') + '</td>'
+        + '<td>' + esc(monTxt(r.info.fee_since || String(r.cur.from_month).slice(0, 7))) + '</td>'
         + '<td>' + won(r.cur.fee_40) + '</td><td>' + won(r.cur.fee_50) + '</td><td>' + won(r.cur.fee_60) + '</td><td>' + won(r.cur.fee_group) + '</td></tr>'
         + (r.next ? '<tr><td class="nx" style="text-align:left">↳ 예정<span class="sub">' + esc(monTxt(String(r.next.from_month).slice(0, 7))) + '부터</span></td><td class="nx"></td><td class="nx"></td>'
           + '<td class="nx">' + won(r.next.fee_40) + '</td><td class="nx">' + won(r.next.fee_50) + '</td><td class="nx">' + won(r.next.fee_60) + '</td><td class="nx">' + won(r.next.fee_group) + '</td></tr>' : '')
