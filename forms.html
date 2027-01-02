@@ -86,6 +86,8 @@
                    border:1px solid #D9C3A7 !important; background:#fff !important; color:#7E5530 !important; cursor:pointer; box-shadow:none !important; }
   .ptools button.main { background:#B07A4A !important; border-color:#B07A4A !important; color:#fff !important; font-weight:700; }
   .ptools button:disabled { opacity:.6; cursor:default; }
+  .ptools .gst { align-self:center; font:700 12.5px 'Malgun Gothic',sans-serif; color:#B07A4A; white-space:nowrap; }
+  .ptools .gst.ok { color:#2E6B3E; } .ptools .gst.bad { color:#c62828; }
   .dsheet.locked .dv-del, .dsheet.locked .dv-back { display:none !important; }
   .gml.locked textarea { display:none !important; }
   .gml.locked .gpr { display:block !important; }
@@ -1625,7 +1627,13 @@ function gmClaimCheck(d) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day || '')) bad.push((n + 1) + '번 줄 — 일자(수업한 날)를 골라 주세요');
     else if (ym && day.slice(0, 7) !== ym) bad.push((n + 1) + '번 줄 — 일자가 청구월 안의 날이 아닙니다');
   }
-  if (!bad.length) return true;
+  if (!bad.length) {
+    // 아동이 하나도 없이 저장되던 것 — 한 번 묻기 (2027-01-02)
+    if (!Array.from({ length: gmClaimN(d) }, (_, n) => d['c' + n + '_cid']).some(Boolean)
+      && !confirm('청구 아동이 비어 있습니다.\n아동 없이 이대로 저장할까요?')) { GM_BAD = '청구 아동을 골라 주세요'; return false; }
+    return true;
+  }
+  GM_BAD = '「청구 아동」 칸을 확인해 주세요';
   alert('예외지급 청구 공문을 저장할 수 없습니다.\n용지 위쪽 「청구 아동」 칸에서 채워 주세요.\n\n· ' + bad.join('\n· '));
   return false;
 }
@@ -1804,7 +1812,7 @@ function gmKidOf(label) {
   const hit = GM_KIDS.filter(k => String(k.name || '').replace(/\s/g, '') === nm);
   return hit.length === 1 ? hit[0] : null;     // 같은 이름이 둘이면 번호로
 }
-function gmRender(d) { gmRender0(d); placeTools(); gmLoadList(); }
+function gmRender(d) { GM_BAD = ''; gmRender0(d); placeTools(); gmLoadList(); }
 function gmRender0(d) {
   if (GM_MODE === 'claim') {
     $('dvBody').innerHTML = gmClaimCtl(d) + gmClaimLetter(d);
@@ -2006,7 +2014,7 @@ async function gmIssue() {
   if (GM_MODE === 'claim' && !gmClaimCheck(d)) return;
   let nx = '';
   try { const r = await sb.rpc('nl_gongmun_next', { p_year: Number(d.date.slice(0, 4)) }); nx = r && r.data != null ? String(r.data).padStart(3, '0') : ''; } catch (e) {}
-  if (!confirm('이 공문을 저장할까요?\n\n번호 : 대가 ' + d.date.slice(0, 4) + ' - ' + (nx || '○○○') + '호 (' + gmDot(d.date) + ')\n\n번호와 작성일은 저장한 뒤 바꿀 수 없습니다.')) return;
+  if (!confirm('이 공문을 저장할까요?\n\n번호 : 대가 ' + d.date.slice(0, 4) + ' - ' + (nx || '○○○') + '호 (' + gmDot(d.date) + ')\n\n번호와 작성일은 저장한 뒤 바꿀 수 없습니다.')) { GM_BAD = '저장을 취소했습니다'; return; }
   if (GM_SAVING) return;
   GM_SAVING = true; placeTools();
   try {
@@ -2015,12 +2023,13 @@ async function gmIssue() {
     if (error) throw error;
     const r = data && data[0];
     if (!r) throw new Error('번호를 돌려받지 못했습니다');
-    GM = Object.assign(GM || {}, { id: r.id, year: r.year, no: r.no, data: d });
+    GM = Object.assign(GM || {}, { id: r.id, year: r.year, no: r.no, data: d }); GM_EDIT = true;   // 번호를 받은 뒤 확인에 실패해도 다시 누르면 같은 번호에 저장
+    await gmVerify(r.id, d);
     GM_DIRTY = false; GM_EDIT = false; GM_SAVING = false;
     gmRender(d);
     $('dvHint').textContent = '저장했습니다 · ' + gmNoText() + ' · 고치려면 용지 안 「수정」';
   } catch (e) {
-    GM_SAVING = false; placeTools();
+    GM_SAVING = false; GM_BAD = '다시 눌러 주세요'; placeTools();
     alert('공문을 저장하지 못했습니다.\n' + (e.message || e));
   }
 }
@@ -2035,10 +2044,11 @@ async function gmUpdate() {
       .eq('id', GM.id).select('id');
     if (error) throw error;
     if (!data || !data.length) throw new Error('저장된 줄을 돌려받지 못했습니다');
+    await gmVerify(GM.id, d);
     GM.data = d; GM_DIRTY = false; GM_EDIT = false; GM_SAVING = false;
     gmRender(d);
     $('dvHint').textContent = '저장했습니다 · ' + gmNoText();
-  } catch (e) { GM_SAVING = false; placeTools(); alert('저장하지 못했습니다.\n' + (e.message || e)); }
+  } catch (e) { GM_SAVING = false; GM_BAD = '다시 눌러 주세요'; placeTools(); alert('저장하지 못했습니다.\n' + (e.message || e)); }
 }
 async function gmSaveBase() {
   const d = gmRead();
@@ -2138,6 +2148,55 @@ async function gmLoadList() {
 //   19호 · 제공기관 정보 — 저장하면 잠기고 「수정」 「인쇄」 → 고칠 때 「저장」 (「취소」는 저장한 것이 있을 때만)
 //   15호 동의서 — 「인쇄」 만
 let GM_EDIT = false, GM_SAVING = false;
+// 저장 상태 글 — 용지 안 「저장」 단추 왼쪽 (2027-01-02 · 저장됐는지 안 됐는지 늘 보이게)
+let GM_BAD = '';
+function gmSt() {
+  if (!GM_KINDS.includes(DOC_KIND)) return;
+  const has = !!(GM && GM.no);
+  const [c, t] = GM_SAVING ? ['', ''] : GM_BAD ? [' bad', '✕ 저장 안 됨 — ' + GM_BAD] : GM_DIRTY ? ['', '저장 전'] : has ? [' ok', '✓ 저장됨'] : ['', ''];
+  document.querySelectorAll('#dvBody .gst').forEach(e => { e.className = 'gst' + c; e.textContent = t; });
+}
+['input', 'change', 'click'].forEach(ev => $('dvBody').addEventListener(ev, e => { if (ev !== 'click') GM_BAD = ''; setTimeout(gmSt, 0); }));
+// 저장한 뒤 서버에서 다시 읽어 적은 글과 견줌 (2027-01-02)
+async function gmVerify(id, d) {
+  const { data, error } = await sb.from('nl_gongmun').select('id, data').eq('id', id).limit(1);
+  if (error) throw new Error('저장한 뒤 서버에서 다시 읽지 못했습니다 — ' + error.message);
+  const s = data && data[0] && data[0].data;
+  if (!s || Object.keys(d).some(k => typeof d[k] === 'string' && d[k] !== s[k])) throw new Error('서버에 남은 내용이 화면과 다릅니다. 화면을 닫지 말고 다시 「저장」을 눌러 주세요');
+}
+// 새로고침해도 보던 공문 그대로 (2027-01-02 은정님 「저장했는데 새로고침하니 내용 없음」)
+//   이 탭에서만 기억 · 저장 전이면 적던 글까지 · 저장한 공문은 서버 글을 다시 읽음 · 닫으면 잊음
+let GM_BACK = false;
+function gmKeep() {
+  if (GM_BACK || !ME) return;
+  try {
+    if (!GM_KINDS.includes(DOC_KIND) || !$('gmLetter')) { sessionStorage.removeItem('nl_fm_last'); return; }
+    sessionStorage.setItem('nl_fm_last', JSON.stringify({ who: ME.id, kind: DOC_KIND, sub: GM_SUB, tab: GM_TAB, id: GM && GM.no ? GM.id : null,
+      gm: GM, edit: GM_EDIT, d: GM_DIRTY ? gmRead() : null }));
+  } catch (e) {}
+}
+window.addEventListener('pagehide', gmKeep);
+async function gmRestore() {
+  let o = null; try { o = JSON.parse(sessionStorage.getItem('nl_fm_last') || 'null'); } catch (e) {}
+  if (!o || !CAN_EDIT || o.who !== ME.id || !GM_KINDS.includes(o.kind)) return;
+  GM_BACK = true;
+  try {
+    let g = null;
+    if (o.id) {
+      const { data, error } = await sb.from('nl_gongmun').select('id, year, no, issued_on, data').eq('id', o.id).limit(1);
+      if (error) throw error;
+      g = data && data[0]; if (!g) return;     // 그사이 지운 공문
+    }
+    if (o.tab) GM_TAB = o.tab;
+    if (o.kind === 'staffgm') { await openDoc('hire'); await openStaffLetter(false, o.sub); } else await openDoc(o.kind === 'claimgm' ? 'claim' : 'refer');
+    if (!g && !o.d) return;
+    GM = Object.assign({}, o.gm || {}, g ? { id: g.id, year: g.year, no: g.no, data: Object.assign({}, g.data, { date: String(g.issued_on).slice(0, 10) }) } : {});
+    GM_EDIT = !!(g && (o.edit || o.d)); GM_DIRTY = !!o.d;
+    gmRender(o.d || GM.data);
+    if (o.d) $('dvHint').textContent = '새로고침 전에 적던 내용을 되살렸습니다 · 아직 저장 전입니다';
+  } catch (e) { $('dvHint').textContent = '보던 공문을 다시 열지 못했습니다 — 아래 목록에서 눌러 주세요 (' + (e.message || e) + ')'; }
+  finally { GM_BACK = false; }
+}
 function placeTools() {
   const body = $('dvBody'); if (!body) return;
   body.querySelectorAll('.ptools').forEach(x => x.remove());
@@ -2169,15 +2228,17 @@ function placeTools() {
     sh.querySelectorAll('input[data-k]').forEach(el => { el.readOnly = !ORG_EDIT; });
   }
   if (!html) return;
+  if (GM_KINDS.includes(DOC_KIND)) html = '<span class="gst"></span>' + html;
   body.querySelectorAll('.dsheet').forEach(sh => {
     const d = document.createElement('div'); d.className = 'ptools no-print'; d.innerHTML = html; sh.prepend(d);
   });
   body.querySelectorAll('[data-pt]').forEach(b => b.onclick = () => ptool(b.dataset.pt));
+  gmSt();
 }
 async function ptool(a) {
   if (a === 'print') { printDoc(); return; }
   if (GM_KINDS.includes(DOC_KIND)) {
-    if (a === 'save') { if (GM && GM.no) await gmUpdate(); else await gmIssue(); return; }
+    if (a === 'save') { GM_BAD = ''; if (GM && GM.no) await gmUpdate(); else await gmIssue(); gmSt(); return; }
     if (a === 'edit') { GM_EDIT = true; placeTools(); gmClaimFillAll(); requestAnimationFrame(() => document.querySelectorAll('#gmLetter textarea[data-g]').forEach(el => { if (!el.offsetParent) return; el.style.height = 'auto'; el.style.height = (el.scrollHeight + 2) + 'px'; })); $('dvHint').textContent = '고친 뒤 용지 안 「저장」을 누르세요 · 번호와 작성일은 그대로입니다'; return; }
     if (a === 'cancel') { if (GM_DIRTY && !confirm('고친 내용을 버릴까요?')) return; GM_EDIT = false; GM_DIRTY = false; gmRender(GM.data); return; }
   } else if (DOC_KIND === 'org' || DOC_KIND === 'info') {
@@ -2240,6 +2301,7 @@ async function afterLogin(user) {
 
   fillYears();
   await loadList();
+  await gmRestore();
 }
 
 $('btn').onclick = async () => {
