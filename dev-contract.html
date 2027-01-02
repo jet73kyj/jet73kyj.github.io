@@ -87,7 +87,7 @@
     .container { padding:0; max-width:none; }
     .sheet { border:none; padding:0; max-width:none; margin:0; font-size:11pt; line-height:1.65; page-break-after:auto; break-after:auto; }
     /* 계약서는 글이 길어 꽉 차 보임 → 여백 넉넉하게 · 두 장에 맞춤 · 제3조부터는 조문이 두 쪽으로 갈리지 않게 · 날짜와 서명 칸은 한 덩어리로 (2027-01-02 은정님) */
-    @page con { size:A4; margin:22mm 24mm; }
+    @page con { size:A4; margin:30mm 24mm 20mm; }
     .sheet[data-sh=c] { page:con; padding:0; font-size:10.5pt; line-height:1.55; }
     .sheet[data-sh=c] .blk { line-height:1.75; margin:6px 0; }
     .sheet[data-sh=c] .art { margin:5px 0; orphans:2; widows:2; }
@@ -136,7 +136,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="nl-login.js?v=0101r"></script>
 <script src="nl-printfit.js?v=1222"></script>
-<script>NLFit.add('.sheet[data-sh=p]:not(.skip)', { mode:'tail', w:182, h:269 }); NLFit.add('.sheet[data-sh=c]:not(.skip)', { mode:'tail', w:162, h:253 });</script>   <!-- 서명 · 직인 · 로고가 다음 장으로 넘어가지 않게 (2026-12-22) -->
+<script>NLFit.add('.sheet[data-sh=p]:not(.skip)', { mode:'tail', w:182, h:269 }); NLFit.add('.sheet[data-sh=c]:not(.skip)', { mode:'tail', w:162, h:247 });</script>   <!-- 서명 · 직인 · 로고가 다음 장으로 넘어가지 않게 (2026-12-22) -->
 <script>
 const URL_ = 'https://mrezaqgfyvgdtukzkidb.supabase.co';
 const KEY_ = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1yZXphcWdmeXZnZHR1a3praWRiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE3MjMxNjEsImV4cCI6MjA5NzI5OTE2MX0.xNWlRG9XajOg4cE6SgeVne8kFiO8ZiQCatJHRymT6nc';
