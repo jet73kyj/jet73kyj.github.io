@@ -2366,7 +2366,7 @@ async function toggleSb(el) {
     .select('id, status, no_makeup, no_makeup_why, want_makeup').single();
   el.classList.remove('busy');
   if (error) {
-    alert(/보강/.test(error.message || '')
+    alert(/겹칩니다/.test(error.message || '') ? error.message : /보강/.test(error.message || '')
       ? error.message + '\n\n시간표에서 보강을 먼저 지운 뒤 다시 누르세요.'
       : '바꾸지 못했습니다.\n' + (error.message || error));
     return;
@@ -3722,6 +3722,24 @@ async function saveKid(childId, btn, only) {
   if (b !== btn) btn.classList.toggle('done', b.classList.contains('done'));   // 부른 쪽은 옛 단추로 저장됐는지 본다
   return r;
 }
+// 발추를 받기로 저장했는데 그 자리에 다른 수업이 있으면 알린다 (2027-01-02 은정님)
+//   서버(nl_x8_pay_sync_trg)가 발추를 되살리지 않고 「발추 자리 겹침」으로 둔 줄만
+async function x8ClashNotice(childId) {
+  try {
+    const { data } = await sb.from('nl_sessions').select('id, plan_date, start_time')
+      .eq('child_id', Number(childId)).eq('month_key', LOADED_MK).eq('support_type_id', 8)
+      .eq('status', '결석').eq('no_makeup_why', '발추 자리 겹침').not('no_makeup', 'is', true);
+    for (const x of (data || [])) {
+      const { data: mk } = await sb.from('nl_sessions').select('id').eq('makeup_for', x.id)
+        .not('status', 'in', '("결석","취소")').limit(1);
+      if (mk && mk.length) continue;   // 이미 새 자리를 잡음
+      const { data: w } = await sb.rpc('nl_sess_clash', { p_id: Number(x.id) });
+      if (!w) continue;
+      alert('✅ 납부는 저장했습니다.\n\n⚠️ 발추 자리에 다른 수업이 있어 발추를 시간표에 넣지 않았습니다.\n\n' + w
+        + '\n\n시간표 찾기 창에서 발추 단추의 ＋ 를 눌러 다른 날을 잡아 주세요.');
+    }
+  } catch (e) { /* 알림만 못 띄움 — 시간표 「결석 보강」 상자에는 남아 있음 */ }
+}
 async function saveKidCore(childId, btn, only) {
   const box = document.querySelector('.kid[data-child="' + childId + '"]');
   const parts = JSON.parse(box.dataset.parts || '[]');
@@ -4053,6 +4071,7 @@ async function saveKidCore(childId, btn, only) {
     if (only !== 'bank') INITL[childId] = savedLines(childId);
     calcKid(childId); sumAll(); tabCounts();
     setTimeout(() => { SAVING = false; }, 800);
+    if (rows.some(r => Number(r.support_type_id) === 8)) x8ClashNotice(childId);
   } catch (e) {
     show($('msg2'), '❌ 저장하지 못했습니다.\n' + e.message, false);
     btn.disabled = false;
