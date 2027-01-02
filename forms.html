@@ -1550,7 +1550,7 @@ function gmClaimPick(d) {
     + (String(sel) === String(k.id) ? ' selected' : '') + '>' + k.id + '번 ' + esc(k.name || '')
     + (k.birth ? ' (' + String(k.birth).slice(2, 10).replace(/-/g, '') + ')' : '') + (k.status === '치료중' ? '' : ' · ' + esc(k.status || '')) + '</option>').join('');
   let h = '<datalist id="gmclKids">' + GM_ALLKIDS.map(k => '<option value="' + k.id + ' ' + esc(k.name || '') + '">').join('') + '</datalist>'
-    + '<div class="r" style="margin-top:8px;"><b>청구 아동</b> <span style="color:#888;font-size:12px;">아동 · 청구월 · 일자(수업한 날)를 고르면 아래 표 성명 · 생년월일 · 서비스 제공일시 칸이 채워집니다 · 발달 올리기가 이 공문으로 예외결제의 달을 찾습니다</span></div>';
+    + '<div class="r" style="margin-top:8px;"><b>청구 아동</b> <span style="color:#888;font-size:12px;">아동 · 청구월 · 일자(수업한 날)를 고르면 아래 표 성명 · 생년월일 · 등급 · 청구금액 · 서비스 제공일시 칸이 채워집니다 · 발달 올리기가 이 공문으로 예외결제의 달을 찾습니다</span></div>';
   const N = gmClaimN(d);
   for (let n = 0; n < N; n++) {
     h += '<div class="r gmcl" data-n="' + n + '" style="gap:6px;flex-wrap:wrap;">' + (n + 1) + '. '
@@ -1574,11 +1574,46 @@ function gmClaimSync(n) {
   const cid = row.querySelector('.gmclk').value, ym = row.querySelector('.gmcly').value, day = row.querySelector('input[type=date].gmcld').value;   // 공용 날짜 상자가 같은 이름의 글 칸을 앞에 둠
   const set = (k, v) => { const el = L.querySelector('[data-g="' + k + '"]'); if (el) el.value = v; };
   const k = GM_ALLKIDS.find(x => String(x.id) === String(cid));
+  const was = ['cid', 'ym'].map(x => (L.querySelector('[data-g="c' + n + '_' + x + '"]') || {}).value || '').join('|');
   set('c' + n + '_cid', cid || ''); set('c' + n + '_ym', ym || ''); set('c' + n + '_day', day || '');
   if (k) { set('c' + n + '_name', k.name || ''); set('c' + n + '_birth', gmKidBirth(cid)); }
   if (cid || ym) set('c' + n + '_mon', gmClaimMonTxt(ym, day));
+  if (was !== (cid || '') + '|' + (ym || '')) gmClaimFill(n, true);
   GM_DIRTY = true;
 }
+// 등급 · 청구금액 저절로 (2027-01-02 은정님)
+//   등급 = 그 청구월에 적용되는 아동 등급(nl_child_grades) · 청구금액 = 그해 같은 등급의 1회 정부지원금(바우처 결제에서 가장 많은 금액)
+//   금액을 글에 박아 두지 않음 — 해마다 바뀜. 그해 결제가 아직 없으면 비워 두고 알림
+const CLAIM_AMT = {};
+async function gmClaimPrice(y, g) {
+  const key = y + g; if (CLAIM_AMT[key]) return CLAIM_AMT[key];
+  const { data, error } = await sb.from('nl_voucher_rows').select('gov_amount').eq('grade', g + '형').like('month_key', y + '-%').gt('gov_amount', 0).order('paid_at', { ascending: false }).limit(100);
+  if (error) throw error;
+  const cnt = {}; (data || []).forEach(x => { cnt[x.gov_amount] = (cnt[x.gov_amount] || 0) + 1; });
+  const best = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0];
+  return best ? (CLAIM_AMT[key] = Number(best)) : 0;
+}
+// force = 아동 · 청구월을 바꿨을 때 (다시 채움) / 아니면 빈 칸만
+async function gmClaimFill(n, force) {
+  const q = k => document.querySelector('#gmLetter [data-g="c' + n + '_' + k + '"]');
+  const c0 = q('cid') && q('cid').value, ym = q('ym') && q('ym').value;
+  const ge = q('grade'), pe = q('point');
+  if (!ge || !pe) return;
+  if (force) { ge.value = ''; pe.value = ''; }
+  if (!c0 || !/^\d{4}-\d{2}$/.test(ym || '') || (ge.value.trim() && pe.value.trim())) return;
+  try {
+    const { data, error } = await sb.from('nl_child_grades').select('grade, from_month').eq('child_id', Number(c0)).lte('from_month', ym).order('from_month', { ascending: false }).limit(1);
+    if (error) throw error;
+    const g = data && data[0] && data[0].grade, won = g ? await gmClaimPrice(ym.slice(0, 4), g) : 0;
+    const a = q('grade'), b = q('point');      // 그사이 줄이 바뀌었으면 넣지 않음
+    if (!a || !b || a.readOnly || q('cid').value !== c0 || q('ym').value !== ym) return;
+    if (!g) { $('dvHint').textContent = (n + 1) + '번 줄 — 등급 기록이 없습니다 · 등급과 청구금액을 직접 적어 주세요'; return; }
+    if (!a.value.trim()) { a.value = g + '형'; GM_DIRTY = true; }
+    if (!won) { $('dvHint').textContent = (n + 1) + '번 줄 — ' + ym.slice(0, 4) + '년 ' + g + '형 결제 자료가 아직 없어 청구금액을 비워 두었습니다 · 직접 적어 주세요'; return; }
+    if (!b.value.trim()) { b.value = won.toLocaleString('ko-KR'); GM_DIRTY = true; }
+  } catch (e) { $('dvHint').textContent = '등급 · 청구금액을 읽지 못했습니다 — 직접 적어 주세요 (' + (e.message || e) + ')'; }
+}
+function gmClaimFillAll() { if (GM_MODE !== 'claim' || (GM && GM.no && !GM_EDIT)) return; for (let n = 0; n < gmClaimN(gmRead()); n++) gmClaimFill(n); }
 // 저장 전 검사 — 아동을 골랐으면 청구월 · 일자 반드시, 일자는 청구월 안 · 성명만 적고 아동을 안 고르면 막음
 function gmClaimCheck(d) {
   const bad = [];
@@ -1773,7 +1808,7 @@ function gmRender(d) { gmRender0(d); placeTools(); gmLoadList(); }
 function gmRender0(d) {
   if (GM_MODE === 'claim') {
     $('dvBody').innerHTML = gmClaimCtl(d) + gmClaimLetter(d);
-    gmStamp(); gmBindRefer();
+    gmStamp(); gmBindRefer(); setTimeout(gmClaimFillAll, 0);
     return;
   }
   if (GM_MODE === 'staff') {
@@ -2143,7 +2178,7 @@ async function ptool(a) {
   if (a === 'print') { printDoc(); return; }
   if (GM_KINDS.includes(DOC_KIND)) {
     if (a === 'save') { if (GM && GM.no) await gmUpdate(); else await gmIssue(); return; }
-    if (a === 'edit') { GM_EDIT = true; placeTools(); requestAnimationFrame(() => document.querySelectorAll('#gmLetter textarea[data-g]').forEach(el => { if (!el.offsetParent) return; el.style.height = 'auto'; el.style.height = (el.scrollHeight + 2) + 'px'; })); $('dvHint').textContent = '고친 뒤 용지 안 「저장」을 누르세요 · 번호와 작성일은 그대로입니다'; return; }
+    if (a === 'edit') { GM_EDIT = true; placeTools(); gmClaimFillAll(); requestAnimationFrame(() => document.querySelectorAll('#gmLetter textarea[data-g]').forEach(el => { if (!el.offsetParent) return; el.style.height = 'auto'; el.style.height = (el.scrollHeight + 2) + 'px'; })); $('dvHint').textContent = '고친 뒤 용지 안 「저장」을 누르세요 · 번호와 작성일은 그대로입니다'; return; }
     if (a === 'cancel') { if (GM_DIRTY && !confirm('고친 내용을 버릴까요?')) return; GM_EDIT = false; GM_DIRTY = false; gmRender(GM.data); return; }
   } else if (DOC_KIND === 'org' || DOC_KIND === 'info') {
     if (a === 'save') { await saveOrg(); return; }
