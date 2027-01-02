@@ -457,14 +457,40 @@
     <div id="pfBox" style="margin-top:16px;padding-top:12px;border-top:1px dashed #E6DED4;">
       <div style="font-weight:600;font-size:14px;margin-bottom:6px;">학부모 청구 단가
         <span style="font-weight:normal;font-size:12px;color:#888;">— 1회 금액 · 모든 영역 같음 · 넣은 달부터 계속 적용 · 납부 계산이 이 금액으로 셈</span></div>
-      <div class="evalrow">
-        <div><label for="pf_from">적용 시작 달</label><input id="pf_from" type="month"></div>
-        <div><label for="pf40">40분</label><input id="pf40" data-won type="text" inputmode="numeric" placeholder="꼭 넣기" style="width:100px;"></div>
-        <div><label for="pf50">50분</label><input id="pf50" data-won type="text" inputmode="numeric" placeholder="비우면 ×1.25" style="width:100px;"></div>
-        <div><label for="pf60">60분</label><input id="pf60" data-won type="text" inputmode="numeric" placeholder="비우면 ×1.5" style="width:100px;"></div>
-        <div><label for="pfg">그룹 1인당</label><input id="pfg" data-won type="text" inputmode="numeric" placeholder="비우면 49,000" style="width:100px;"></div>
-        <div><label for="pfx">발추 (1회)</label><input id="pfx" data-won type="text" inputmode="numeric" placeholder="비우면 0원" style="width:100px;"></div>
+      <style>
+        .pftab { border-collapse:collapse; width:100%; margin:6px 0; font-size:13px; background:#fff; }
+        .pftab th { background:#F8F1E8; border:1px solid #E6DED4; padding:6px; font-weight:600; color:#5F5E5A; text-align:center; font-size:12.5px; }
+        .pftab th.x8, .pftab td.x8 { background:#FFF7E8; }
+        .pftab td { border:1px solid #ECE8E3; padding:5px 6px; text-align:right; white-space:nowrap; }
+        .pftab td, .pftab .pfin td { padding-left:3px; padding-right:3px; }
+        .pftab td:first-child, .pftab td:last-child { text-align:center; }
+        .pftab .pfin td { background:#FFFDF6; padding:7px 5px; } .pftab .pfin td.x8 { background:#FFF3D6; }
+        .pftab input { width:100% !important; min-width:52px; box-sizing:border-box; margin:0 !important; padding:6px 4px; font-size:13px; border:1px solid #D9CDBD; border-radius:6px; text-align:right; background:#fff; }
+        .pftab input[type=month] { min-width:112px; text-align:left; }
+        .pftab button { width:auto !important; margin:0 2px !important; padding:2px 5px !important; font-size:11.5px !important; border:1px solid #D9CDBD !important; border-radius:6px; background:#fff !important; color:#5F4A35 !important; cursor:pointer; }
+        .pftab .old td { color:#A39C95; } .pftab .pftag { font-size:11px; color:#2E6B3E; background:#E8F5E9; border-radius:5px; padding:1px 6px; margin-left:4px; }
+      </style>
+      <div style="overflow-x:auto;">
+      <table class="pftab">
+        <thead>
+          <tr><th rowspan="2">적용 시작 달</th><th colspan="4">센터 비용 (1회)</th><th rowspan="2" class="x8">발추 비용<br>(1회)</th><th rowspan="2"></th></tr>
+          <tr><th>40분</th><th>50분</th><th>60분</th><th>그룹 1인</th></tr>
+        </thead>
+        <tbody>
+          <tr class="pfin">
+            <td><input id="pf_from" type="month" aria-label="적용 시작 달"></td>
+            <td><input id="pf40" data-won type="text" inputmode="numeric" placeholder="꼭 적기" aria-label="40분"></td>
+            <td><input id="pf50" data-won type="text" inputmode="numeric" placeholder="×1.25" aria-label="50분"></td>
+            <td><input id="pf60" data-won type="text" inputmode="numeric" placeholder="×1.5" aria-label="60분"></td>
+            <td><input id="pfg" data-won type="text" inputmode="numeric" placeholder="49,000" aria-label="그룹 1인당"></td>
+            <td class="x8"><input id="pfx" data-won type="text" inputmode="numeric" placeholder="0원" aria-label="발추 비용"></td>
+            <td><span id="pfKind" style="font-size:12px;color:#B07A4A;font-weight:600;"></span></td>
+          </tr>
+        </tbody>
+        <tbody id="pfRows"></tbody>
+      </table>
       </div>
+      <div style="color:#888;font-size:12px;">맨 윗줄에 적고 저장하세요 · 재계약으로 금액이 바뀌면 「적용 시작 달」을 그 달로 바꿔 적으면 아래에 새 줄로 쌓입니다 · 50분 · 60분은 비우면 40분의 1.25배 · 1.5배</div>
       <div style="display:flex;justify-content:flex-end;margin-top:8px;"><button id="btnBeige" type="button" class="addb" style="width:auto !important;margin:0 !important;">학부모 청구 단가 저장</button></div>
       <button id="pfSave" type="button" style="display:none;"></button>
       <div id="pfNow" style="font-size:12.5px;color:#666;margin-top:8px;"></div>
@@ -1269,37 +1295,75 @@ async function loadPfees(){
     .select('id, therapist_id, from_month, fee_40, fee_50, fee_60, fee_extra, fee_group').order('from_month');
   PF_ERR = error ? error.message : ''; PFEES = error ? [] : (data || []);
 }
-function pfNowRow(){
-  return PFEES.filter(x => Number(x.therapist_id) === Number(thId) && x.from_month <= mon)
-              .sort((a, b) => a.from_month < b.from_month ? -1 : 1).pop() || null;
-}
 function setPfBtn(st){
   const b = $('pfSave'); if (!b) return;
   b.disabled = st === 'busy';
   b.textContent = st === 'busy' ? '저장 중…' : st === 'ok' ? '✓ 저장됨' : '💾 학부모 청구 단가 저장 전';
   b.style.background = st === 'ok' ? '#3c7a4a' : '#fff';
   b.style.color = st === 'ok' ? '#fff' : '#2F2926';
+  const v = $('btnBeige');   // 눈에 보이는 단추에도 상태 (2027-01-02)
+  if (v) { v.disabled = st === 'busy'; v.textContent = st === 'busy' ? '저장 중…' : st === 'ok' ? '✓ 학부모 청구 단가 저장됨' : '학부모 청구 단가 저장'; }
 }
 function pfMsg(t, ok){ const e = $('pfMsg'); e.textContent = t; e.className = 'out ' + (ok ? 'ok' : 'err'); e.style.display = t ? 'block' : 'none'; }
-function drawPfBox(){
-  if (!$('pfBox')) return;
-  if (PF_SAVING) return;
-  const r = pfNowRow();
-  $('pfNow').innerHTML = PF_ERR ? '<b style="color:#c62828;">학부모 청구 단가를 읽지 못했습니다 — ' + esc(PF_ERR) + '</b>'
-    : r ? '지금 적용 — ' + esc(r.from_month) + '부터 <b>' + won(r.fee_40) + '</b> / ' + won(r.fee_50) + ' / ' + won(r.fee_60) + '원'
-          + (r.fee_group ? ' · 그룹 1인 ' + won(r.fee_group) + '원' : '')
-          + (r.fee_extra ? ' · 발추 <b>' + won(r.fee_extra) + '</b>원' : ' · <b style="color:#B0573F;">발추 0원 (안 적힘)</b>')
-        : '<b style="color:#c62828;">이 달에 적용되는 학부모 청구 단가가 없습니다.</b> 납부 계산은 아동마다 「적용단가」가 있어야 셈합니다.';
-  $('pf_from').value = mon;
+function pfThis(){ return new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 7); }
+function pfRowsOf(){ return PFEES.filter(x => Number(x.therapist_id) === Number(thId)).sort((a, b) => a.from_month < b.from_month ? -1 : 1); }
+function pfYm(m){ return String(m).slice(2, 4) + '년 ' + Number(String(m).slice(5, 7)) + '월'; }
+function pfFill(from, r){
+  $('pf_from').value = from;
   $('pf40').value = r && r.fee_40 ? r.fee_40 : '';
   $('pf50').value = r && r.fee_50 ? r.fee_50 : '';
   $('pf60').value = r && r.fee_60 ? r.fee_60 : '';
   $('pfx').value  = r && r.fee_extra ? r.fee_extra : '';
   $('pfg').value  = r && r.fee_group ? r.fee_group : '';
+  // 50분 · 60분이 40분의 1.25배 · 1.5배면 40분을 고칠 때 함께 따라감 (따로 적은 금액은 그대로)
+  PF_AUTO = { pf50: !r || !r.fee_50 || r.fee_50 === Math.round(r.fee_40 * 1.25), pf60: !r || !r.fee_60 || r.fee_60 === Math.round(r.fee_40 * 1.5) };
+  pfKind();
+}
+let PF_AUTO = { pf50: true, pf60: true };
+function pfKind(){ const e = $('pfKind'); if (e) e.textContent = pfRowsOf().some(x => x.from_month === $('pf_from').value) ? '고치기' : '새 줄'; }
+function drawPfRows(){
+  const rs = pfRowsOf(), now = (rs.filter(x => x.from_month <= pfThis()).pop() || {}).id;
+  $('pfRows').innerHTML = rs.slice().reverse().map(x => '<tr class="' + (x.id === now || x.from_month > pfThis() ? '' : 'old') + '"><td>' + pfYm(x.from_month) + ' ~'
+    + (x.id === now ? '<span class="pftag">지금</span>' : x.from_month > pfThis() ? '<span class="pftag">예정</span>' : '') + '</td>'
+    + [x.fee_40, x.fee_50, x.fee_60].map(v => '<td>' + (v ? won(v) : '—') + '</td>').join('')
+    + '<td>' + (x.fee_group ? won(x.fee_group) : '—') + '</td><td class="x8"><b>' + won(x.fee_extra || 0) + '</b></td>'
+    + '<td><button type="button" data-pfe="' + x.id + '">고치기</button>'
+    + (x.from_month >= pfThis() && rs.length > 1 ? '<button type="button" data-pfd="' + x.id + '">✕</button>' : '') + '</td></tr>').join('');
+  $('pfRows').querySelectorAll('[data-pfe]').forEach(b => b.onclick = () => {
+    const x = PFEES.find(y => String(y.id) === b.dataset.pfe); if (!x) return;
+    if (PF_DIRTY && !confirm('맨 윗줄에 적던 단가가 저장되지 않았습니다. 바꿀까요?')) return;
+    pfFill(x.from_month, x); PF_DIRTY = false; setPfBtn('ok'); pfMsg('', true); $('pf40').focus();
+  });
+  $('pfRows').querySelectorAll('[data-pfd]').forEach(b => b.onclick = async () => {
+    if (!ctGuard()) return;
+    const x = PFEES.find(y => String(y.id) === b.dataset.pfd); if (!x) return;
+    if (!confirm(pfYm(x.from_month) + '부터의 단가 줄을 지울까요?\n지우면 그 앞 단가가 계속 적용됩니다.')) return;
+    b.disabled = true;
+    try {
+      const { data, error } = await sb.from('nl_therapist_fees').delete().eq('id', x.id).select('id');
+      if (error) throw error;
+      if (!data || !data.length) throw new Error('지워지지 않았습니다 (권한).');
+      await loadPfees(); drawPfBox(); pfMsg('✅ 지웠습니다.', true);
+    } catch (e) { b.disabled = false; pfMsg('❌ 지우지 못했습니다.\n' + (e.message || e), false); }
+  });
+}
+function drawPfBox(){
+  if (!$('pfBox')) return;
+  if (PF_SAVING) return;
+  // 표 — 맨 윗줄 적는 칸 · 아래는 지금까지의 단가 (2027-01-02 은정님 — 재계약 때 센터 비용 · 발추 비용을 직접)
+  const from = pfThis() > mon ? pfThis() : mon;   // 지난달을 보고 있어도 이번 달부터 (지난 납부가 바뀌지 않게)
+  const r = pfRowsOf().filter(x => x.from_month <= from).pop() || null;
+  $('pfNow').innerHTML = PF_ERR ? '<b style="color:#c62828;">학부모 청구 단가를 읽지 못했습니다 — ' + esc(PF_ERR) + '</b>'
+    : r ? '' : '<b style="color:#c62828;">적용되는 학부모 청구 단가가 없습니다.</b> 납부 계산은 아동마다 「적용단가」가 있어야 셈합니다.';
+  pfFill(from, r);
+  drawPfRows();
   PF_DIRTY = false; setPfBtn(r ? 'ok' : 'dirty'); pfMsg('', true);
 }
 ['pf_from', 'pf40', 'pf50', 'pf60', 'pfx', 'pfg'].forEach(id => {
-  const el = $(id); if (el) el.addEventListener('input', () => { PF_DIRTY = true; setPfBtn('dirty'); });
+  const el = $(id); if (el) el.addEventListener('input', () => { 
+    if (id in PF_AUTO) PF_AUTO[id] = !numOf(el.value);
+    if (id === 'pf40') { const v = numOf(el.value); [['pf50', 1.25], ['pf60', 1.5]].forEach(([k, m]) => { if (PF_AUTO[k]) $(k).value = v ? Math.round(v * m) : ''; }); }
+    PF_DIRTY = true; setPfBtn('dirty'); pfKind(); });
 });
 window.addEventListener('beforeunload', e => { if (PF_DIRTY) { e.preventDefault(); e.returnValue = ''; } });
 $('pfSave').onclick = async () => {
@@ -1316,7 +1380,8 @@ $('pfSave').onclick = async () => {
   if (!confirm((THS.find(t => Number(t.id) === Number(thId)) || {}).name + ' 선생님 학부모 청구 단가를 ' + from + '부터\n'
      + '40분 ' + won(row.fee_40) + ' / 50분 ' + won(row.fee_50) + ' / 60분 ' + won(row.fee_60) + '원'
      + (row.fee_group ? ' · 그룹 1인 ' + won(row.fee_group) + '원' : '')
-     + (row.fee_extra ? ' · 발추 ' + won(row.fee_extra) + '원' : '') + '\n으로 ' + (old ? '고칠까요?' : '넣을까요?'))) return;
+     + '\n발추 1회 ' + won(row.fee_extra) + '원\n으로 ' + (old ? '고칠까요?' : '넣을까요?')
+     + (from < pfThis() ? '\n\n⚠ 지난 달부터 바뀝니다. 이미 받은 납부가 덜 받은 것으로 보일 수 있습니다.' : ''))) return;
   PF_SAVING = true; setPfBtn('busy');
   try {
     const res = old ? await sb.from('nl_therapist_fees').update(row).eq('id', old.id).select('id')
