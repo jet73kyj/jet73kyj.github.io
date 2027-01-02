@@ -1297,7 +1297,7 @@ async function loadClaims() {
   CLAIMS = [];
   all.forEach(g => {
     const d = g.data || {};
-    for (let n = 0; n < 3; n++) {
+    for (let n = 0; n < 20; n++) {
       const cid = Number(d['c' + n + '_cid']), ym = d['c' + n + '_ym'];
       if (cid && /^\d{4}-\d{2}$/.test(ym || '')) CLAIMS.push({ cid, ym, day: d['c' + n + '_day'] || '',
         issued: String(g.issued_on || '').slice(0, 10), no: '대가 ' + g.year + '-' + String(g.no).padStart(3, '0') + '호' });
