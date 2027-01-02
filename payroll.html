@@ -463,7 +463,7 @@
         <div><label for="pf50">50분</label><input id="pf50" data-won type="text" inputmode="numeric" placeholder="비우면 ×1.25" style="width:100px;"></div>
         <div><label for="pf60">60분</label><input id="pf60" data-won type="text" inputmode="numeric" placeholder="비우면 ×1.5" style="width:100px;"></div>
         <div><label for="pfg">그룹 1인당</label><input id="pfg" data-won type="text" inputmode="numeric" placeholder="비우면 49,000" style="width:100px;"></div>
-        <div><label for="pfx">발추 (1회)</label><input id="pfx" data-won type="text" inputmode="numeric" placeholder="없으면 비움" style="width:100px;"></div>
+        <div><label for="pfx">발추 (1회)</label><input id="pfx" data-won type="text" inputmode="numeric" placeholder="비우면 0원" style="width:100px;"></div>
       </div>
       <div style="display:flex;justify-content:flex-end;margin-top:8px;"><button id="btnBeige" type="button" class="addb" style="width:auto !important;margin:0 !important;">학부모 청구 단가 저장</button></div>
       <button id="pfSave" type="button" style="display:none;"></button>
@@ -1288,7 +1288,7 @@ function drawPfBox(){
   $('pfNow').innerHTML = PF_ERR ? '<b style="color:#c62828;">학부모 청구 단가를 읽지 못했습니다 — ' + esc(PF_ERR) + '</b>'
     : r ? '지금 적용 — ' + esc(r.from_month) + '부터 <b>' + won(r.fee_40) + '</b> / ' + won(r.fee_50) + ' / ' + won(r.fee_60) + '원'
           + (r.fee_group ? ' · 그룹 1인 ' + won(r.fee_group) + '원' : '')
-          + (r.fee_extra ? ' · 발추 ' + won(r.fee_extra) + '원' : '')
+          + (r.fee_extra ? ' · 발추 <b>' + won(r.fee_extra) + '</b>원' : ' · <b style="color:#B0573F;">발추 0원 (안 적힘)</b>')
         : '<b style="color:#c62828;">이 달에 적용되는 학부모 청구 단가가 없습니다.</b> 납부 계산은 아동마다 「적용단가」가 있어야 셈합니다.';
   $('pf_from').value = mon;
   $('pf40').value = r && r.fee_40 ? r.fee_40 : '';
@@ -2504,7 +2504,7 @@ function contractTable(rs){
     const p = pfOf(r);
     const pf1 = p && p.fee_40 ? won(p.fee_40) : dash;
     const pf2 = p && p.fee_40 ? [won(p.fee_50), won(p.fee_60)].join(' · ')
-                + (p.fee_group ? ' · 그룹 ' + won(p.fee_group) : '') + (p.fee_extra ? ' · 발추 ' + won(p.fee_extra) : '') : '';
+                + (p.fee_group ? ' · 그룹 ' + won(p.fee_group) : '') + (p.fee_extra ? ' · 발추 ' + won(p.fee_extra) : ' · 발추 0') : '';
     const cls = i ? 'old' : 'now';
     return (i ? '<tr class="hr"><td colspan="' + (cols.length + 2) + '"><div></div></td></tr>' : '')
       + '<tr class="r1 ' + cls + '"><td class="p">' + esc(per(r)) + (i ? '' : '<span class="nowtag">지금</span>') + '</td>'
