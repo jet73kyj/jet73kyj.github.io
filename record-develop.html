@@ -2917,8 +2917,13 @@ function esPost() {
     if (post && (post.test_on || emoHasData(post))) return { pre: (g['사전'] || {}).test_on || '', post: post.test_on || '', verdict: post.verdict || '' }; }
   return null;
 }
-function esPostText() {
+// 사후검사를 할 수 없는 종결 (2027-01-02 은정님) — 갑작스러운 종결 · 초기 평가 뒤 6개월이 안 됨
+//   「사후검사 해당 없음」 체크 + 사유 → 보고서에 사유가 찍히고, ① ③ 이 있으면 끝 · 실제 사후검사가 있으면 그것이 앞선다
+function esPostNa(d) { return !!(d && d.post_na && String(d.post_na_why || '').trim()); }
+function esPostText(d) {
   const p = esPost();
+  if (!p && d && d.post_na) { const w = String(d.post_na_why || '').trim();
+    return w ? '해당 없음 — ' + esc(w) : '<span style="color:#B5402A">해당 없음 — 사유를 적어 주세요</span>'; }
   if (!p) return '<span style="color:#B5402A">사후검사 없음 — 오른쪽 「사후평가」 라벨에서 적어 주세요</span>';
   return '정서·사회성 사전 ' + esc(p.pre || '—') + ' → 사후 ' + esc(p.post || '(날짜 없음)') + (p.verdict ? ' · 판정 「' + esc(p.verdict) + '」' : '');
 }
@@ -3041,7 +3046,10 @@ async function esOpen() {
     + '<tr><th>서비스 내용</th><td colspan="3">' + tx('content', '제공한 서비스 내용') + '</td></tr>'
     + '<tr><th>초기 상황<br><small>계획 · 목표</small></th><td colspan="3">' + tx('before', '처음 상태와 목표') + '</td></tr>'
     + '<tr><th>종결 상황<br><small>목표 달성 · 진전</small></th><td colspan="3">' + tx('after', '목표 달성 정도와 변화') + '</td></tr>'
-    + '<tr><th>사후검사</th><td colspan="3" class="auto"><span id="esPost">' + esPostText() + '</span>' + pp('paper2') + '</td></tr>'
+    + '<tr><th>사후검사</th><td colspan="3" class="auto"><span id="esPost">' + esPostText(d) + '</span>' + pp('paper2')
+    +   '<div class="no-print" style="margin-top:6px;font-size:12px;color:#7E5530"><label style="white-space:nowrap"><input type="checkbox" data-c="post_na"' + (d.post_na ? ' checked' : '') + ' style="width:auto;vertical-align:middle"> 사후검사 해당 없음</label>'
+    +   ' &nbsp;사유 <input type="text" data-f="post_na_why" list="esNaWhy" maxlength="100" style="width:260px" placeholder="고르거나 직접 적기" value="' + v('post_na_why') + '">'
+    +   '<datalist id="esNaWhy"><option value="갑작스러운 종결로 사후검사를 하지 못함"><option value="초기 평가 뒤 6개월이 지나지 않아 재검사 불가"></datalist></div></td></tr>'
     + '<tr><th>① 종료 안내</th><td colspan="3">' + rd('notice_how', ['대면', '문자', '안내문', '전화']) + ' 날짜 ' + dt('notice_on') + pp('paper1') + '</td></tr>'
     + '<tr><th>③ 종료 상담</th><td colspan="3">상담일 ' + dt('talk_on') + ' &nbsp; ' + rd('talk_how', ['대면', '전화']) + pp('paper3')
     +   tx('talk', '상담 내용 — 서비스 효과, 사전 · 사후 검사 결과를 보호자께 안내한 내용') + '</td></tr>'
@@ -3064,6 +3072,10 @@ async function esOpen() {
   const mark = e => { const f = e.target && e.target.dataset ? (e.target.dataset.f || e.target.dataset.r) : '';
     if (f) { const tg = sh.querySelector('.es-from[data-from="' + f + '"]'); if (tg) tg.remove(); }
     if (f && e.target.dataset.f) { const p = sh.querySelector('.ic-pr[data-p="' + f + '"]'); if (p) p.textContent = e.target.value; }
+    const c = e.target && e.target.dataset ? e.target.dataset.c : '';
+    if ((c === 'post_na' || c === 'paper2') && e.target.checked) { const o = sh.querySelector('[data-c="' + (c === 'post_na' ? 'paper2' : 'post_na') + '"]'); if (o) o.checked = false; }
+    if (f === 'post_na_why' && e.target.value.trim()) { const o = sh.querySelector('[data-c="post_na"]'); if (o && !o.checked) { o.checked = true; const q = sh.querySelector('[data-c="paper2"]'); if (q) q.checked = false; } }
+    if (c === 'post_na' || c === 'paper2' || f === 'post_na_why') { const sp = $('esPost'); if (sp) sp.innerHTML = esPostText(esVals()); }
     ES_DIRTY = true; const b = $('esSave'); if (b) { b.classList.remove('done'); b.textContent = '저장 전'; b.disabled = false; } };
   sh.addEventListener('input', mark); sh.addEventListener('change', mark);
   $('esSave').onclick = esSave; $('esPrint').onclick = () => esPrintSheet('es_sheet'); $('esPrintN').onclick = () => { esNoticeFill(); esPrintSheet('es_notice'); };
@@ -3084,8 +3096,10 @@ async function esSave() {
   const b = $('esSave'); if (!$('es_sheet')) return;
   const d = esVals(), p = esPost();
   if (p) { d.post_on = p.post; d.post_verdict = p.verdict; }
+  if (!p && d.post_na && !String(d.post_na_why || '').trim()) { alert('「사후검사 해당 없음」의 사유를 적어 주세요.\n(예: 갑작스러운 종결로 사후검사를 하지 못함)'); const w = $('es_sheet').querySelector('[data-f="post_na_why"]'); if (w) w.focus(); return; }
+  if (!d.post_na) d.post_na_why = '';
   // 셋 다 있어야 끝 — 나무링크에 적었거나 「종이 서류로 있음」
-  const done = !!(((d.notice_how && d.notice_on) || d.paper1) && (p || d.paper2) && ((d.talk_on && String(d.talk || '').trim()) || d.paper3));
+  const done = !!(((d.notice_how && d.notice_on) || d.paper1) && (p || d.paper2 || esPostNa(d)) && ((d.talk_on && String(d.talk || '').trim()) || d.paper3));
   if (b) { b.disabled = true; b.textContent = '저장 중…'; }
   const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
   const row = { child_id: Number(childId), doc_type: '종결안내', doc_key: esKey(), data: d, done: done, done_on: done ? today : null,
