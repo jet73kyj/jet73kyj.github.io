@@ -1526,7 +1526,12 @@ async function load() {
     //   따로 담지 않고 열 때마다 2026-11 부터 달 차례로 이어 센다 → 지난달을 고치면 저절로 따라옴
     //   가운데 달에 이월을 아직 저장하지 않았어도(이월 칸 0) 그 앞 달 몫을 함께 넘긴다
     //     (11월 6만 + 12월 6만인데 12월을 다시 저장하기 전이라 1월에 6만만 보이던 것)
-    PREVOVER = {}; PREVWHY = {};
+    PREVOVER = {}; PREVWHY = {}; LEFTNOW = {};
+    {
+      const { data: lfd, error: eLf } = await sb.from('nl_carry_left').select('child_id, left_amt').eq('month_key', mk);
+      if (eLf) throw new Error('이월하고 남은 돈을 읽지 못했습니다. ' + eLf.message);
+      (lfd || []).forEach(x => { LEFTNOW[String(x.child_id)] = Number(x.left_amt) || 0; });
+    }
     if (String(pmk) >= '2026-11') {
       try {
         const readAll = async (t, cols, k1, od) => {
@@ -1540,12 +1545,13 @@ async function load() {
             if (!d || d.length < 1000) return all;
           }
         };
-        const [op, ol, oc] = await Promise.all([
+        const [op, ol, oc, olf] = await Promise.all([
           readAll('nl_payments', 'child_id, support_type_id, month_key, amount, paid_on, carry_over', 'month_key', ['month_key', 'child_id', 'support_type_id']),
           readAll('nl_pay_lines', 'child_id, month_key, seq, amount, paid_on', 'month_key', ['month_key', 'child_id', 'seq']),
-          readAll('nl_carry', 'id, child_id, amount, to_month', 'to_month', ['id'])]);
+          readAll('nl_carry', 'id, child_id, amount, to_month', 'to_month', ['id']),
+          readAll('nl_carry_left', 'child_id, month_key, left_amt', 'month_key', ['month_key', 'child_id'])]);
         const M = {};
-        const at = (m, c) => ((M[m] = M[m] || {})[c] = M[m][c] || { due: 0, rowPaid: 0, rows: 0, saved: 0, line: 0, lines: 0, cin: 0 });
+        const at = (m, c) => ((M[m] = M[m] || {})[c] = M[m][c] || { due: 0, rowPaid: 0, rows: 0, saved: 0, line: 0, lines: 0, cin: 0, left: 0 });
         op.forEach(r => {
           if (Number(r.support_type_id) === 2) return;
           const g = at(r.month_key, r.child_id), v = Number(r.amount) || 0;
@@ -1554,18 +1560,21 @@ async function load() {
         });
         ol.forEach(l => { const g = at(l.month_key, l.child_id); g.lines++; if (l.paid_on) g.line += Number(l.amount) || 0; });
         oc.forEach(x => { at(x.to_month, x.child_id).cin += Number(x.amount) || 0; });
+        olf.forEach(x => { at(x.month_key, x.child_id).left = Number(x.left_amt) || 0; });   // 이월하고 남은 돈 (2027-01-02)
         let run = {};
         Object.keys(M).sort().forEach(m => {
           const nx = {};
           Object.keys(M[m]).forEach(c => {
             const g = M[m][c];
-            if (!g.rows && !g.lines) return;              // 저장한 것이 없는 달 — 얼마를 썼는지 몰라 넘기지 않는다
+            if (!g.rows && !g.lines && !g.left) return;              // 저장한 것이 없는 달 — 얼마를 썼는지 몰라 넘기지 않는다
             const wait = g.saved > 0 ? 0 : Math.max((run[c] || {}).amt || 0, g.cin, 0);   // 아직 안 뺀 이월
             const got = g.lines ? g.line : g.rowPaid;
-            const ov = got - Math.max(0, g.due - wait);
+            // 이월이 그 달 금액보다 커서 남은 돈도 넘긴다 — 저장한 달은 nl_carry_left, 아직 저장 전이면 그대로 셈 (2027-01-02)
+            const ov = (g.saved > 0 || g.left > 0) ? got - g.due + g.left : got - g.due + wait;
             if (!(ov > 0)) return;
-            const before = Math.min(ov, g.saved || wait), own = ov - before, mn = Number(m.split('-')[1]);
-            const old = (run[c] && run[c].amt === before) ? run[c].why
+            const before = Math.min(ov, g.left || g.saved || wait), own = ov - before, mn = Number(m.split('-')[1]);
+            const old = g.left > 0 ? [mn + '월에 쓰고 남은 이월 ' + before.toLocaleString() + '원']
+              : (run[c] && run[c].amt === before) ? run[c].why
               : before > 0 ? ['전월 이월 ' + before.toLocaleString() + '원'] : [];
             nx[c] = { amt: ov, why: own > 0 ? old.concat(mn + '월에 ' + own.toLocaleString() + '원 더 받음') : old, m: m };
           });
@@ -2088,6 +2097,7 @@ function isUnpaid(childId) {
 //   nl_pay_fix 표에 담긴다. 눌러서 예정 <-> 확정을 오갈 수 있다.
 let FIXED = {};   // 아동번호 -> true
 let CARRYOUT = {}; // 회기줄 -> 이 달 분 변경 차액이 다음 달로 넘어간 것 (nl_carry · 2026-10-03)
+let LEFTNOW = {};  // 아동번호 -> 이 달 이월하고 남은 돈 (nl_carry_left · 저장된 값)
 let PREVOVER = {}; // 아동번호 -> 지난달 카드 상자에서 더 받은 돈 (받은 줄 합 − 받을 금액 합 · 2026-12-22)
 let PREVWHY  = {}; // 아동번호 -> 어느 달에 얼마를 더 받았는지 글
 let CARRYIN  = {}; // 아동번호 -> [{amount, reason}] 지난달에서 넘어온 분 변경 차액
@@ -3260,7 +3270,10 @@ function calcKid(childId) {
     });
     // 이월이 이 달 금액보다 크면 남은 돈을 알린다 (2026-12-22)
     const lf = box.querySelector('.corow .coleft');
-    if (lf) lf.textContent = cv > 0 ? '이 달 금액보다 커서 ' + cv.toLocaleString() + '원이 남음 — 그다음 달 「전월 이월」에 적어 주세요' : '';
+    if (lf) {
+      lf.textContent = cv > 0 ? '이 달 금액보다 커서 ' + cv.toLocaleString() + '원이 남음 — ' + (Number(LEFTNOW[box.dataset.child] || 0) === cv ? '다음 달 「전월 이월」로 넘어감' : '「카드 저장」을 누르면 다음 달로 넘어감') : '';
+      lf.dataset.left = cv > 0 ? cv : 0;
+    }
   }
 
   // 3) 리뷰 차감 — 발달재활(2번) 빼고 나머지에서 순서대로 뺀다
@@ -3904,7 +3917,12 @@ async function saveKidCore(childId, btn, only) {
     alert('특이사항은 500자까지 적을 수 있습니다.'); nEl.focus(); return;
   }
 
-  if (!rows.length && !deadSt.length && !noteDirty) {
+  // 이월하고 남은 돈 — 카드 저장 때 담아 다음 달 「전월 이월」로 넘긴다 (2027-01-02 은정님)
+  const lfEl = (!only || only === 'card') ? box.querySelector('.corow .coleft') : null;
+  const leftAmt = lfEl ? Number(lfEl.dataset.left || 0) : 0;
+  const leftDirty = (!only || only === 'card') && leftAmt !== Number(LEFTNOW[String(childId)] || 0);
+
+  if (!rows.length && !deadSt.length && !noteDirty && !leftDirty) {
     show($('msg2'), '저장할 내용이 없습니다.', false); return 'empty';
   }
 
@@ -3976,6 +3994,16 @@ async function saveKidCore(childId, btn, only) {
         .in('support_type_id', deadSt);
       if (eD) throw eD;
       deadSt.forEach(st => { delete SAVED[childId][st]; });
+    }
+    if (leftDirty) {
+      const q = leftAmt > 0
+        ? sb.from('nl_carry_left').upsert({ child_id: Number(childId), month_key: LOADED_MK, left_amt: leftAmt,
+            updated_at: new Date().toISOString() }, { onConflict: 'child_id,month_key' }).select('child_id')
+        : sb.from('nl_carry_left').delete().eq('child_id', Number(childId)).eq('month_key', LOADED_MK).select('child_id');
+      const { data: ld, error: eLf } = await q;
+      if (eLf) throw eLf;
+      if (leftAmt > 0 && !(ld && ld.length)) throw new Error('남은 이월이 저장되지 않았습니다. 다시 저장해 주세요.');
+      if (leftAmt > 0) LEFTNOW[String(childId)] = leftAmt; else delete LEFTNOW[String(childId)];
     }
     if (noteDirty) {
       // 비우면 줄을 지운다 · 돌려받은 줄 수로 실제로 됐는지 본다
