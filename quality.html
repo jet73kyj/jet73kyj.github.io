@@ -3930,7 +3930,7 @@ async function drawPlck(){
     const b = $('pkcarry'); b.disabled = true; b.textContent = '이어받는 중…';
     let ok = 0, fail = 0;
     for (const id of carry) {
-      const pv = PIC[id], d2 = Object.assign({}, pv.data); if (d2.dt) d2.dt = String(d2.dt).replace(/20\d{2}/, String(y));
+      const pv = PIC[id], d2 = Object.assign({}, pv.data); if (d2.dt) d2.dt = String(d2.dt).replace(/20\d{2}/, String(y)); d2._from = icY(pv) || String(y - 1);
       const r = await sb.from('nl_dev_docs').upsert({ child_id: id, doc_type: '초기상담', doc_key: 'intake-' + y, data: d2, done: !!pv.done, done_on: pv.done ? TODAY : null, updated_by: ME_ID, updated_at: new Date().toISOString() },
         { onConflict: 'child_id,doc_type,doc_key', ignoreDuplicates: true }).select('id');
       if (r.error) fail++; else ok++;

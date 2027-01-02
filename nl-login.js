@@ -106,7 +106,8 @@
   //   행정(9번) 화면에는 납부·보호자 연락처가 다 있어
   //   휴대폰에서도, 열쇠가 없는 컴퓨터에서도 열리지 않게 한다
   // 2026-10-05 — 행정 업무 계정 19번으로 옮김 (9번은 개인 계정 · 휴대폰 됨 · 내 급여명세서만)
-  var PC_ONLY = [19];
+  // 2027-01-02 — 데스크 11번도 (은정님)
+  var PC_ONLY = [11, 19];
 
   // ── 컴퓨터 열쇠 (2027-01-01) ─────────────────────────────
   //   「이 컴퓨터 등록」을 누르면 이 컴퓨터에만 긴 무작위 열쇠를 심고 서버에 등록한다
@@ -165,7 +166,7 @@
   //   ① 휴대폰·태블릿이거나  ② 열쇠가 안 심어진 컴퓨터
   function blockIfMobile(id) {
     if (PC_ONLY.indexOf(Number(id)) < 0) return false;
-    if (!w.nlIsMobile() && w.nlHasPcKey()) return false;
+    if (w.nlPcSecret()) return false;
     w.nlKeepOff();
     try {
       for (var i = w.sessionStorage.length - 1; i >= 0; i--) {
@@ -181,12 +182,12 @@
         + 'color:#1c1f1a;line-height:1.8;text-align:center;">'
         + '<div style="font-size:36px;margin-bottom:12px;">🌿</div>'
         + '<div style="font-size:17px;font-weight:600;margin-bottom:14px;">'
-        + '센터 컴퓨터에서 이용해 주세요</div>'
+        + '등록한 센터 컴퓨터에서 이용해 주세요</div>'
         + '<div style="font-size:14px;color:#5a6156;">'
         + '이 화면에는 아동과 보호자의 개인정보가 담겨 있어<br>'
         + '센터 컴퓨터에서만 열 수 있습니다.<br><br>'
         + '휴대폰이나 집 컴퓨터에서는 열리지 않습니다.<br>'
-        + '센터 컴퓨터에서 로그인해 주세요.</div>'
+        + '센터 컴퓨터인데 이 글이 보이면, 원장님 계정으로 로그인해<br>홈의 「이 컴퓨터 등록」을 눌러 주세요.</div>'
         + '</div>';
     } catch (e) {}
     return true;

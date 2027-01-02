@@ -94,7 +94,10 @@
     .sheet[data-sh=c] .blk { line-height:1.7; margin:5px 0; }
     .sheet[data-sh=c] .art { margin:5px 0; orphans:2; widows:2; }
     .sheet[data-sh=c] .art ~ .art ~ .art, .sheet[data-sh=c] .csign { break-inside:avoid; }
-    .hsheet .hs-in { min-height:264mm; }
+    /* 개인정보 동의서 · 인권존중 안내문도 위 40mm (2027-01-02 은정님) */
+    @page top40 { size:A4; margin:40mm 14mm 12mm; }
+    .sheet[data-sh=p], .sheet[data-sh=h] { page:top40; }
+    .hsheet .hs-in { min-height:238mm; }
     .hsheet { font-size:11.5pt; }
     .sheet.pb { page-break-before:always; break-before:page; }
     .sheet:last-of-type { page-break-after:auto; break-after:auto; }
@@ -138,7 +141,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="nl-login.js?v=0101r"></script>
 <script src="nl-printfit.js?v=1222"></script>
-<script>NLFit.add('.sheet[data-sh=p]:not(.skip)', { mode:'tail', w:182, h:269 }); NLFit.add('.sheet[data-sh=c]:not(.skip)', { mode:'tail', w:162, h:243 });</script>   <!-- 서명 · 직인 · 로고가 다음 장으로 넘어가지 않게 (2026-12-22) -->
+<script>NLFit.add('.sheet[data-sh=p]:not(.skip)', { mode:'tail', w:182, h:245 }); NLFit.add('.sheet[data-sh=h]:not(.skip)', { mode:'one', w:182, h:245 }); NLFit.add('.sheet[data-sh=c]:not(.skip)', { mode:'tail', w:162, h:243 });</script>   <!-- 서명 · 직인 · 로고가 다음 장으로 넘어가지 않게 (2026-12-22) -->
 <script>
 const URL_ = 'https://mrezaqgfyvgdtukzkidb.supabase.co';
 const KEY_ = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1yZXphcWdmeXZnZHR1a3praWRiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE3MjMxNjEsImV4cCI6MjA5NzI5OTE2MX0.xNWlRG9XajOg4cE6SgeVne8kFiO8ZiQCatJHRymT6nc';
