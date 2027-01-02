@@ -86,6 +86,9 @@
                    border:1px solid #D9C3A7 !important; background:#fff !important; color:#7E5530 !important; cursor:pointer; box-shadow:none !important; }
   .ptools button.main { background:#B07A4A !important; border-color:#B07A4A !important; color:#fff !important; font-weight:700; }
   .ptools button:disabled { opacity:.6; cursor:default; }
+  .gclx { position:absolute; right:-25px; top:50%; transform:translateY(-50%); width:20px !important; height:20px; margin:0 !important; padding:0 !important;
+    border:1px solid #E6D9CB; border-radius:50%; background:#fff !important; color:#B0573F !important; font-size:11px; line-height:1; cursor:pointer; }
+  .locked .gclx { display:none; }
   .ptools .gst { align-self:center; font:700 12.5px 'Malgun Gothic',sans-serif; color:#B07A4A; white-space:nowrap; }
   .ptools .gst.ok { color:#2E6B3E; } .ptools .gst.bad { color:#c62828; }
   .dsheet.locked .dv-del, .dsheet.locked .dv-back { display:none !important; }
@@ -1507,7 +1510,7 @@ function gmClaimLetter(d) {
     const h = k => '<input type="hidden" data-g="' + k + '" value="' + v(k) + '">';
     rows += '<tr>' + c('c' + n + '_name').replace('<input ', '<input list="gmclKids" autocomplete="off" ').replace('</td>', h('c' + n + '_cid') + h('c' + n + '_ym') + h('c' + n + '_day') + '</td>')
       + c('c' + n + '_birth') + fx(n, 'org') + fx(n, 'bno') + c('c' + n + '_biz') + fx(n, 'type') + c('c' + n + '_grade')
-      + c('c' + n + '_point') + c('c' + n + '_mon') + c('c' + n + '_why') + '</tr>';
+      + c('c' + n + '_point') + c('c' + n + '_mon') + c('c' + n + '_why').replace('<td>', '<td style="position:relative;">').replace('</td>', (N > 1 ? '<button type="button" class="gclx no-print" data-clx="' + n + '" title="이 줄 빼기">✕</button>' : '') + '</td>') + '</tr>';
   }
   return '<div class="dsheet gsheet gml gmst gmref' + (long ? ' gmlong' : '') + '" id="gmLetter" data-sheet="letter">'
     + '<div class="lg lgt"><img src="img/cover-logo.jpg" alt="자라는나무" onerror="this.style.display=\'none\'"></div>'
@@ -1522,7 +1525,7 @@ function gmClaimLetter(d) {
     + '<colgroup><col style="width:8%"><col style="width:10%"><col style="width:9%"><col style="width:12%"><col style="width:12%"><col style="width:14%"><col style="width:5%"><col style="width:10%"><col style="width:10%"><col style="width:10%"></colgroup>'
     + '<tr><th>성 명</th><th>생년월일</th><th>제공<br>기관명</th><th>사업자<br>번호</th><th>사업<br>구분</th><th>사업유형<br>(서비스코드)</th><th>등급</th><th>청구금액<br>(포인트)</th><th>서비스<br>제공일시</th><th>청구사유</th></tr>'
     + rows + '</table>'
-    + '<div class="gcAddBar no-print" style="margin:6px 0 0;"><button type="button" id="gmclAdd2">＋ 아동 추가</button>' + (N > 1 ? ' <button type="button" id="gmclDel2">－ 마지막 줄 빼기</button>' : '') + '</div><br>'
+    + '<div class="gcAddBar no-print" style="margin:6px 0 0;"><button type="button" id="gmclAdd2">＋ 아동 추가</button>' + (N > 1 ? ' <span style="color:#888;font-size:12px;">줄 오른쪽 ✕ 를 누르면 그 줄이 빠집니다</span>' : '') + '</div><br>'
     + '<div style="display:flex;gap:10px;"><span>붙임</span><textarea data-g="att" rows="3" style="width:60%;">' + v('att') + '</textarea><div class="gpr" data-p="att">' + v('att') + '</div></div>'
     + '<div class="gsp"></div>'
     + '<div class="sign"><span class="gsn">자라는나무<img class="gmstamp" alt=""></span></div>'
@@ -1542,46 +1545,34 @@ function gmClaimCtl(d) {
     +   ' <b>번호</b> <span class="gmno" id="gmNoBox">' + (issued ? esc(gmNoText()) : '<span style="color:#9a8b7c;font-weight:400;">저장하면 자동으로 매겨집니다</span>') + '</span>'
 
     +   ' <button type="button" id="gmBaseBtn">기관 공문 정보 저장</button></div>'
-    + gmClaimPick(d)
+    + '<datalist id="gmclKids">' + GM_ALLKIDS.map(k => '<option value="' + k.id + ' ' + esc(k.name || '') + '">' + (k.birth ? String(k.birth).slice(2, 10).replace(/-/g, '') : '') + (k.status === '치료중' ? '' : ' ' + esc(k.status || '')) + '</option>').join('') + '</datalist>'
+    + '<div class="r" style="color:#888;font-size:12px;">표의 「성명」에 이름을, 「서비스 제공일시」에 수업한 날(예: 11/26)을 적으면 생년월일 · 등급 · 청구금액이 채워집니다 · 아동은 표 아래 「＋ 아동 추가」</div>'
     + '</div>';
 }
-// 청구 아동 · 청구월 · 일자 (2026-10-11 은정님) — 화면에서만 · 고르면 표의 성명 · 생년월일 · 서비스 제공일시 칸이 저절로 채워짐
-//   발달 올리기가 예외결제의 「몇 월분」을 이 공문에서 찾는다 (c{n}_cid · c{n}_ym · c{n}_day)
-function gmClaimPick(d) {
-  const opt = sel => '<option value="">— 아동 고르기 —</option>' + GM_ALLKIDS.map(k => '<option value="' + k.id + '"'
-    + (String(sel) === String(k.id) ? ' selected' : '') + '>' + k.id + '번 ' + esc(k.name || '')
-    + (k.birth ? ' (' + String(k.birth).slice(2, 10).replace(/-/g, '') + ')' : '') + (k.status === '치료중' ? '' : ' · ' + esc(k.status || '')) + '</option>').join('');
-  let h = '<datalist id="gmclKids">' + GM_ALLKIDS.map(k => '<option value="' + k.id + ' ' + esc(k.name || '') + '">').join('') + '</datalist>'
-    + '<div class="r" style="margin-top:8px;"><b>청구 아동</b> <span style="color:#888;font-size:12px;">아동 · 청구월 · 일자(수업한 날)를 고르면 아래 표 성명 · 생년월일 · 등급 · 청구금액 · 서비스 제공일시 칸이 채워집니다 · 발달 올리기가 이 공문으로 예외결제의 달을 찾습니다</span></div>';
-  const N = gmClaimN(d);
-  for (let n = 0; n < N; n++) {
-    h += '<div class="r gmcl" data-n="' + n + '" style="gap:6px;flex-wrap:wrap;">' + (n + 1) + '. '
-      + '<select class="gmclk" style="max-width:260px;">' + opt(d['c' + n + '_cid']) + '</select>'
-      + ' 청구월 <input type="month" class="gmcly" value="' + esc(d['c' + n + '_ym'] || '') + '">'
-      + ' 일자 <input type="date" class="gmcld" value="' + esc(d['c' + n + '_day'] || '') + '">'
-      + ' <button type="button" class="gmclx" style="padding:3px 8px;">비우기</button>'
-      + (N > 1 ? ' <button type="button" class="gmcld1" style="padding:3px 8px;">이 줄 빼기</button>' : '') + '</div>';
+// 위쪽 「청구 아동」 상자는 없앰 — 표 안에서만 적음 (2027-01-02 은정님)
+//   성명 칸 → 아동(c{n}_cid) · 생년월일 / 서비스 제공일시 칸 → 청구월 · 수업한 날(c{n}_ym · c{n}_day)
+//   발달 올리기가 예외결제의 「몇 월분」을 이 공문에서 찾으므로 숨은 칸은 그대로 담음
+// 「11월 26일 · 11/26 · 1126 · 2026-11-26」 → 날짜. 해를 안 적으면 공문 작성일에서 가장 가까운 지난 날
+function gmClaimDay(txt, base) {
+  const t = String(txt || '').trim(), b = /^\d{4}-\d{2}-\d{2}$/.test(base || '') ? base : new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+  let m = t.match(/^(\d{4})\s*[-.\/년]\s*(\d{1,2})\s*[-.\/월]\s*(\d{1,2})\s*일?/) || t.match(/^(\d{4})(\d{2})(\d{2})$/), y, mo, da;
+  if (m) { y = +m[1]; mo = +m[2]; da = +m[3]; }
+  else {
+    m = t.match(/^(\d{1,2})\s*[월\/.-]\s*(\d{1,2})\s*일?/) || t.match(/^(\d{2})(\d{2})$/); if (!m) return null;
+    mo = +m[1]; da = +m[2]; y = +b.slice(0, 4);
+    if (mo * 100 + da > +b.slice(5, 7) * 100 + +b.slice(8, 10)) y--;
   }
-  h += '<div class="r"><button type="button" id="gmclAdd">＋ 줄 추가</button> <span style="color:#888;font-size:12px;">아동이 여럿이면 줄을 더하세요 · 지금 ' + N + '줄</span></div>';
-  return h;
+  const iso = y + '-' + String(mo).padStart(2, '0') + '-' + String(da).padStart(2, '0'), x = new Date(iso + 'T00:00:00Z');
+  if (isNaN(x) || x.toISOString().slice(0, 10) !== iso) return null;
+  return { iso, whole: m[0].length === t.length };
 }
-function gmClaimMonTxt(ym, day) {
-  const m = String(ym || '').match(/^\d{4}-(\d{2})$/); if (!m) return '';
-  const dd = String(day || '').match(/^\d{4}-\d{2}-(\d{2})$/);
-  return Number(m[1]) + '월' + (dd ? ' ' + Number(dd[1]) + '일' : '');
-}
-function gmClaimSync(n) {
-  const row = document.querySelector('.gmcl[data-n="' + n + '"]'), L = $('gmLetter');
-  if (!row || !L) return;
-  const cid = row.querySelector('.gmclk').value, ym = row.querySelector('.gmcly').value, day = row.querySelector('input[type=date].gmcld').value;   // 공용 날짜 상자가 같은 이름의 글 칸을 앞에 둠
-  const set = (k, v) => { const el = L.querySelector('[data-g="' + k + '"]'); if (el) el.value = v; };
-  const k = GM_ALLKIDS.find(x => String(x.id) === String(cid));
-  const was = ['cid', 'ym'].map(x => (L.querySelector('[data-g="c' + n + '_' + x + '"]') || {}).value || '').join('|');
-  set('c' + n + '_cid', cid || ''); set('c' + n + '_ym', ym || ''); set('c' + n + '_day', day || '');
-  if (k) { set('c' + n + '_name', k.name || ''); set('c' + n + '_birth', gmKidBirth(cid)); }
-  if (cid || ym) set('c' + n + '_mon', gmClaimMonTxt(ym, day));
-  if (was !== (cid || '') + '|' + (ym || '')) gmClaimFill(n, true);
+function gmClaimSet(n, o) {
+  const L = $('gmLetter'), q = k => L && L.querySelector('[data-g="c' + n + '_' + k + '"]');
+  if (!q('cid')) return;
+  const was = q('cid').value + '|' + q('ym').value;
+  Object.keys(o).forEach(k => { const el = q(k); if (el) el.value = o[k]; });
   GM_DIRTY = true;
+  if (was !== q('cid').value + '|' + q('ym').value) gmClaimFill(n, true);
 }
 // 등급 · 청구금액 저절로 (2027-01-02 은정님)
 //   등급 = 그 청구월에 적용되는 아동 등급(nl_child_grades) · 청구금액 = 그해 같은 등급의 1회 정부지원금(바우처 결제에서 가장 많은 금액)
@@ -1616,25 +1607,27 @@ async function gmClaimFill(n, force) {
   } catch (e) { $('dvHint').textContent = '등급 · 청구금액을 읽지 못했습니다 — 직접 적어 주세요 (' + (e.message || e) + ')'; }
 }
 function gmClaimFillAll() { if (GM_MODE !== 'claim' || (GM && GM.no && !GM_EDIT)) return; for (let n = 0; n < gmClaimN(gmRead()); n++) gmClaimFill(n); }
-// 저장 전 검사 — 아동을 골랐으면 청구월 · 일자 반드시, 일자는 청구월 안 · 성명만 적고 아동을 안 고르면 막음
+// 저장 전 검사 — 성명이 있으면 아동 · 서비스 제공일시 반드시
 function gmClaimCheck(d) {
   const bad = [];
   for (let n = 0; n < gmClaimN(d); n++) {
-    const cid = d['c' + n + '_cid'], ym = d['c' + n + '_ym'], day = d['c' + n + '_day'], nm = String(d['c' + n + '_name'] || '').trim();
-    if (!cid && !ym && !day) { if (nm) bad.push((n + 1) + '번 줄 — 성명만 적혀 있습니다. 「청구 아동」에서 아동을 골라 주세요'); continue; }
-    if (!cid) bad.push((n + 1) + '번 줄 — 아동을 골라 주세요');
-    if (!/^\d{4}-\d{2}$/.test(ym || '')) bad.push((n + 1) + '번 줄 — 청구월을 골라 주세요');
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(day || '')) bad.push((n + 1) + '번 줄 — 일자(수업한 날)를 골라 주세요');
-    else if (ym && day.slice(0, 7) !== ym) bad.push((n + 1) + '번 줄 — 일자가 청구월 안의 날이 아닙니다');
+    const p = 'c' + n + '_', nm = String(d[p + 'name'] || '').trim(), mon = String(d[p + 'mon'] || '').trim();
+    const r = mon ? gmClaimDay(mon, d.date) : null;
+    if (r) { d[p + 'day'] = r.iso; d[p + 'ym'] = r.iso.slice(0, 7); } else if (!mon) { d[p + 'day'] = ''; d[p + 'ym'] = ''; }   // 종이에 보이는 날이 기준
+    if (!nm && !mon) { d[p + 'cid'] = ''; continue; }
+    if (!nm) bad.push((n + 1) + '번 줄 — 성명을 적어 주세요');
+    else if (!d[p + 'cid']) bad.push((n + 1) + '번 줄 — 「' + nm + '」 아동을 찾지 못했습니다. 성명 칸에 이름이나 번호를 다시 적어 주세요');
+    if (!mon) bad.push((n + 1) + '번 줄 — 서비스 제공일시에 수업한 날을 적어 주세요 (예: 11/26)');
+    else if (!/^\d{4}-\d{2}-\d{2}$/.test(d[p + 'day'] || '')) bad.push((n + 1) + '번 줄 — 서비스 제공일시를 읽지 못했습니다. 「11월 26일」처럼 적어 주세요');
   }
   if (!bad.length) {
     // 아동이 하나도 없이 저장되던 것 — 한 번 묻기 (2027-01-02)
     if (!Array.from({ length: gmClaimN(d) }, (_, n) => d['c' + n + '_cid']).some(Boolean)
-      && !confirm('청구 아동이 비어 있습니다.\n아동 없이 이대로 저장할까요?')) { GM_BAD = '청구 아동을 골라 주세요'; return false; }
+      && !confirm('청구 아동이 비어 있습니다.\n아동 없이 이대로 저장할까요?')) { GM_BAD = '성명을 적어 주세요'; return false; }
     return true;
   }
-  GM_BAD = '「청구 아동」 칸을 확인해 주세요';
-  alert('예외지급 청구 공문을 저장할 수 없습니다.\n용지 위쪽 「청구 아동」 칸에서 채워 주세요.\n\n· ' + bad.join('\n· '));
+  GM_BAD = '표의 성명 · 서비스 제공일시를 확인해 주세요';
+  alert('예외지급 청구 공문을 저장할 수 없습니다.\n표에서 아래 칸을 채워 주세요.\n\n· ' + bad.join('\n· '));
   return false;
 }
 async function openClaim(keep) {
@@ -1979,33 +1972,22 @@ function gmBindRefer() {
     GM_DIRTY = true; gmRender(d);
   };
   $('gmBaseBtn').onclick = gmSaveBase;
-  if ($('gmclAdd')) $('gmclAdd').onclick = gmClaimAdd;
   if ($('gmclAdd2')) $('gmclAdd2').onclick = gmClaimAdd;
-  if ($('gmclDel2')) $('gmclDel2').onclick = () => gmClaimDel(gmClaimN(gmRead()) - 1);
-  // 표의 성명 칸에 이름(또는 번호)을 적어도 아동을 찾아 위 「청구 아동」과 생년월일을 맞춤 (2027-01-02) · 같은 이름이 둘이면 목록에서 고름
+  body.querySelectorAll('[data-clx]').forEach(b => b.onclick = () => gmClaimDel(Number(b.dataset.clx)));
+  // 성명 칸 — 이름이나 번호를 적으면 아동을 찾음 · 같은 이름이 둘이면 번호로
   if (GM_MODE === 'claim') body.querySelectorAll('#gmLetter input[list=gmclKids]').forEach(el => el.addEventListener('change', () => {
-    const n = el.dataset.g.match(/\d+/)[0], row = body.querySelector('.gmcl[data-n="' + n + '"]'), t = el.value.trim(), m = t.match(/^(\d+)/);
+    const n = el.dataset.g.match(/\d+/)[0], t = el.value.trim(), m = t.match(/^(\d+)/);
     const hit = m ? GM_ALLKIDS.filter(k => String(k.id) === m[1]) : t ? GM_ALLKIDS.filter(k => String(k.name || '').replace(/\s/g, '') === t.replace(/\s/g, '')) : [];
-    if (!row) return;
-    if (hit.length > 1) alert('같은 이름의 아동이 ' + hit.length + '명입니다. 위쪽 「청구 아동」에서 골라 주세요.');
-    row.querySelector('.gmclk').value = hit.length === 1 ? String(hit[0].id) : '';
-    const bi = body.querySelector('[data-g="c' + n + '_birth"]'); if (hit.length !== 1 && bi) bi.value = '';
-    gmClaimSync(n);
+    if (hit.length > 1) alert('같은 이름의 아동이 ' + hit.length + '명입니다.\n성명 칸에 번호를 적어 주세요 — ' + hit.map(k => k.id + '번(' + String(k.birth || '').slice(0, 10) + ')').join(' · '));
+    const k = hit.length === 1 ? hit[0] : null;
+    gmClaimSet(n, k ? { cid: String(k.id), name: k.name || '', birth: gmKidBirth(k.id) } : { cid: '', birth: '' });
   }));
-  body.querySelectorAll('.gmcl').forEach(row => {
-    const n = Number(row.dataset.n);
-    row.querySelectorAll('select, input').forEach(el => el.addEventListener('change', () => {
-      const ym = row.querySelector('.gmcly'), dd = row.querySelector('input[type=date].gmcld');
-      if (el === dd && dd.value && !ym.value) ym.value = dd.value.slice(0, 7);
-      gmClaimSync(n);
-    }));
-    if (row.querySelector('.gmcld1')) row.querySelector('.gmcld1').onclick = () => gmClaimDel(n);
-    row.querySelector('.gmclx').onclick = () => {
-      row.querySelector('.gmclk').value = ''; row.querySelector('.gmcly').value = ''; row.querySelector('input[type=date].gmcld').value = '';
-      gmClaimSync(n);
-      const L = $('gmLetter'); ['_name', '_birth', '_mon'].forEach(sfx => { const el = L && L.querySelector('[data-g="c' + n + sfx + '"]'); if (el) el.value = ''; });
-    };
-  });
+  // 서비스 제공일시 칸 — 날짜를 읽어 청구월 · 수업한 날을 함께 담음
+  if (GM_MODE === 'claim') body.querySelectorAll('#gmLetter input[data-g$="_mon"]').forEach(el => el.addEventListener('change', () => {
+    const n = el.dataset.g.match(/\d+/)[0], r = gmClaimDay(el.value, $('gmDate') && $('gmDate').value);
+    if (r && r.whole) el.value = Number(r.iso.slice(5, 7)) + '월 ' + Number(r.iso.slice(8, 10)) + '일';
+    gmClaimSet(n, { ym: r ? r.iso.slice(0, 7) : '', day: r ? r.iso : '' });
+  }));
 }
 async function gmIssue() {
   const d = gmRead();
@@ -2215,8 +2197,7 @@ function placeTools() {
     body.querySelectorAll('.gfm').forEach(F => { F.classList.toggle('locked', lock); F.querySelectorAll('input[data-g], textarea[data-g]').forEach(el => { el.readOnly = lock; }); });
     body.querySelectorAll('.gcert').forEach(F => { F.classList.toggle('locked', lock); F.querySelectorAll('input[data-c]').forEach(el => { el.readOnly = lock && !['birth', 'addr'].includes(el.dataset.c); }); });   // 생년월일 · 주소는 저장하지 않으므로 잠겨도 적을 수 있음
     body.querySelectorAll('[data-cdel], .gcAdd').forEach(b => { b.disabled = lock; }); body.querySelectorAll('.gcDel, .gcAddBar').forEach(b => { b.style.display = lock ? 'none' : ''; });
-    ['gmKid', 'gmAddr', 'gmStaff', 'gmStaff2', 'gmAddStaff', 'gmclAdd'].forEach(id => { if ($(id)) $(id).disabled = lock; });
-    document.querySelectorAll('.gmcl select, .gmcl input, .gmcl button').forEach(el => { el.disabled = lock; });
+    ['gmKid', 'gmAddr', 'gmStaff', 'gmStaff2', 'gmAddStaff'].forEach(id => { if ($(id)) $(id).disabled = lock; });
   } else if (DOC_KIND === 'org' || DOC_KIND === 'info') {
     const sh = $(DOC_KIND === 'info' ? 'dsInfo' : 'dsOrg');
     if (!sh) return;
