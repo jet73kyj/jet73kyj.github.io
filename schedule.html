@@ -8402,6 +8402,42 @@ $('xlsBtn').onclick = () => {
 
 // 「이 수업 종결」이 멈추면 창 아래 글만으로는 안 보여 알림 창도 띄움 (2026-11-20 은정님 — 눌렀는데 아무 일 없는 줄 앎)
 function edFail(t) { edmsg(t, false); alert(t); }
+// 종결 뒤 — 이미 저장된 납부가 시간표와 다르면 알린다 (2027-01-02 은정님 · 종결해도 저장된 회기는 그대로라 놓치던 것)
+//   금액은 바꾸지 않는다. 납부 계산에서 고쳐 저장하시게 글만 띄운다
+async function endPayNotice(kid, st, d, name) {
+  const PAYNM = { 1: '센터비용', 2: '발달재활 본인부담금', 3: '치료지원(언어)', 4: '치료지원(작업)', 5: '방과후활동', 6: '방과후치료지원(언어)', 7: '방과후치료지원(작업)', 8: '발추' };
+  const sts = Number(st) === 2 ? [2, 8] : [Number(st)], m0 = String(d).slice(0, 7);
+  try {
+    const { data: ps, error: e1 } = await sb.from('nl_payments')
+      .select('support_type_id, month_key, amount, paid_on, memo')
+      .eq('child_id', kid).in('support_type_id', sts).gte('month_key', m0).order('month_key');
+    if (e1) throw e1;
+    const pay = (ps || []).filter(p => Number(p.amount) > 0);
+    if (!pay.length) return;
+    const { data: ss, error: e2 } = await sb.from('nl_sessions')
+      .select('support_type_id, month_key, status, no_makeup, want_makeup')
+      .eq('child_id', kid).in('support_type_id', sts).gte('month_key', m0).is('makeup_for', null);
+    if (e2) throw e2;
+    const out = [];
+    pay.forEach(p => {
+      const n = (ss || []).filter(s => s.month_key === p.month_key && Number(s.support_type_id) === Number(p.support_type_id)
+        && !s.no_makeup && (['예정', '완료', '결석'].includes(s.status) || (s.status === '휴무' && s.want_makeup))).length;
+      const mm = String(p.memo || '').match(/\[회기([0-9,]+)\]/);
+      const saved = mm ? mm[1].split(',').reduce((a, x) => a + (Number(x) || 0), 0) : null;
+      // 발달재활 본인부담금 · 발추는 수업이 하나도 안 남은 달만 알린다 (본인부담금은 회수로 셈하지 않음)
+      const bad = Number(st) === 2 ? n === 0 : (saved === null ? n === 0 : saved !== n);
+      if (!bad) return;
+      out.push('  · ' + Number(p.month_key.slice(5)) + '월 ' + (PAYNM[p.support_type_id] || STYPE[p.support_type_id] || '') + ' — 납부 저장 '
+        + (saved !== null ? saved + '회 ' : '') + Number(p.amount).toLocaleString() + '원'
+        + (p.paid_on ? ' (이미 받음)' : ' (미납)') + ' · 시간표 수업 ' + n + '회');
+    });
+    if (out.length) alert('⚠️ ' + (name ? name + ' — ' : '') + '납부를 고쳐 주세요.\n\n종결 전에 저장한 납부가 시간표와 다릅니다.\n' + out.join('\n')
+      + '\n\n납부 계산에서 그 달을 열어 회기를 맞추고 저장해 주세요.\n(금액은 저절로 바뀌지 않습니다)');
+  } catch (e) {
+    alert('⚠️ 저장된 납부를 확인하지 못했습니다.\n납부 계산에서 ' + Number(m0.slice(5)) + '월부터 이 아동의 회기를 확인해 주세요.');
+  }
+}
+
 $('edEnd').onclick = async () => {
   if (!edRow) return;
 
@@ -8567,6 +8603,7 @@ $('edEnd').onclick = async () => {
     + '이 아동의 이 수업이 맞는지 한 번 더 봐 주세요.\n'
     + '종결일 전의 기록은 그대로 남습니다.')) return;
 
+  const _paySt = edRow.support_type_id, _payNm = edRow._name || '';   // 끝낸 뒤 납부 알림에 씀
   $('edEnd').disabled = true;
   try {
     if (_mode === 'all') {
@@ -8610,6 +8647,7 @@ $('edEnd').onclick = async () => {
       + '(완료로 바꿈 ' + _toDone.length + '줄 · 지움 ' + _delIds.length + '줄)\n\n'
       + '바로 적용되었습니다. 따로 「저장」을 누르지 않으셔도 됩니다.\n'
       + '지난 회기와 납부 기록은 그대로 남습니다.');
+    await endPayNotice(_kid, _paySt, d, _payNm);
 
     // 마지막 수업이었으면 아동도 종결로 바꿀지 묻는다 (누락 막기)
     if (_mode === 'all' && !_rest.length && _kid) {

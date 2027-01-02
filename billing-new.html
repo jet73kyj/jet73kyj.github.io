@@ -2419,7 +2419,9 @@ function drawKid(c) {
   if (X8NEED[c.id]) {
     const s8 = sv[8];
     const m8 = (s8 !== undefined) ? (xmodeOf(s8) || 3) : 1;
-    if (m8 === 3 || (s8 !== undefined && !(Number(s8.amount) > 0)))
+    // 전월 이월 · 리뷰 차감으로 저장 금액이 0원이 된 발추는 청구가 빠진 것이 아니다 (2027-01-02 · 이월 때문에 켜져 있는데도 뜨던 것)
+    const cut8 = Object.keys(sv).some(k => sv[k] && Number(sv[k].carry_over) > 0) || savedReview(sv) > 0;
+    if (m8 === 3 || (s8 !== undefined && !(Number(s8.amount) > 0) && !cut8))
       b += '<div class="shortc"><div class="shortline"><b>' + esc(TYPES[8] || '발추') + '</b> '
         + '<b class="sred">발추 1회 청구가 빠져 있습니다</b>'
         + '<div class="shortmust">발추 단추(이)를 눌러 켜 주세요.</div></div></div>';
